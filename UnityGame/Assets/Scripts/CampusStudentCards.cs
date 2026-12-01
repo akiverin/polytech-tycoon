@@ -20,7 +20,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         bool outside=(cam.cullingMask & (1<<8))!=0;
         var ray=cam.ScreenPointToRay(point);
         bool hasBuilding=Physics.Raycast(ray,out var wall,cam.farClipPlane,1<<8);
-        foreach(var actor in FindObjectsByType<CampusActor>(FindObjectsSortMode.None))
+        foreach(var actor in FindObjectsByType<CampusActor>())
         {
             if(!actor.IsStudent || ((1<<actor.gameObject.layer)&cam.cullingMask)==0)continue;
             var foot=cam.WorldToScreenPoint(actor.transform.position);

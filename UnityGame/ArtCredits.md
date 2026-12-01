@@ -121,7 +121,7 @@ https://opengameart.org/content/old-eastern-themed-building-tiles-tree
 
 ## Student animation
 
-The four original Polytech Tycoon student illustrations in concepts/campus-map/assets were created for the project. The eight campus animation sheets adapt those illustrations with alternate outfits, directional walk cycles, idle gestures and seated reading poses.
+The four original Polytech Tycoon student illustrations in concepts/campus-map/assets were created for the project. Sixteen student animation sheets adapt those illustrations with alternate outfits, directional walks, idle gestures, reading, carrying trays and eating. The cafeteria cook has a separate animated uniform.
 
 ## Interface typeface
 

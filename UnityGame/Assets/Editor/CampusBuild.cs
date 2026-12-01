@@ -30,7 +30,7 @@ public static class CampusBuild
     {
         var scene = File.Exists(ScenePath) ? EditorSceneManager.OpenScene(ScenePath) :
             EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-        if (!UnityEngine.Object.FindFirstObjectByType<CampusWorld>()) {
+        if (!UnityEngine.Object.FindAnyObjectByType<CampusWorld>()) {
             new GameObject("Polytech Tycoon").AddComponent<CampusWorld>();
             EditorSceneManager.SaveScene(scene, ScenePath);
         }

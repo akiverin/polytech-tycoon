@@ -24,6 +24,7 @@
 | Three.js r160 | https://github.com/mrdoob/three.js/tree/r160 | MIT | Three.js Authors | concepts/campus-map/assets/three.module.min.js | three.LICENSE рядом с модулем |
 | Липа и четыре студента | ImageGen, созданы для проекта | Сгенерированная графика | Polytech Tycoon | concepts/campus-map/assets/ | Пиксельные спрайты для макета карты |
 | LPC Trees Mega-Pack | OpenGameArt | CC BY-SA 3.0 | bluecarrot16 и соавторы | UnityGame/Assets/Resources/CampusArt/ | Полный список в UnityGame/ArtCredits.md |
-| Восемь атласов студентов | Четыре исходных рисунка Polytech Tycoon | Графика проекта | Polytech Tycoon | UnityGame/Assets/Resources/CampusArt/student-*.png | Ходьба, ожидание, чтение |
+| Шестнадцать атласов студентов | Четыре исходных рисунка Polytech Tycoon | Графика проекта | Polytech Tycoon | UnityGame/Assets/Resources/CampusArt/student-*.png | Ходьба, ожидание, чтение, подносы и обед |
+| Carefree, Bossa Antigua, Local Forecast – Elevator | incompetech.com | CC BY 4.0 | Kevin MacLeod | UnityGame/Assets/Resources/Sound/ | Прямые ссылки и сведения о конвертации в UnityGame/ArtCredits.md |
 | Peacefull Ville / Forget Me Not | OpenGameArt | CC0 | Bobjt / Kistol | UnityGame/Assets/Resources/Sound/ | Авторы и исходные страницы в UnityGame/ArtCredits.md |
 | PT Sans | Google Fonts / ParaType | SIL OFL 1.1 | ParaType | UnityGame/Assets/Resources/Fonts/ | Включена лицензия |
