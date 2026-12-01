@@ -7,6 +7,7 @@ public sealed class CampusClock : MonoBehaviour
     const int Opening=8, Closing=22;
     const double SecondsPerHour=SecondsPerDay/(Closing-Opening);
     static double calendar;
+    static bool initialized;
     public static float Hour => Opening+(float)((calendar%SecondsPerDay)/SecondsPerHour);
     public static double CampusMinutes => (DayIndex-1)*1440d+Opening*60+(calendar%SecondsPerDay)*60/SecondsPerHour;
     public static int DayIndex => 1+(int)(calendar/SecondsPerDay);
@@ -30,7 +31,7 @@ public sealed class CampusClock : MonoBehaviour
             start=days*SecondsPerDay+(hour-Opening)*SecondsPerHour;
         }
         previous=Time.realtimeSinceStartupAsDouble;
-        Advance();
+        initialized=true;Advance();
     }
     void Update()=>Advance();
     void Advance()
@@ -65,7 +66,9 @@ public sealed class CampusClock : MonoBehaviour
     }
     void OnApplicationPause(bool paused){if(paused)Store();}
     void OnApplicationQuit()=>Store();
-    static void Store(){PlayerPrefs.SetFloat(SaveKey,(float)calendar);PlayerPrefs.Save();}
+    // Keep an academic transaction and its bell on the same saved clock.
+    internal static void WriteTime(){if(initialized)PlayerPrefs.SetFloat(SaveKey,(float)calendar);}
+    static void Store(){WriteTime();PlayerPrefs.Save();}
 
     CampusFloors floors;
     void OnGUI()

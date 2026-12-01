@@ -240,8 +240,8 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void Update()
     {
-        if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
         TickAcademicDay();
+        if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
         if(CampusMarina.Opened || CampusAgenda.Blocked || CampusServices.Blocked){possibleTap=false;return;}
         if(RankingVisible){
             possibleTap=false;

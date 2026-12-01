@@ -9,7 +9,7 @@ internal sealed partial class AcademicState
     public bool timetableEnabled,timetableEverStarted;
     public string manualRoom;
     public int manualStart,manualEnd;
-    public int timetableStage,timetableRound,timetableStart,timetableLastIncome;
+    public int timetableStage,timetableRound,timetableStart,timetableFirstSlot,timetableLastIncome;
     public int timetableAttendanceA,timetableAttendanceB,timetableTeacherA,timetableTeacherB;
     public int timetableLunchSeats,timetableDinersMask,legacyRestMask;
 
@@ -69,6 +69,7 @@ internal sealed partial class AcademicState
         if(timetableEnabled || TimetableRequirement.Length!=0)return false;
         timetableEnabled=timetableEverStarted=true;timetableStage=0;
         timetableStart=SlotForArrival(CampusMinute+1);attended=0;
+        if(timetableFirstSlot==0)timetableFirstSlot=timetableStart;
         Save();return true;
     }
     internal bool AcceptManualClass(RoomProgress room)

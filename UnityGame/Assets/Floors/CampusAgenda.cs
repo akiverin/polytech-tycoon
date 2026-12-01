@@ -24,16 +24,18 @@ internal sealed class CampusAgenda : MonoBehaviour
         if(!opened || CampusOptions.Blocked)return;
         var state=floors.GameState;
         float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        float pw=Mathf.Min(440,w-16),ph=Mathf.Min(443,h-16);
+        bool enabled=state.timetableEnabled;
+        float pw=Mathf.Min(440,w-16),ph=Mathf.Min(enabled?480:443,h-16);
         var m=GUI.matrix;int depth=GUI.depth;GUI.depth=-72;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         CampusPalette.ModalBackground(w,h);
         var modal=new Rect((w-pw)/2,(h-ph)/2,pw,ph);CampusUI.Fill(modal,CampusPalette.Paper,12);GUI.BeginGroup(modal);
-        CampusPalette.Header(pw,"Расписание","Корпус I   /   учебный этаж 3",CampusIcon.Calendar,CampusPalette.Sun);
+        CampusPalette.Header(pw,"Расписание","Корпус I    /    Этаж 3    /    "+CampusClock.TimeLabel,CampusIcon.Calendar,CampusPalette.Sun);
         if(CampusUI.Button(new Rect(pw-41,14,30,30),"×",CampusUI.Green,CampusUI.Cream,19))Close();
-        var view=new Rect(0,66,pw,ph-120);
-        float cw=view.width-(view.height<317?17:0);
-        scroll=GUI.BeginScrollView(view,scroll,new Rect(0,0,cw,317),false,false);
-        bool enabled=state.timetableEnabled;int day=CampusClock.DayIndex+(tomorrow?1:0),today=(day-1)*1440;
+        var view=new Rect(0,66,pw,ph-(enabled?157:120));
+        const float contentHeight=317;
+        float cw=view.width-(view.height<contentHeight?17:0);
+        scroll=GUI.BeginScrollView(view,scroll,new Rect(0,0,cw,contentHeight),false,false);
+        int day=CampusClock.DayIndex+(tomorrow?1:0),today=(day-1)*1440;
         CampusUI.Label(new Rect(14,8,cw*.50f,26),"Учебный день "+day,16,CampusPalette.Navy,true);
         if(CampusUI.Button(new Rect(cw-158,8,66,26),"Сегодня",!tomorrow?CampusPalette.Teal:CampusUI.Soft,!tomorrow?CampusPalette.Paper:CampusPalette.Navy,12))tomorrow=false;
         if(CampusUI.Button(new Rect(cw-88,8,74,26),"Завтра",tomorrow?CampusPalette.Teal:CampusUI.Soft,tomorrow?CampusPalette.Paper:CampusPalette.Navy,12))tomorrow=true;
@@ -43,18 +45,19 @@ internal sealed class CampusAgenda : MonoBehaviour
         CampusUI.Fill(new Rect(split+cell,37,cell,23),CampusPalette.Violet,5);
         CampusUI.Label(new Rect(split,37,cell-4,23),"Группа 01",12,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
         CampusUI.Label(new Rect(split+cell,37,cell,23),"Группа 02",12,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
-        int anchor=enabled?state.timetableStart:AcademicState.SlotForArrival((int)CampusClock.CampusMinutes);
+        int anchor=enabled?state.timetableStart:AcademicState.SlotForArrival((int)CampusClock.CampusMinutes+1);
         for(int i=0;i<AcademicState.TimetableStarts.Length;i++){
             int t=today+AcademicState.TimetableStarts[i],delta=SlotOrdinal(t)-SlotOrdinal(anchor);
-            bool swapped=((delta+(enabled?state.timetableRound:0))&1)!=0;
+            bool swapped=((delta+state.timetableRound)&1)!=0;
+            bool beforeEnrolment=t<(state.timetableFirstSlot>0?state.timetableFirstSlot:state.timetableEverStarted?0:anchor);
             bool live=enabled && state.TimetableRunning && state.timetableStage==1 && t==state.timetableStart;
             float y=63+31*i;
             if(live){CampusUI.Fill(new Rect(10,y,cw-20,29),CampusPalette.Navy,5);CampusUI.Fill(new Rect(10,y+6,3,17),CampusPalette.Sun,1);}
             else CampusUI.Fill(new Rect(13,y+29,cw-26,1),CampusPalette.Line,0);
             Color fg=live?CampusPalette.Paper:CampusPalette.Navy;
             CampusUI.Label(new Rect(15,y,94,29),AcademicState.SlotTime(t)+"–"+AcademicState.SlotTime(t+AcademicState.TimetableLessonMinutes),12,fg,true);
-            CampusUI.Label(new Rect(split,y,cell-4,29),swapped?"1302":"1301",15,fg,live,TextAnchor.MiddleCenter);
-            CampusUI.Label(new Rect(split+cell,y,cell,29),swapped?"1301":"1302",15,fg,live,TextAnchor.MiddleCenter);
+            CampusUI.Label(new Rect(split,y,cell-4,29),beforeEnrolment?"—":swapped?"1302":"1301",15,fg,live,TextAnchor.MiddleCenter);
+            CampusUI.Label(new Rect(split+cell,y,cell,29),beforeEnrolment?"—":swapped?"1301":"1302",15,fg,live,TextAnchor.MiddleCenter);
         }
         var why=state.TimetableRequirement;
         CampusUI.Label(new Rect(15,253,cw-29,23),enabled?state.TimetableSummary:"Пара · "+AcademicState.TimetableLessonMinutes+" игровых минут",14,CampusPalette.Teal,true);
@@ -62,11 +65,16 @@ internal sealed class CampusAgenda : MonoBehaviour
         var second=state.Get(AcademicState.SecondRoom);
         string note=why.Length>0?why:enabled && first?.instructor>=0 && second?.instructor>=0
             ?"1301 · "+AcademicState.Faculty[first.instructor]+"      1302 · "+AcademicState.Faculty[second.instructor]
-            :"Обе группы готовы к зачислению";
+            :"Ближайший звонок · "+AcademicState.SlotTime(anchor);
         CampusUI.Label(new Rect(15,279,cw-30,31),note,13,CampusPalette.Quiet);
         GUI.EndScrollView();
+        if(enabled){
+            bool canPause=floors.CanPauseTimetable;
+            string pause=canPause?"Приостановить расписание":"Пауза доступна после пары и выдачи обедов";
+            if(CampusUI.Button(new Rect(13,ph-86,pw-26,32),pause,canPause?CampusPalette.Teal:CampusUI.Soft,canPause?CampusPalette.Paper:CampusPalette.Quiet,12) && canPause)floors.PauseTimetable();
+        }
         bool ready=why.Length==0;
-        bool needsStaff=state.Get(AcademicState.FirstRoom)!=null && state.Get(AcademicState.SecondRoom)!=null && !ready && state.Level>=2;
+        bool needsStaff=state.Get(AcademicState.FirstRoom)!=null && state.Get(AcademicState.SecondRoom)!=null && !ready && state.Level>=2 && (why.Contains("преподавател") || why.Contains("Назначьте"));
         string action=enabled?"Показать группы на карте":ready?state.TimetableAction:needsStaff?"Открыть кадровую службу":"Показать учебный этаж";
         if(CampusUI.Button(new Rect(13,ph-49,pw-26,37),action,CampusPalette.Navy,CampusPalette.Sun,15)){
             if(!enabled && ready){if(floors.EnrolSecondGroup())Close();}

@@ -300,6 +300,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     const string SaveKey = "polytech.unity.academic.1";
     void Save()
     {
+        CampusClock.WriteTime();
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(this));
         PlayerPrefs.Save();
     }

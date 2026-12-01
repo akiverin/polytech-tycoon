@@ -63,11 +63,13 @@ public sealed class CampusStudentCards : MonoBehaviour
             string lowered=activity.ToLowerInvariant();
             bool waiting=lowered.Contains("очеред") || lowered.Contains("жд") || lowered.Contains("двер") || lowered.Contains("ожида");
             bool lunch=lowered.Contains("обед") || lowered.Contains("поднос") || lowered.Contains("столов");
-            var state=floors.GameState;var room=state.Get(state.assigned);
+            var state=floors.GameState;
+            var room=state.timetableEnabled && activity.StartsWith("Группа 0")
+                ?state.TimetableClass(activity.StartsWith("Группа 02")?1:0):state.Get(state.assigned);
             string mood=waiting?"Нетерпение":lunch?"Довольное":(room!=null && room.interior>0)?"Воодушевление":"Спокойное";
             CampusUI.Fill(new Rect(13,86,width-26,28),CampusUI.Soft,5);
             CampusUI.Label(new Rect(22,87,width-47,25),"Настроение  ·  "+mood,13,CampusUI.Ink,true);
-            string lesson=waiting && lowered.Contains("раздач")?"После пары вся группа пришла на обед сразу.":waiting?"Жду своей очереди. Хорошо бы добавить мест.":room!=null && room.interior>0?"С новым оборудованием стало легче учиться.":study[(look+n)%study.Length];
+            string lesson=waiting && lowered.Contains("раздач")?"Мы пришли на обед сразу после звонка.":waiting?"Жду своей очереди. Хорошо бы добавить мест.":room!=null && room.interior>0?"С новым оборудованием стало легче учиться.":study[(look+n)%study.Length];
             CampusUI.Label(new Rect(15,124,width-29,16),"О ЗАНЯТИЯХ",10,CampusUI.Green,true);
             CampusUI.Label(new Rect(15,140,width-30,22),lesson,13,CampusUI.Ink);
             CampusUI.Label(new Rect(15,171,width-29,16),"О КАМПУСЕ",10,CampusUI.Green,true);
