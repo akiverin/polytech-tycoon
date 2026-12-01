@@ -10,12 +10,12 @@ internal sealed partial class CohortJourney
         public readonly List<Vector3> path = new List<Vector3>(10);
         public int next, finalPose;
         public float delay;
-        public bool visible, carrying;
+        public bool visible, carrying, finalFlip;
         public Vector3 Position => actor.transform.position;
         public void Route(Vector3 origin,float wait,bool show=true,int pose=4)
         {
             actor.transform.position=origin; visible=show;
-            actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;
+            actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;finalFlip=false;
         }
         public bool Step(float dt,Camera camera,float animation)
         {
@@ -39,7 +39,7 @@ internal sealed partial class CohortJourney
             if(next>=path.Count)
             {
                 if(finalPose<0){visible=false;actor.gameObject.SetActive(false);}
-                else actor.SetPose(finalPose,(int)(animation*(finalPose==5 || finalPose==6?1.4f:2f)));
+                else actor.SetPose(finalPose,(int)(animation*(finalPose==5 || finalPose==6?1.4f:2f)),finalFlip);
                 return true;
             }
             float side=Vector3.Dot(camera.transform.right,delta),along=Vector3.Dot(camera.transform.forward,delta);
