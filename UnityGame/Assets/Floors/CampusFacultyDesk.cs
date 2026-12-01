@@ -32,7 +32,8 @@ public sealed partial class CampusFloors
         Stars(3,108,AcademicState.Stars(i));
         Label(new Rect(83,103,w-84,22),"Игровой рейтинг   "+AcademicState.Stars(i)+" / 5",12,true);
         Label(new Rect(2,126,w-3,19),"Степень   ·   "+AcademicState.Degree(i),14,true);
-        Label(new Rect(2,145,w-3,19),"Звание   ·   "+AcademicState.AcademicTitle(i),13);
+        Label(new Rect(2,145,w-35,19),"Звание   ·   "+AcademicState.AcademicTitle(i),13);
+        if(Button(new Rect(w-28,141,27,24),"?")){Desk(DeskTab.Guide);guidePage=3;return;}
         Label(new Rect(2,164,w-3,17),"Должность   ·   "+AcademicState.Position(i),13);
         Fill(new Rect(0,185,w,66),Mint,7);
         Label(new Rect(8,187,w-15,19),"Оклад   "+Price(AcademicState.DailySalary(i))+" / день",14,true);

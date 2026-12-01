@@ -477,16 +477,21 @@ public sealed partial class CampusFloors : MonoBehaviour
             GuideItem(w,1,"Касса","Ведомость за семь дней","В конце суток бюджет оплачивает оклады. При нехватке денег долг покроют будущие доходы.",true);
             GuideItem(w,2,"Уход","Служба кампуса","После пар и обедов остаётся мусор. Служба нанимает уборщиков.",true);
             GuideItem(w,3,"Тариф","Чистота и доход","При чистоте ниже 85 ставка падает на 5%. Ниже 65 потери достигают 12%.",true);
-        }else{
+        }else if(guidePage==3){
             GuideItem(w,0,"Досье","Как считаются 1–5 звёзд","У каждого одна стартовая звезда. Степень и звание добавляют ещё до четырёх.",true);
             GuideItem(w,1,"Степень","Кандидат и доктор наук","Кандидат наук добавляет одну звезду, доктор наук — две.",true);
             GuideItem(w,2,"Звание","Доцент и профессор","Звание доцента даёт одну звезду, профессора — две. Должность указывается отдельно.",true);
             if(Button(new Rect(0,189,w*.5f-3,36),"Степени · № 842"))Application.OpenURL(AcademicState.DegreesUrl);
             if(Button(new Rect(w*.5f+2,189,w*.5f-2,36),"Звания · № 1746"))Application.OpenURL(AcademicState.TitlesUrl);
+        }else{
+            GuideItem(w,0,"II · 2","1207 · Типография","Для печатной линии сначала откройте макетную 1307.",State.Get("2-3-1307")!=null);
+            GuideItem(w,1,"II · 3","1307 · Макеты   /   1313 · Звук","Макетная открывается за 10 пар, студия звука требует 3-й уровень.",State.lessons>=10);
+            GuideItem(w,2,"II · 4","1407 · Кино   /   1417 · Роботы","Кинопавильону нужна студия звука. Роботам — 4-й уровень и обученный педагог.",State.lessons>=10);
+            GuideItem(w,3,"Пары","Практика в мастерской","Приостановите расписание и направьте группу 01 на отдельную пару.",State.timetableEnabled || State.lessons>=10);
         }
         if(Button(new Rect(0,241,50,32),"‹",false,guidePage>0)){guidePage--;guideScroll=Vector2.zero;}
-        Label(new Rect(55,241,w-110,32),"Страница "+(guidePage+1)+" / 4",13,true,true);
-        if(Button(new Rect(w-50,241,50,32),"›",false,guidePage<3)){guidePage++;guideScroll=Vector2.zero;}
+        Label(new Rect(55,241,w-110,32),"Страница "+(guidePage+1)+" / 5",13,true,true);
+        if(Button(new Rect(w-50,241,50,32),"›",false,guidePage<4)){guidePage++;guideScroll=Vector2.zero;}
 
     }
 
