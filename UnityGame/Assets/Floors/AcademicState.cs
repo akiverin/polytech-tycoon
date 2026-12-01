@@ -177,7 +177,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public void EndDining(int session)
     {
         if(session!=diningSession || diningMask==0)return;
-        pendingMeals=0;diningMask=0;diningRevenue=0;diningServed=0;diningRoom="";Save();
+        pendingMeals=0;diningMask=0;legacyRestMask=0;diningRevenue=0;diningServed=0;diningRoom="";Save();
     }
 
     public int OpenPrice(FloorPlan plan, CampusRoom room)
@@ -276,7 +276,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         Receive(CashLine.Tuition,income);
         RecordTeaching(room);
         if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
-            diningMask=((1<<count)-1)<<attended;pendingMeals=diningMask;diningSession=lessons;
+            diningMask=SplitFirstBreak(count,attended);pendingMeals=diningMask;diningSession=lessons;
             diningRevenue=0;diningServed=0;diningRoom="1-3-service";
         }
         attended = (attended + count) % GroupSize;
