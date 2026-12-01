@@ -33,7 +33,7 @@ internal sealed class CampusTasks : MonoBehaviour
     CampusFloors floors;
     int closedFrame=-1;bool open;
     Vector2 scroll;
-    const int Width=100;
+    static float Width=>Mathf.Clamp(Screen.width/CampusOptions.InterfaceScale-206,99,148);
     public static bool Blocked=>instance && (instance.open || instance.closedFrame==Time.frameCount);
     public static bool Over(Vector2 mouse){
         float s=CampusOptions.InterfaceScale;
@@ -51,7 +51,7 @@ internal sealed class CampusTasks : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));GUI.depth=-69;
         bool ready=current<AcademicState.TaskGoals.Length && state.TaskCount(current)>=AcademicState.TaskGoals[current];
         if(!open){
-            if(CampusUI.Button(new Rect(10,60,Width,25),ready?"Задачи  •  + ₽":"Задачи  "+current+"/8",ready?CampusPalette.Sun:CampusPalette.Navy,ready?CampusPalette.Navy:CampusPalette.Paper,12)){
+            if(CampusUI.Button(new Rect(10,60,Width,25),ready?"Задачи  +"+(AcademicState.TaskRewards[current]/1000)+" тыс.":"Задачи  "+current+"/8",ready?CampusPalette.Sun:CampusPalette.Navy,ready?CampusPalette.Navy:CampusPalette.Paper,12)){
                 open=true;scroll=new Vector2(0,Math.Max(0,current-1)*74);
             }
         }else{

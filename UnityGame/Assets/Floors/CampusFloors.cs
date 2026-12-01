@@ -348,8 +348,8 @@ public sealed partial class CampusFloors : MonoBehaviour
         CampusSound.Play("tap");
     }
 
-    static readonly Color Navy = new Color32(24,52,58,255), Teal = new Color32(40,93,89,255),
-        Cream = new Color32(250,247,237,255), Gold = new Color32(199,145,77,255),
+    static readonly Color Navy = CampusPalette.Navy, Teal = CampusPalette.Teal,
+        Cream = CampusPalette.Paper, Gold = CampusPalette.Sun,
         Mint = new Color32(226,237,226,255), Trim = new Color32(199,207,192,255),
         Slate = new Color32(77,98,94,255), Shadow = new Color32(18,39,42,45);
 
