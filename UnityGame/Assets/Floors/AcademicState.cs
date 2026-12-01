@@ -36,15 +36,18 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 [Serializable] internal sealed class RoomProgress
 {
     public string id, kind;
-    public int capacity, interior, equipment, service, menu, food, served;
+    public int capacity, interior, equipment, service, menu, food, mains, sweets, served;
     public long receipts;
     public int instructor = -1;
     public int Seats => 4 + 2 * capacity;
     public int DiningSeats => capacity==2 ? 8 : 2+2*capacity;
     public float ServeSeconds => service==2 ? .85f : service==1 ? 1.65f : 2.8f;
-    public int MealPrice => (menu==2 ? 80000 : menu==1 ? 36000 : 16000) + 6000*service;
+    public int NextDish => sweets>0 ? 2 : mains>0 ? 1 : 0;
+    public int DishPrice(int tier) => (tier==2 ? 80000 : tier==1 ? 36000 : 16000) + 6000*service;
+    public int MealPrice => DishPrice(NextDish);
+    public int Portions(int tier) => tier==2 ? sweets : tier==1 ? mains : food-mains-sweets;
     public int Served => served;
-    public int SupplyPrice => 40000 + 32000*menu;
+    public static int SupplyPrice(int tier) => 40000 + 32000*tier;
 }
 
 [Serializable] internal sealed class TeacherProgress
@@ -141,10 +144,14 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public int Tuition(RoomProgress room) => 30000 + 5000*room.interior + 8500*room.equipment + 6500*(Teacher(room.instructor)?.grade??0);
     public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
-    public bool Restock(RoomProgress room)
+    public bool Restock(RoomProgress room,int recipe)
     {
-        if(room==null || room.kind!="canteen" || room.food>int.MaxValue-16 || money<room.SupplyPrice)return false;
-        money-=room.SupplyPrice;room.food+=16;Save();return true;
+        if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;
+        int cost=RoomProgress.SupplyPrice(recipe);if(money<cost)return false;
+        money-=cost;room.food+=16;
+        if(recipe==1)room.mains+=16;
+        if(recipe==2)room.sweets+=16;
+        Save();return true;
     }
     public int ServeMeal(int session,int studentIndex)
     {
@@ -155,7 +162,10 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         pendingMeals &= ~bit;
         int income=0;
         if(counter!=null && counter.food>0){
-            counter.food--;counter.served++;income=counter.MealPrice;counter.receipts+=income;Credit(income);
+            int dish=counter.NextDish;income=counter.DishPrice(dish);
+            counter.food--;counter.served++;
+            if(dish==2)counter.sweets--;else if(dish==1)counter.mains--;
+            counter.receipts+=income;Credit(income);
         }
         Save();return income;
     }
@@ -236,7 +246,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             case RoomUpgrade.Interior:r.interior++;break;
             case RoomUpgrade.Equipment:r.equipment++;break;
             case RoomUpgrade.Service:r.service++;break;
-            case RoomUpgrade.Menu:r.menu++;break;
+            case RoomUpgrade.Menu:
+                r.menu++;
+                int samples=Math.Min(8,int.MaxValue-r.food);
+                r.food+=samples;
+                if(r.menu==1)r.mains+=samples;else r.sweets+=samples;
+                break;
         }
         Save();return true;
     }

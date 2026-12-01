@@ -286,7 +286,7 @@ public sealed class CampusFloors : MonoBehaviour
     enum DeskTab { Closed, Guide, Staff, League }
     DeskTab desk;
     Vector2 guideScroll;
-    int staffPage, roomTarget;
+    int staffPage, roomTarget, orderRecipe;
     bool upgradesExpanded;
     string showingRoom;
     public bool RankingVisible => desk!=DeskTab.Closed;
@@ -584,10 +584,10 @@ public sealed class CampusFloors : MonoBehaviour
     void DrawCard()
     {
         var r=chosen;var rec=State.Get(r.Key);
-        if(showingRoom!=r.Key){showingRoom=r.Key;upgradesExpanded=false;}
+        if(showingRoom!=r.Key){showingRoom=r.Key;upgradesExpanded=false;orderRecipe=rec==null?0:rec.menu;}
         bool allowed=State.Available(plan), classroom=r.kind=="class", canteen=r.kind=="canteen";
         int cost=State.OpenPrice(plan,r);
-        int rows=rec==null?(cost>=0?1:0):canteen?4:classroom?(upgradesExpanded?4:3):2;
+        int rows=rec==null?(cost>=0?1:0):canteen?5:classroom?(upgradesExpanded?4:3):2;
         float h=85+Row*rows;
         panelWidth=Mathf.Min(304,Width-18);panelTop=Height-48-h;
         var panel=new Rect(9,panelTop,panelWidth,h);Plate(panel,Cream,10);
@@ -607,7 +607,7 @@ public sealed class CampusFloors : MonoBehaviour
             status=r.kind=="wc"?"Требуется строительство":"Помещение закрыто";
             detail=cost<0?"Сначала откройте аудиторию 1301":canteen?"2 места и 16 порций входят в открытие":r.Key==AcademicState.FirstRoom?"Группа 01  ·  8 студентов  ·  Е. Волкова":"Бюджет   "+Money(State.money)+" ₽";
         }else if(canteen){
-            status=AcademicState.MealNames[rec.menu]+"   ·   "+Price(rec.MealPrice)+" / обед";
+            status=rec.food>0?AcademicState.MealNames[rec.NextDish]+"   ·   "+Price(rec.MealPrice)+" / обед":"Кухня ждёт поставку";
             detail="Запас "+rec.food+"    ·    Выдано "+rec.Served+"    ·    Выручка "+Money(rec.receipts)+" ₽";
         }else if(classroom){
             status="Мест "+rec.Seats+"     ·     "+Price(State.Tuition(rec))+" за студента";
@@ -627,10 +627,17 @@ public sealed class CampusFloors : MonoBehaviour
         bool manage=allowed && lesson==null && (!InTransit || canteen && journey!=null && journey.DiningActive);
         if(canteen){
             UpgradeRow(new Rect(x,y,w,Row),rec,RoomUpgrade.Service,"Раздача",rec.ServeSeconds.ToString("0.##",Russian)+" с / гость"+(rec.service<2?"   →   "+(rec.service==0?"1,65":"0,85")+" с":""),manage);
-            UpgradeRow(new Rect(x,y+Row,w,Row),rec,RoomUpgrade.Menu,"Меню",rec.menu<2?"Далее · "+AcademicState.MealNames[rec.menu+1]:"Полное меню",manage);
+            UpgradeRow(new Rect(x,y+Row,w,Row),rec,RoomUpgrade.Menu,"Меню",rec.menu<2?AcademicState.MealNames[rec.menu+1]+" · 8 порций":"Полное меню",manage);
             UpgradeRow(new Rect(x,y+2*Row,w,Row),rec,RoomUpgrade.Seats,"Обеденный зал",rec.DiningSeats+(rec.capacity<2?" → "+(rec.capacity==0?4:8):"")+" мест",manage);
-            if(Button(new Rect(x,y+3*Row+2,w,27),"Закупить 16 порций   ·   "+Price(rec.SupplyPrice),true,manage && State.money>=rec.SupplyPrice))
-                if(State.Restock(rec))CampusSound.Play("buy");
+            float shelfY=y+3*Row+3;
+            string[] staples={"Суп","Горячее","Десерт"};float slot=w/3;
+            for(int i=0;i<staples.Length;i++){
+                string caption=staples[i]+(i<=rec.menu?" · "+rec.Portions(i):"");
+                if(Button(new Rect(x+i*slot,shelfY,slot-2,24),caption,orderRecipe==i,i<=rec.menu))orderRecipe=i;
+            }
+            int price=RoomProgress.SupplyPrice(orderRecipe);
+            if(Button(new Rect(x,y+4*Row+2,w,27),"Закупить 16 порций   ·   "+Price(price),true,manage && State.money>=price))
+                if(State.Restock(rec,orderRecipe))CampusSound.Play("buy");
             return;
         }
         if(!classroom){
