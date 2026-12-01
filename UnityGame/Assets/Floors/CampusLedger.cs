@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 
-internal enum CashLine { Tuition, Meals, Marina, Food, Construction, Personnel, Operations, Wages }
+internal enum CashLine { Tuition, Meals, Marina, Food, Construction, Personnel, Operations, Wages, Grant }
 
 [Serializable] internal sealed class CampusDay
 {
     public int day;
-    public long opening, tuition, meals, marina, food, construction, personnel, operations, wages;
-    public long Income => tuition+meals+marina;
+    public long opening, tuition, meals, marina, food, construction, personnel, operations, wages, grants;
+    public long Income => tuition+meals+marina+grants;
     public long Expenses => food+construction+personnel+operations+wages;
     public long Closing => opening+Income-Expenses;
 }
@@ -72,11 +72,13 @@ internal sealed partial class AcademicState
         if(accepted<=0)return;
         var book=CurrentDay;
         switch(line){
+            case CashLine.Grant:book.grants+=accepted;break;
             case CashLine.Tuition:book.tuition+=accepted;break;
             case CashLine.Meals:book.meals+=accepted;break;
             case CashLine.Marina:book.marina+=accepted;break;
             default:throw new ArgumentOutOfRangeException(nameof(line));
         }
+        if(line!=CashLine.Grant)earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
         money+=accepted;PayOwedWages();
     }
     bool Spend(CashLine line,int cost)

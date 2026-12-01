@@ -24,7 +24,7 @@ public static class CampusUI
     public static bool Button(Rect r,string value,Color bg,Color fg,int size=14)
     {
         bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
-        Fill(r,r.Contains(Event.current.mousePosition)?Color.Lerp(bg,fg,.09f):bg,8);
+        CampusPalette.Tile(r,r.Contains(Event.current.mousePosition)?Color.Lerp(bg,fg,.09f):bg);
         Label(r,value,size,fg,true,TextAnchor.MiddleCenter);
         return hit;
     }

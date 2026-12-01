@@ -40,7 +40,7 @@ public sealed class CampusWorld : MonoBehaviour
         HitBuilding("2",new Vector3(-1.6f,2.1f,13.65f),new Vector3(4,4.7f,8.6f),0);
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
-        gameObject.AddComponent<CampusServices>();gameObject.AddComponent<CampusAgenda>();
+        gameObject.AddComponent<CampusTasks>();gameObject.AddComponent<CampusServices>();gameObject.AddComponent<CampusAgenda>();
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
         ShowExterior(true);
     }
@@ -77,7 +77,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     bool Hud(Vector2 p){
         float s=CampusOptions.InterfaceScale;
-        return p.y<63*s || p.y>Screen.height-63*s || (floors.IsInside && floors.AboveControls(p));
+        return CampusTasks.Over(p) || p.y<63*s || p.y>Screen.height-63*s || (floors.IsInside && floors.AboveControls(p));
     }
     void Begin(Vector2 p){press=previous=p;dragging=false;allowPick=!Hud(p);}
     void Drag(Vector2 p){
@@ -93,7 +93,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void Update(){
         int n=Input.touchCount;
-        if(!floors || CampusOptions.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible || floors.InTransit){allowPick=false;previousTouches=n;return;}
+        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible || floors.InTransit){allowPick=false;previousTouches=n;return;}
         if(n>=2){
             var a=Input.GetTouch(0);var b=Input.GetTouch(1);
             if(a.fingerId>b.fingerId){var temp=a;a=b;b=temp;}
@@ -137,18 +137,19 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void OnGUI()
     {
-        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened)return;
+        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened)return;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float brand=Mathf.Min(192,w-188);
-        CampusUI.Fill(new Rect(11,11,brand,46),CampusUI.Ink,9);
+        CampusPalette.Tile(new Rect(11,11,brand,46),CampusPalette.Navy);
         CampusUI.Fill(new Rect(11,18,3,31),CampusPalette.Peach,1);
         CampusUI.Label(new Rect(22,12,brand-16,23),"Polytech Tycoon",17,CampusUI.Cream,true);
-        CampusUI.Label(new Rect(22,35,brand-16,15),"Ур. "+floors.UniversityLevel+"  ·  "+floors.Role,11,CampusUI.Soft);
+        CampusPalette.Progress(new Rect(22,47,brand-25,5),floors.GameState.Reputation);
+        CampusUI.Label(new Rect(22,31,brand-16,15),"Ур. "+floors.UniversityLevel+"  ·  "+floors.Role,11,CampusUI.Soft);
         var funds=new Rect(w-177,11,122,36);
-        CampusUI.Fill(funds,CampusPalette.Sun,9);
+        CampusPalette.Tile(funds,CampusPalette.Sun);CampusPalette.Coin(new Rect(funds.x-5,funds.y+6,23,23));
         if(GUI.Button(funds,GUIContent.none,GUIStyle.none))floors.OpenFinances();
-        CampusUI.Label(funds,floors.Treasury.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽",15,CampusUI.Ink,true,TextAnchor.MiddleCenter);
+        CampusUI.Label(new Rect(funds.x+17,funds.y,funds.width-17,funds.height),floors.Treasury.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽",13,CampusUI.Ink,true,TextAnchor.MiddleCenter);
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
             Pin(new Vector3(-.6f,9.85f,4),"I  ·  Корпус",1,88,s);
             Pin(new Vector3(-2,5.1f,20),"II  ·  Корпус",2,92,s);

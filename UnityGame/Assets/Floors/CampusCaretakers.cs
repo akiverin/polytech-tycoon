@@ -74,7 +74,7 @@ internal sealed class CampusCaretakers
         CleaningZone best=null;int bestSlot=-1;float score=-1;
         if(s.serviceZones==null)return;
         foreach(var zone in s.serviceZones){
-            if(zone.debris==0)continue;
+            if(zone.debris==0 || !s.FloorOpen(zone.building,zone.floor))continue;
             for(int i=0;i<12;i++){
                 if((zone.debris&(1<<i))==0)continue;
                 bool taken=false;foreach(var peer in workers)if(peer!=w && peer.job==zone && peer.slot==i){taken=true;break;}

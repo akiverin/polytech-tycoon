@@ -2,8 +2,8 @@ using UnityEngine;
 
 public sealed class CampusClock : MonoBehaviour
 {
-    const double SecondsPerDay=360;
-    const string SaveKey="polytech.clock.openSeconds";
+    const double SecondsPerDay=600;
+    const string SaveKey="polytech.clock.tenMinuteDay";
     const int Opening=8, Closing=22;
     const double SecondsPerHour=SecondsPerDay/(Closing-Opening);
     static double calendar;
@@ -11,6 +11,10 @@ public sealed class CampusClock : MonoBehaviour
     public static float Hour => Opening+(float)((calendar%SecondsPerDay)/SecondsPerHour);
     public static double CampusMinutes => (DayIndex-1)*1440d+Opening*60+(calendar%SecondsPerDay)*60/SecondsPerHour;
     public static int DayIndex => 1+(int)(calendar/SecondsPerDay);
+    static readonly int[] forecast={0,1,2,1,0,0,1,2};
+    static int Sky => forecast[(int)(((DayIndex-1)*4L+((int)Hour-8)/4)%8)];
+    public static bool Raining=>Sky==2;
+    public static string Weather=>Raining?"Дождь":Sky==1?"Облачно":"Ясно";
     public static string TimeLabel {get;private set;}
     public static float Sunlight {get;private set;}
     public static Vector2 GroundShadow {get;private set;}
@@ -23,6 +27,7 @@ public sealed class CampusClock : MonoBehaviour
     {
         world=GetComponent<CampusWorld>();
         if(PlayerPrefs.HasKey(SaveKey))start=PlayerPrefs.GetFloat(SaveKey);
+        else if(PlayerPrefs.HasKey("polytech.clock.openSeconds"))start=PlayerPrefs.GetFloat("polytech.clock.openSeconds")*600d/360d;
         else{
             double old=PlayerPrefs.GetFloat("polytech.clock.seconds",135f);
             int days=(int)(old/360);double hour=old%360/15;
@@ -50,6 +55,7 @@ public sealed class CampusClock : MonoBehaviour
         float amber=Sunlight*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.75f,elev)));
         Color tint=Color.Lerp(new Color(.37f,.49f,.69f),Color.white,Sunlight);
         tint=Color.Lerp(tint,new Color(1.13f,.84f,.67f),amber*.73f);
+        tint=Color.Lerp(tint,Raining?new Color(.72f,.81f,.94f):new Color(.90f,.93f,1f),Sky==0?0:Sky==1?.36f:.72f);
         Shader.SetGlobalVector("_CampusTint",new Vector4(tint.r,tint.g,tint.b,1));
         Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
         GroundShadow=new Vector2(Mathf.Cos(angle)*(.43f+.54f*(1-Mathf.Max(0,elev))),-.28f-.12f*Mathf.Sin(angle));
@@ -77,6 +83,15 @@ public sealed class CampusClock : MonoBehaviour
         if(!floors || CampusOptions.Blocked || CampusStudentCards.Opened)return;
         float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float width=Screen.width/s;
+        if(Raining && !floors.IsInside && Event.current.type==EventType.Repaint){
+            var depth=GUI.depth;GUI.depth=200;var height=Screen.height/s;
+            for(int i=0;i<55;i++){
+                float y=Mathf.Repeat(i*53.7f+Time.unscaledTime*(180+i%5*11),height);
+                float x=Mathf.Repeat(i*79.3f+y*.13f,width);
+                GUI.DrawTexture(new Rect(x,y,1,5),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.72f,.87f,.95f,.48f),0,0);
+            }
+            GUI.depth=depth;
+        }
         if(!floors.RankingVisible && !CampusServices.Blocked && !CampusAgenda.Blocked)Draw(width,floors.InTransit);
         if(dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
@@ -92,7 +107,7 @@ public sealed class CampusClock : MonoBehaviour
     public static void Draw(float width,bool cinematic)
     {
         bool day=Sunlight>.5f;
-        Rect r=new Rect(width-153,cinematic && width<570?91:57,142,26);
+        Rect r=new Rect(width-200,cinematic && width<570?91:57,189,26);
         CampusUI.Fill(r,CampusUI.Ink,7);
         float x=r.x+13,y=r.y+13;
         var gold=CampusUI.Gold;
@@ -102,6 +117,7 @@ public sealed class CampusClock : MonoBehaviour
             CampusUI.Fill(new Rect(x-8,y-1,3,2),gold,0);CampusUI.Fill(new Rect(x+6,y-1,3,2),gold,0);
         }else CampusUI.Fill(new Rect(x,y-6,7,8),CampusUI.Ink,3);
         CampusUI.Label(new Rect(r.x+25,r.y,57,26),TimeLabel,15,CampusUI.Cream,true);
-        CampusUI.Label(new Rect(r.x+79,r.y,56,26),"День "+DayIndex,12,CampusUI.Soft,false,TextAnchor.MiddleRight);
+        CampusUI.Label(new Rect(r.x+78,r.y,53,26),Weather,12,CampusUI.Gold);
+        CampusUI.Label(new Rect(r.x+124,r.y,57,26),"День "+DayIndex,12,CampusUI.Soft,false,TextAnchor.MiddleRight);
     }
 }

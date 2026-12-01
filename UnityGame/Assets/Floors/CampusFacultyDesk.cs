@@ -73,12 +73,12 @@ public sealed partial class CampusFloors
         Label(new Rect(1,130,w-2,20),"Надбавка за практику растёт после 6 и 18 пар.",12,false,false,Slate);
         int training=AcademicState.TrainPrice(t);
         if(training>=0){
-            string course=t.grade==0?"Методика   ·   +6 500 ₽ за студента":"Планирование   ·   самостоятельные пары";
+            string course=t.grade==0?"Методика   ·   +6 500 ₽ за студента":"Планирование   ·   +6 500 ₽ за студента";
             Label(new Rect(1,156,w-2,20),course,13,true,false,Teal);
             if(Button(new Rect(0,182,w,30),"Обучить за "+Price(training),true,State.money>=training))
                 if(State.Train(i))CampusSound.Play("upgrade");
-        }else if(Button(new Rect(0,162,w,31),t.automatic?"Автопары включены   ·   отключить":"Включить автоматические пары",true)){
-            State.SetAuto(i,!t.automatic);CampusSound.Play("tap");
+        }else{
+            Label(new Rect(0,162,w,31),"Планирование освоено · занятия автоматические",13,true);
         }
         if(t.grade==0)return;
         if(t.elective!=0){
@@ -115,12 +115,12 @@ public sealed partial class CampusFloors
         Amount(w,55,"Учебные занятия",book.tuition);
         Amount(w,76,"Продажа обедов",book.meals);
         Amount(w,97,"Рейсы у пруда",book.marina);
-        Fill(new Rect(2,120,w-4,1),Trim);
-        Amount(w,123,"Закупка еды",-book.food);
-        Amount(w,144,"Открытия и оснащение",-book.construction);
-        Amount(w,165,"Найм и курсы",-book.personnel);
-        Amount(w,186,"Хозяйственные расходы",-book.operations);
-        Amount(w,207,"Выплачено зарплат",-book.wages);
+        Amount(w,115,"Гранты за задачи",book.grants);
+        Amount(w,134,"Закупка еды",-book.food);
+        Amount(w,153,"Открытия и оснащение",-book.construction);
+        Amount(w,172,"Найм и курсы",-book.personnel);
+        Amount(w,191,"Хозяйственные расходы",-book.operations);
+        Amount(w,210,"Выплачено зарплат",-book.wages);
         Fill(new Rect(0,231,w,25),Mint,5);
         Amount(w,234,"Итого в кассе",book.Closing,true);
         Label(new Rect(2,260,w-4,17),"Оклад за сутки    "+Price(State.DailyPayroll)+"   ·   Долг "+Money(State.unpaidPayroll)+" ₽",12,true);

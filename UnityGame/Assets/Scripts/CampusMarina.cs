@@ -104,9 +104,10 @@ public sealed class CampusMarina : MonoBehaviour
         if(modelTier==0)return;
         if(passenger.gameObject.activeSelf!=sailing)passenger.gameObject.SetActive(sailing);
         skipper.SetPose(5,(int)(Time.time*1.6f));passenger.SetPose(5,(int)(Time.time*1.55f+1));
+        if(sailing && CampusClock.Raining){sailing=false;elapsed=0;wake.gameObject.SetActive(false);notice="Рейс завершён досрочно из-за дождя";}
         if(sailing){
             elapsed+=Time.deltaTime;
-            if(elapsed>=Duration){sailing=false;wake.gameObject.SetActive(false);notice="Рейс завершён  ·  +"+Money(floors.PayYachtTrip());}
+            if(elapsed>=Duration){sailing=false;wake.gameObject.SetActive(false);notice="Рейс завершён  ·  +"+Money(floors.PayYachtTrip())+"   ·   +"+(6+modelTier*3)+" довольства";}
         }
         float t=sailing?elapsed/Duration*2*Mathf.PI:0;
         var pos=berth+new Vector3(-5.4f*Mathf.Sin(t),.042f*Mathf.Sin(Time.time*1.72f),-3.1f*(1-Mathf.Cos(t)));
@@ -128,14 +129,14 @@ public sealed class CampusMarina : MonoBehaviour
         bool unlock=floors.UniversityLevel>=AcademicState.YachtUnlockLevel;
         string next=modelTier==0?"Понтон, касса и первый швертбот":modelTier==1?"Школа паруса и прокат инвентаря":modelTier==2?"Клубная регата и второй швертбот":"Клубная регата";
         CampusUI.Label(new Rect(13,49,width-25,21),next,14,CampusUI.Ink,true);
-        var info=sailing?"Прогулка по пруду  ·  "+Mathf.CeilToInt(Duration-elapsed)+" с":notice!=""?notice:!unlock?"Доступно с уровня 2 университета":modelTier>0?"Доход за рейс  ·  "+Money(floors.YachtFare):"Откройте лодочную станцию на набережной";
+        var info=CampusClock.Raining?"Дождь над прудом · выход на воду закрыт":sailing?"Прогулка по пруду  ·  "+Mathf.CeilToInt(Duration-elapsed)+" с":notice!=""?notice:!unlock?"Доступно с уровня 2 университета":modelTier>0?"Доход за рейс  ·  "+Money(floors.YachtFare):"Откройте лодочную станцию на набережной";
         CampusUI.Label(new Rect(13,72,width-25,23),info,13,CampusUI.Green);
         var a=new Rect(10,106,(width-25)*.57f,37);var b=new Rect(a.xMax+5,106,width-a.xMax-15,37);
         int cost=floors.YachtPrice;bool buy=unlock && cost>0 && floors.Treasury>=cost && !sailing;
         string price=cost>0?(modelTier==0?"Открыть · ":"Улучшить · ")+Money(cost):"Макс. уровень";
         if(CampusUI.Button(a,price,buy?CampusUI.Green:CampusUI.Soft,buy?CampusUI.Cream:CampusUI.Ink,12) && buy && floors.ImproveYacht()){SyncTier();CampusSound.Play("upgrade");notice="";}
-        bool canGo=modelTier>0 && !sailing;
-        if(CampusUI.Button(b,sailing?"В рейсе":"Начать рейс",canGo?CampusUI.Ink:CampusUI.Soft,canGo?CampusUI.Cream:CampusUI.Ink,13) && canGo){sailing=true;elapsed=0;wake.gameObject.SetActive(true);CampusSound.Play("bell");}
+        bool canGo=modelTier>0 && !sailing && !CampusClock.Raining;
+        if(CampusUI.Button(b,CampusClock.Raining?"Дождь":sailing?"В рейсе":"Начать рейс",canGo?CampusUI.Ink:CampusUI.Soft,canGo?CampusUI.Cream:CampusUI.Ink,13) && canGo){sailing=true;elapsed=0;wake.gameObject.SetActive(true);CampusSound.Play("bell");}
         GUI.EndGroup();GUI.matrix=m;GUI.depth=depth;
     }
 }

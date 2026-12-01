@@ -77,7 +77,7 @@ internal sealed class CampusAgenda : MonoBehaviour
         bool needsStaff=state.Get(AcademicState.FirstRoom)!=null && state.Get(AcademicState.SecondRoom)!=null && !ready && state.Level>=2 && (why.Contains("преподавател") || why.Contains("Назначьте"));
         string action=enabled?"Показать группы на карте":ready?state.TimetableAction:needsStaff?"Открыть кадровую службу":"Показать учебный этаж";
         if(CampusUI.Button(new Rect(13,ph-49,pw-26,37),action,CampusPalette.Navy,CampusPalette.Sun,15)){
-            if(!enabled && ready){if(floors.EnrolSecondGroup())Close();}
+            if(!enabled && ready && state.timetableEverStarted){if(floors.EnrolSecondGroup())Close();}
             else{Close();if(!enabled && needsStaff)floors.OpenStaff();else floors.OpenScheduledFloor();}
         }
         GUI.EndGroup();GUI.matrix=m;GUI.depth=depth;

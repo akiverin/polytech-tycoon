@@ -82,7 +82,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public int Teachers => staff.Count;
     public TeacherProgress Teacher(int index) => staff.Find(t=>t.faculty==index);
     public bool CanAutoTeach(RoomProgress room) => room!=null && room.instructor>=0 &&
-        Teacher(room.instructor)?.automatic==true && room.id==assigned && diningMask==0;
+        Teacher(room.instructor)!=null && room.id==assigned && diningMask==0;
     public static int HireLevel(int index) => index<3 ? StaffLevel : 1+index/2;
     public static int HirePrice(int index) => 140000 + index*65000;
     public static int TrainPrice(TeacherProgress t) => t.grade>=2 ? -1 : t.grade==0 ? 145000 : 310000;
@@ -90,7 +90,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool Hire(int index)
     {
         if(index<0 || index>=Faculty.Length || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
-        Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});Save();return true;
+        Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});FillTeachingPosts();Save();return true;
     }
     public bool Train(int index)
     {
@@ -113,11 +113,36 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
     public int CompleteSailing()
     {
-        int income=YachtIncome;if(income>0){Receive(CashLine.Marina,income);Save();}return income;
+        if(CampusClock.Raining)return 0;
+        int income=YachtIncome;if(income>0){sailingJoy=Math.Min(100,sailingJoy+6+3*yachtLevel);Receive(CashLine.Marina,income);Save();}return income;
     }
 
-    public static int Threshold(int building, int floor) => Mathf.Max(building == 2 ? 10 : 0, UnlockLessons[floor]);
-    public bool Available(FloorPlan plan) => lessons >= Threshold(plan.building, plan.level);
+    public int ownedFloors;
+    public static int Threshold(int building,int floor)=>building==1?(floor<=3?0:4+(floor-4)*3):10+(floor-1)*3;
+    public static int FloorPrice(int building,int floor)=>building==1?380000+(floor-4)*140000:640000+(floor-1)*180000;
+    static int FloorBit(int building,int floor)=>1<<((building-1)*8+floor-1);
+    public bool FloorOpen(int building,int floor)=>building>=1 && building<=2 && floor>=1 && floor<=(building==1?8:4)
+        && ((building==1 && floor<=3) || (ownedFloors&FloorBit(building,floor))!=0);
+    public bool Available(FloorPlan plan)=>plan!=null && FloorOpen(plan.building,plan.level);
+    public bool BuyFloor(int building,int floor){
+        if(building<1 || building>2 || floor<1 || floor>(building==1?8:4) || FloorOpen(building,floor) || lessons<Threshold(building,floor))return false;
+        if(!Spend(CashLine.Construction,FloorPrice(building,floor)))return false;
+        ownedFloors|=FloorBit(building,floor);Save();return true;
+    }
+    void RestoreOwnedFloors(){
+        foreach(var room in rooms){
+            var parts=room.id?.Split('-');
+            if(parts?.Length>=2 && int.TryParse(parts[0],out int b) && int.TryParse(parts[1],out int f) && b>=1 && b<=2 && f>=1 && f<=(b==1?8:4))ownedFloors|=FloorBit(b,f);
+        }
+    }
+    public void FillTeachingPosts(){
+        foreach(string key in new[]{FirstRoom,SecondRoom}){
+            var room=Get(key);if(room==null || Teacher(room.instructor)!=null)continue;
+            var free=staff.Find(t=>!rooms.Exists(r=>r.instructor==t.faculty));
+            if(free!=null)room.instructor=free.faculty;
+        }
+        if(string.IsNullOrEmpty(assigned) && Get(FirstRoom)?.instructor>=0)assigned=FirstRoom;
+    }
     public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
 
     // The local league measures teaching and investment. Fictional rivals use the same score scale.
@@ -127,13 +152,19 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     };
     public static readonly int[] RivalPoints = {500, 300, 180, 110, 65, 36, 16};
 
+    public bool revenueImported;
+    public int sailingJoy;
+    public long earnedRevenue;
+    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy));
+    public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
+    public int StudyGroups=>timetableEnabled?2:1;
     public int Reputation {
         get {
             long score = (long)lessons * 6;
             foreach (var r in rooms) score += (r.kind=="wc" ? 9+8*r.interior : 6+3*r.capacity+5*r.interior)+6*r.equipment+5*(r.service+r.menu);
             score+=yachtLevel*8+Math.Max(0,staff.Count-1)*4;
             foreach(var t in staff)score+=4*t.grade;
-            return (int)Math.Min(int.MaxValue, score);
+            return (int)Math.Min(int.MaxValue, Math.Max(0,score+(Happiness-40)/2+Education+earnedRevenue/120000+8*(StudyGroups-1)));
         }
     }
     public int Level => 1 + Reputation / 50;
@@ -203,6 +234,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if (cost < 0 || money < cost) return false;
         Spend(CashLine.Construction,cost);
         rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0});
+        FillTeachingPosts();
         Save();
         return true;
     }
@@ -337,6 +369,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                         if(state.lessons>=5 || state.rooms.Exists(r=>r.instructor==1))state.staff.Add(new TeacherProgress {faculty=1});
                         foreach(var r in state.rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
                         state.version=3;state.Save();
+                    }
+                    state.RestoreOwnedFloors();state.FillTeachingPosts();
+                    if(!state.revenueImported){
+                        if(state.earnedRevenue==0 && state.ledger!=null)
+                            foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina;
+                        state.revenueImported=true;state.Save();
                     }
                     return state;
                 }

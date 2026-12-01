@@ -13,7 +13,8 @@ public sealed class CampusStudentCards : MonoBehaviour
     static readonly string[] campus={"На перемене люблю дойти до пруда.","Люблю видеть из окон деревья у берега.","Моё любимое место в кампусе — библиотека.","Когда тепло, готовлюсь к парам на скамейке."};
     void Awake(){instance=this;}
 
-    public static bool TryPick(Camera cam,Vector2 point)
+    public static bool TryPick(Camera cam,Vector2 point)=>TryPick(cam,point,null);
+    internal static bool TryPick(Camera cam,Vector2 point,CampusRoom room)
     {
         if(!instance || !cam || Opened || CampusOptions.Blocked || CampusMarina.Opened)return false;
         CampusActor best=null;float score=float.MaxValue;
@@ -23,6 +24,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         foreach(var actor in FindObjectsByType<CampusActor>())
         {
             if(!actor.IsStudent || ((1<<actor.gameObject.layer)&cam.cullingMask)==0)continue;
+            if(room!=null){var local=Quaternion.Inverse(room.Rotation)*(actor.transform.position-room.Position);if(Mathf.Abs(local.x)>room.width*.5f || Mathf.Abs(local.z)>room.depth*.5f)continue;}
             var foot=cam.WorldToScreenPoint(actor.transform.position);
             float full=actor.transform.localScale.x*Screen.height/(2*cam.orthographicSize);
             float h=full*.91f;
