@@ -606,7 +606,8 @@ public sealed partial class CampusFloors : MonoBehaviour
             detail="Запас "+rec.food+"   ·   Выдано "+rec.Served+"   ·   Касса "+receipts+" ₽";
         }else if(classroom){
             status="Мест "+rec.Seats+"     ·     "+Price(State.Tuition(rec))+" за студента";
-            detail=rec.id==State.assigned?MotionStatus:"За ближайшую пару   +"+Price(State.NextPayout(rec));
+            detail=State.timetableEnabled?(AcademicState.ScheduledRoom(rec)?State.TimetableSummary:"Для отдельной пары приостановите расписание"):
+                rec.id==State.assigned?MotionStatus:"За ближайшую пару   +"+Price(State.NextPayout(rec));
         }else{
             status="Интерьер "+(rec.interior+1)+"/3     ·     Оснащение "+(rec.equipment+1)+"/3";
             detail=r.kind=="wc"?"Удобства повышают рейтинг кампуса":"Развитие помещения приносит баллы университету";
@@ -661,8 +662,9 @@ public sealed partial class CampusFloors : MonoBehaviour
             else OpenStaff();
         }
         if(Button(new Rect(x,y+Row,w,27),"Оснащение и места    ›",false,manage))upgradesExpanded=true;
-        if(State.timetableEnabled && (rec.id==AcademicState.FirstRoom || rec.id=="1-3-302")){
-            if(Button(new Rect(x,y+2*Row,w,28),"Расписание потоков",true))CampusAgenda.Show();
+        if(State.timetableEnabled){
+            string actionLabel=AcademicState.ScheduledRoom(rec)?"Расписание потоков":"К управлению расписанием";
+            if(Button(new Rect(x,y+2*Row,w,28),actionLabel,true))CampusAgenda.Show();
             return;
         }
         bool redirect=rec.instructor>=0 && rec.id!=State.assigned;

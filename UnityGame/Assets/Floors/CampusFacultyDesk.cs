@@ -60,10 +60,11 @@ public sealed partial class CampusFloors
         bool match=AcademicState.Fits(id,dest.id);
         Label(new Rect(1,208,w-2,19),(match?"По специальности":"Общий курс")+"   ·   "+Price(State.TuitionFor(dest,id))+" / студент",13,true,false,match?Teal:Slate);
         string action=dest==owner?"Уже назначен":dest.instructor<0?"Назначить на аудиторию":"Заменить "+AcademicState.Faculty[dest.instructor];
-        if(Button(new Rect(0,244,w,32),action,true,dest!=owner && lesson==null && !InTransit && State.diningMask==0 && State.legacyRestMask==0 && !State.timetableEnabled)){
+        string hold=State.AssignmentHold(dest,id);
+        if(Button(new Rect(0,244,w,32),action,true,dest!=owner && lesson==null && !InTransit && hold.Length==0)){
             State.Assign(dest,id);CampusSound.Play("tap");if(IsInside)Rebuild();
         }
-        if(State.timetableEnabled)Label(new Rect(2,277,w-4,20),"Назначения действуют по расписанию потоков.",12,false,false,Slate);
+        if(dest!=owner && hold.Length>0)Label(new Rect(2,277,w-4,22),hold,12,false,false,Slate,true);
     }
     void DrawCourses(float w,int i,TeacherProgress t)
     {

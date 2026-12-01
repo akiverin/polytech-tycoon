@@ -257,13 +257,25 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         Save();return true;
     }
 
+    public static bool ScheduledRoom(RoomProgress room) => room!=null && (room.id==FirstRoom || room.id==SecondRoom);
+
+    public string AssignmentHold(RoomProgress target,int instructor)
+    {
+        if(diningMask!=0 || legacyRestMask!=0)return "Дождитесь окончания перемены";
+        if(!timetableEnabled)return "";
+        var current=rooms.Find(r=>r.instructor==instructor);
+        if(current!=target && ScheduledRoom(current))return "Для перевода педагога приостановите расписание";
+        if(ScheduledRoom(target) && timetableStage!=0)return "Педагога можно сменить во время сбора";
+        return "";
+    }
+
     public void Assign(RoomProgress room, int instructor)
     {
-        if (room==null || room.kind!="class" || Teacher(instructor)==null || diningMask!=0 || legacyRestMask!=0) return;
+        if (room==null || room.kind!="class" || Teacher(instructor)==null || AssignmentHold(room,instructor).Length!=0) return;
         foreach (var other in rooms)
             if (other.instructor == instructor) other.instructor = -1;
         room.instructor = instructor;
-        assigned = room.id;
+        if(!timetableEnabled)assigned=room.id;
         Save();
     }
 
