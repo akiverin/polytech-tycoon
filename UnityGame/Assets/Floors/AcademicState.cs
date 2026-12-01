@@ -176,7 +176,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
     public void EndDining(int session)
     {
-        if(session!=diningSession || diningMask==0)return;
+        if(session!=diningSession || (diningMask==0 && legacyRestMask==0))return;
         pendingMeals=0;diningMask=0;legacyRestMask=0;diningRevenue=0;diningServed=0;diningRoom="";Save();
     }
 

@@ -583,7 +583,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         panelWidth=Mathf.Min(304,Width-18);panelTop=Height-48-h;
         var panel=new Rect(9,panelTop,panelWidth,h);Plate(panel,Cream,10);
         float x=panel.x+11,y=panel.y+6,w=panel.width-22;
-        string type=classroom?CampusFloorMesh.RoomType(r,plan.level):canteen?"ПИТАНИЕ":"ИНФРАСТРУКТУРА";
+        string type=studio!=null?"МАСТЕРСКАЯ  ·  КОРПУС II":classroom?CampusFloorMesh.RoomType(r,plan.level):canteen?"ПИТАНИЕ":"ИНФРАСТРУКТУРА";
         Fill(new Rect(panel.x+1,panel.y+12,3,44),canteen?new Color32(183,91,57,255):Teal,1);
         Label(new Rect(x,y,w-29,14),type.ToUpper(Russian),10,true,false,Slate);
         Label(new Rect(x,y+13,w-29,24),studio==null?r.name:r.code+" · "+studio.Name,19,true);

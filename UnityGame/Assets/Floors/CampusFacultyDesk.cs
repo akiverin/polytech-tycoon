@@ -117,12 +117,12 @@ public sealed partial class CampusFloors
         Amount(w,123,"Закупка еды",-book.food);
         Amount(w,144,"Открытия и оснащение",-book.construction);
         Amount(w,165,"Найм и курсы",-book.personnel);
-        Amount(w,186,"Служба кампуса",-book.operations);
+        Amount(w,186,"Хозяйственные расходы",-book.operations);
         Amount(w,207,"Выплачено зарплат",-book.wages);
         Fill(new Rect(0,231,w,25),Mint,5);
         Amount(w,234,"Итого в кассе",book.Closing,true);
         Label(new Rect(2,260,w-4,17),"Оклад за сутки    "+Price(State.DailyPayroll)+"   ·   Долг "+Money(State.unpaidPayroll)+" ₽",12,true);
         Label(new Rect(2,281,w-4,16),"Чистота "+State.Cleanliness+" / 100    ·    Тариф за пару "+(State.TeachingPenalty==0?"100%":"−"+State.TeachingPenalty+"%"),12,false,false,Slate);
-        if(Button(new Rect(0,307,w,29),"Служба кампуса")){Desk(DeskTab.Closed);CampusServices.Show();}
+        if(Button(new Rect(0,307,w,29),"Управление службой кампуса")){Desk(DeskTab.Closed);CampusServices.Show();}
     }
 }
