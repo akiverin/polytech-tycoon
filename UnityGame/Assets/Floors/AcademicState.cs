@@ -259,7 +259,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public void Assign(RoomProgress room, int instructor)
     {
-        if (room==null || room.kind!="class" || Teacher(instructor)==null || diningMask!=0) return;
+        if (room==null || room.kind!="class" || Teacher(instructor)==null || diningMask!=0 || legacyRestMask!=0) return;
         foreach (var other in rooms)
             if (other.instructor == instructor) other.instructor = -1;
         room.instructor = instructor;
@@ -269,7 +269,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public string Teach(RoomProgress room)
     {
-        if (Teacher(room.instructor)==null || diningMask!=0) return "";
+        if (Teacher(room.instructor)==null || diningMask!=0 || legacyRestMask!=0) return "";
         assigned = room.id;
         int count = Mathf.Min(GroupSize - attended, room.Seats);
         int income = NextPayout(room);
