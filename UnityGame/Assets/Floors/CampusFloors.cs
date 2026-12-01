@@ -669,10 +669,10 @@ public sealed partial class CampusFloors : MonoBehaviour
             return;
         }
         bool redirect=rec.instructor>=0 && rec.id!=State.assigned;
-        string action=lesson!=null?"Идёт занятие…":InTransit?"Группа в пути":redirect?"Направить группу":State.CanAutoTeach(rec)?"Пара по расписанию":"Провести пару";
+        string action=lesson!=null?ManualLessonCaption:InTransit?"Группа в пути":redirect?"Направить группу":State.CanAutoTeach(rec)?"Пара по расписанию":"Провести пару";
         if(Button(new Rect(x,y+2*Row,w,28),action,true,manage && rec.instructor>=0 && (redirect || IsReadyFor(rec)))){
             if(redirect){SendGroup(rec);CampusSound.Play("tap");}
-            else {lesson=rec;reqHoldTill=Time.unscaledTime+1.5f;CampusSound.Play("bell");}
+            else BeginManualLesson(rec);
         }
     }
 
