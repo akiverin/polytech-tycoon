@@ -75,13 +75,13 @@ internal static class CampusPalette
         }
         GUI.DrawTexture(rect,dockTextures[i],ScaleMode.ScaleToFit,true);
     }
-    public static bool Nav(Rect r,CampusIcon icon,string label,Color accent){
+    public static bool Nav(Rect r,CampusIcon icon,string label,Color accent,bool active=false){
         bool clicked=GUI.Button(r,GUIContent.none,GUIStyle.none);float mid=r.center.x;
         var tile=new Rect(r.x+1,r.y,r.width-2,r.height);
         Color baseColor=Color.Lerp(new Color32(40,52,89,255),accent,r.Contains(Event.current.mousePosition)?.42f:.20f);
-        Tile(tile,baseColor);
+        Tile(tile,active?accent:baseColor);
         DockIcon(new Rect(mid-12,r.y+2,24,21),icon,accent);
-        CampusUI.Label(new Rect(r.x,r.y+20,r.width,16),label,12,Paper,true,TextAnchor.MiddleCenter);
+        CampusUI.Label(new Rect(r.x,r.y+20,r.width,16),label,12,active?Navy:Paper,true,TextAnchor.MiddleCenter);
         return clicked;
     }
     public static void ModalBackground(float w,float h){CampusUI.Fill(new Rect(0,0,w,h),new Color(.06f,.085f,.14f,.57f),0);}

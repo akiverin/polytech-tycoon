@@ -160,7 +160,7 @@ public sealed class CampusWorld : MonoBehaviour
         float step=(bw-8)/5;
         Rect Cell(int i)=>new Rect(bx+4+step*i,by+4,step,40);
         if(GUI.Button(new Rect(11,11,brand,46),GUIContent.none,GUIStyle.none))floors.ToggleRanking();
-        if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint)){Home();CampusSound.Play("tap");}
+        if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,true)){Home();CampusSound.Play("tap");}
         if(CampusPalette.Nav(Cell(1),CampusIcon.Sail,w<430?"Пруд":"Яхт-клуб",CampusPalette.Peach))marina.Open();
         if(CampusPalette.Nav(Cell(2),CampusIcon.Calendar,"Расписание",CampusPalette.Sun))CampusAgenda.Show();
         if(CampusPalette.Nav(Cell(3),CampusIcon.Staff,"Кадры",CampusPalette.Violet))floors.ToggleStaff();

@@ -543,7 +543,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
             if(selected)Fill(new Rect(target.x+2,target.y+2,target.width-4,target.height-4),CampusPalette.Teal,6);
-            if(!CampusPalette.Nav(target,icons[i],labels[i],colors[i]))continue;
+            if(!CampusPalette.Nav(target,icons[i],labels[i],colors[i],selected || i==1 && chosen!=null))continue;
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
             if(i==3){CampusAgenda.Show();return;}

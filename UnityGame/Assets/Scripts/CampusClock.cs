@@ -108,11 +108,15 @@ public sealed class CampusClock : MonoBehaviour
     {
         bool day=Sunlight>.5f;
         Rect r=new Rect(width-200,cinematic && width<570?91:57,189,26);
-        CampusUI.Fill(r,CampusUI.Ink,7);
+        CampusPalette.Tile(r,CampusPalette.Navy);
         float x=r.x+13,y=r.y+13;
         var gold=CampusUI.Gold;
         CampusUI.Fill(new Rect(x-4,y-4,9,9),gold,2);
-        if(day){
+        if(Sky>0){
+            Color cloud=Raining?new Color32(169,186,228,255):new Color32(222,232,245,255);
+            CampusUI.Fill(new Rect(x-7,y-3,14,5),cloud,0);CampusUI.Fill(new Rect(x-3,y-6,7,5),cloud,0);
+            if(Raining){CampusUI.Fill(new Rect(x-4,y+3,2,4),CampusPalette.Mint,0);CampusUI.Fill(new Rect(x+3,y+3,2,4),CampusPalette.Mint,0);}
+        }else if(day){
             CampusUI.Fill(new Rect(x-1,y-8,2,3),gold,0);CampusUI.Fill(new Rect(x-1,y+6,2,3),gold,0);
             CampusUI.Fill(new Rect(x-8,y-1,3,2),gold,0);CampusUI.Fill(new Rect(x+6,y-1,3,2),gold,0);
         }else CampusUI.Fill(new Rect(x,y-6,7,8),CampusUI.Ink,3);
