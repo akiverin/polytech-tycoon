@@ -504,12 +504,15 @@ internal sealed class CampusFloorMesh
         // A self-supporting illustrated board stands just behind the chef's station.
         float z=.17f;
         Box(edge+.11f,.88f,z,.075f,1.34f,.78f,"836849");
-        Box(edge+.153f,1.11f,z,.02f,.65f,.67f,"325952");
-        for(int row=0;row<3;row++){
-            float y=1.28f-.17f*row;
-            Box(edge+.17f,y,z+.17f,.025f,.072f,.12f,row==0?"E9A962":row==1?"D38363":"8AB2A2");
-            Box(edge+.17f,y,z-.076f,.025f,.029f,.228f,"DDD0AD");
-            Box(edge+.17f,y-.047f,z-.102f,.025f,.014f,.15f,"ACC2AA");
+        for(int face=-1;face<=1;face+=2){
+            float panel=edge+.11f+face*.045f,ink=panel+face*.018f;
+            Box(panel,1.11f,z,.02f,.65f,.67f,"325952");
+            for(int row=0;row<3;row++){
+                float y=1.28f-.17f*row;
+                Box(ink,y,z+face*.17f,.025f,.072f,.12f,row==0?"E9A962":row==1?"D38363":"8AB2A2");
+                Box(ink,y,z-face*.076f,.025f,.029f,.228f,"DDD0AD");
+                Box(ink,y-.047f,z-face*.102f,.025f,.014f,.15f,"ACC2AA");
+            }
         }
         // Tray return stays outside the doorway, within arm's reach of the final route point.
         float x=1.85f;
@@ -662,6 +665,46 @@ internal sealed class CampusFloorMesh
         }
     }
 
+    void ReadingRunner(float w,float d)
+    {
+        float length=w*.79f,depth=Mathf.Min(.77f,d*.125f);
+        Mat(0,0,length,depth,"769489");
+        for(int side=-1;side<=1;side+=2)
+            Box(0,.169f,side*depth*.38f,length-.08f,.006f,.033f,"DDC89A");
+        for(int i=-5;i<=5;i++)
+            Box(i*length*.084f,.171f,0,.068f,.006f,.076f,"ACC2A4");
+    }
+
+    void ArchiveDisplay(float x,float z)
+    {
+        // Flat files hold oversize prints. A tilted exhibition rack shows two illustrated covers.
+        Box(x,.42f,z,1.23f,.51f,.46f,"83644B");
+        for(int i=0;i<3;i++){
+            Box(x,.254f+i*.148f,z-.232f,1.17f,.128f,.029f,"B28B60");
+            Box(x,.267f+i*.148f,z-.261f,.172f,.030f,.033f,"E0C89B");
+        }
+        Box(x,.69f,z,1.30f,.065f,.52f,"D6AE78");
+        for(int i=0;i<2;i++){
+            float xx=x+(i-.5f)*.48f;
+            Box(xx,.92f,z+.06f,.34f,.42f,.07f,i==0?"557A78":"AF6D50");
+            Box(xx,.973f,z+.018f,.23f,.17f,.025f,i==0?"CFB87D":"DDBB82");
+            Box(xx-.034f,.972f,z+.001f,.093f,.116f,.016f,i==0?"7C9F91":"C17557");
+            Box(xx,.803f,z+.012f,.20f,.014f,.022f,"DAC9A7");
+        }
+    }
+
+    void LibraryPlanter(float x,float z)
+    {
+        Octagon(x,.378f,z,.18f,.39f,"AD805C");
+        Octagon(x,.564f,z,.195f,.076f,"D3AB74");
+        for(int i=0;i<5;i++){
+            float a=i*2.39f,dx=.12f*Mathf.Cos(a),dz=.12f*Mathf.Sin(a);
+            float h=.69f+.04f*i;
+            Strut(new Vector3(x,.58f,z),new Vector3(x+dx,h,z+dz),.028f,"5B7A58");
+            Octagon(x+dx,h+.038f,z+dz,.088f,.10f,i%2==0?"739A70":"8FA46B");
+        }
+    }
+
     void Library(CampusRoom r,RoomProgress rec)
     {
         float w=r.width,d=r.depth;
@@ -677,12 +720,23 @@ internal sealed class CampusFloorMesh
                     if(rec.equipment>0)Box(sx+.24f,.72f,z,.092f,.063f,.11f,"52666A");
                 }
                 if(rec.interior>0)DeskLamp(x,.68f,z+.12f);
+                if(rec.interior>1){
+                    // Cork-lined carrels, a cable channel and personal reading lights.
+                    Box(x,.860f,z+.294f,desk,.36f,.050f,"698C86");
+                    Box(x,1.05f,z+.292f,desk+.035f,.038f,.072f,"BDAB7C");
+                    Box(x-desk*.21f,.865f,z+.259f,.195f,.142f,.018f,"DECBA2");
+                    Box(x-desk*.21f,.878f,z+.245f,.134f,.023f,.011f,"8B9F84");
+                }
             }
             if(rec.equipment>1)Equipment(Studio.Computing,-w*.43f,d*.38f,0);
             wallIndex=roomIndex;
             for(int i=-1;i<=1;i++)Window(i*w*.27f,d*.5f-.069f,1.58f);
             wallIndex=0;
-            Mat(0,0,w*.78f,.21f,"89A89B");
+            ReadingRunner(w,d);
+            if(rec.interior>1){
+                ArchiveDisplay(-w*.38f,d*.42f);
+                LibraryPlanter(w*.38f,d*.395f);
+            }
             return;
         }
         // Banks run on either side of a through-aisle. Keep a low foreground profile.
@@ -700,7 +754,12 @@ internal sealed class CampusFloorMesh
         if(rec.equipment>0){
             Table(w*.34f,-d*.41f,1.1f,.45f);Monitor(w*.34f,.68f,-d*.41f,true);
         }
-        Mat(0,0,w*.81f,.45f,"8CA393");Mat(0,.205f,w*.81f,.027f,"CFAD76");
+        ReadingRunner(w,d);
+        if(rec.interior>1){
+            ArchiveDisplay(0,d*.40f);
+            LibraryPlanter(w*.40f,d*.41f);
+            LibraryPlanter(-w*.40f,d*.41f);
+        }
     }
     void Elevator(float w,float d,int level)
     {
