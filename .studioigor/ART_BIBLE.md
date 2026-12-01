@@ -1,35 +1,18 @@
 # Art bible — Polytech Tycoon
 
-<!-- Phase 2 (references/style.md). Brief. Changes only by the user's decision. -->
-
 ## Direction
-<one opinionated phrase: "rain-soaked neon noir", not "stylish and colorful">
-
-## What we steal from
-<another medium (film, album cover, architecture, illustration) + what exactly we take>
+Осенний университет у пруда. Реальный изгиб восьмиэтажного фасада узнаваем издалека, вблизи видны окна мастерских, отдельные ветви и книги в руках студентов.
 
 ## Palette
-<4–6 hex with roles: dominant, secondary, reserved accent (what it means); forbidden colors>
+Терракота фасада #D1907C, сине-серые окна #7E99AA, вода #538B99, трава #ADB47A. Охра и киноварь отмечают лиственные кроны. Светлая бумага интерфейса #FFF4DA и тёмные чернила #2B4139.
 
-## Lighting
-<source, color, shadow hardness, fog/atmosphere, post-processing>
-
-## Form and materials
-<what silhouettes are built from, what is forbidden; surfaces and textures>
-
-## Camera and composition
-<angle, FOV, camera movement>
-
-## UI
-<interface style, fonts, icons>
+## Camera and materials
+Ортографическая камера вращается над объёмной архитектурой. Рисованные кроны закреплены в трёхмерном мире. Нижний край ствола привязан к земле, тень остаётся под деревом. Цветовые пятна листьев, контуры ствола и просветы между ветвями читаются на ближнем плане.
 
 ## Signature techniques
-- <technique 1 — the dominant one>
-- <technique 2>
-- <technique 3>
-
-## Forbidden
-- <what would kill the style>
+- Пиксельные текстуры с ближайшей выборкой, разный рисунок и силуэт у каждой кроны.
+- Четыре направления ходьбы относительно камеры, отдельные кадры для ожидания и сидения.
+- Компактные подписи на общем плане. Ракурс «Набережная» для наблюдения за пешеходами.
 
 ## References
-<the refs/... set, the boards/... board, and what we take from the key images>
+Фасад и расположение корпусов из фотографий и схем пользователя. «Кампус-квартал» задаёт масштаб архитектурных деталей. Пробный кадр Unity и анимация хранятся в captures/unity/. Художественное направление ожидает отзыва.

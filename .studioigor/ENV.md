@@ -1,23 +1,13 @@
 # Environment — Polytech Tycoon
 
-<!-- Phase 4 (references/environment.md). Commands verified by a real run.
-VERIFIED is switched only by `studio.py verify`. CAPTURE writes images to
-.studioigor/captures/. -->
-VERIFIED: no
-
 ## Installed
-| tool | version | why |
-|---|---|---|
-
-## Agent integrations
-<MCP, Claude Code plugins and skills, LSP — what is connected and how it was verified>
+Unity Hub, Unity CLI 1.0.1, Unity 6000.6.11f1 ARM64 и модуль Web Build Support. Проект UnityGame зарегистрирован в Hub.
 
 ## Commands
-RUN: <run the game or a scene in a window for the user>
-TEST: <automated tests; exit 0 = green>
-BUILD: <build for the main platform>
-CAPTURE: <capture frames without a human into .studioigor/captures/>
-EDITOR: <open the project in the editor>
+EDITOR: unity open UnityGame
+BUILD: unity build UnityGame --target WebGL --execute-method CampusBuild.Web -o "$PWD/concepts/campus-map/unity"
+RUN: python3 -m http.server 8774 --bind 127.0.0.1 --directory concepts/campus-map
+TEST: unity projects verify UnityGame
 
-## Pitfalls
-- none
+## Playtest
+Открыть http://127.0.0.1:8774/unity/. Кнопка «Набережная» приближает прохожих и скамейки. Первый корпус ведёт на третий этаж. В меню «?» есть ссылка на авторов спрайтов. Предыдущий прототип доступен по адресу /prototype.html того же сервера.

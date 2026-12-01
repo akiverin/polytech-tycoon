@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#293f3c"><title>Polytech Tycoon · Университет</title><link rel="stylesheet" href="map.css"></head>
+<body><main id="world" aria-label="Трёхмерная карта университета"></main>
+<header><div class="brand"><i></i><div>Polytech <b>Tycoon</b><small id="role"></small></div></div><div class="money"><span aria-hidden="true">●</span> <strong id="budget"></strong></div></header>
+<button class="pin" id="pin">Корпус I ↗</button><button class="pin secondary" id="wing2">Корпус II</button>
+<nav aria-label="Карта"><button id="lift" hidden>Лифт · 3</button><button id="home" aria-label="Общий вид" title="Общий вид">⌂</button><button id="help" aria-label="Управление" title="Управление">?</button></nav>
+<aside id="instructions" hidden>Один палец — сдвиг карты. Два пальца — масштаб и поворот. Мышь — перетаскивание и колесо, Shift + перетаскивание — поворот.</aside>
+<section id="panel" hidden><div class="heading"><span id="location"></span><button id="close" aria-label="Свернуть карточку">×</button></div><strong id="room"></strong><small id="status"></small><div id="actions"></div></section>
+<section id="elevator" hidden aria-label="Этажи"><div class="heading"><span id="liftTitle"></span><button id="closeLift" aria-label="Закрыть лифт">×</button></div><div id="stops"></div></section>
+<button id="directory" hidden>Помещения</button><section id="rooms" hidden aria-label="Помещения этажа"></section>
+<output id="message" aria-live="polite"></output><script type="module" src="map.js"></script></body></html>

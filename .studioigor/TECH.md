@@ -1,22 +1,13 @@
 # Technology — Polytech Tycoon
 
-<!-- Phase 3 (references/stack.md). ENGINE — one of: godot, godot-mono, unity,
-unreal, web, defold, bevy (read by studio.py and envcheck.py). DIMENSION — 2D or 3D
-(2.5D with 3D models is 3D); envcheck.py recommends Blender for 3D. -->
-ENGINE: <engine>
-ENGINE VERSION: <version>
-DIMENSION: <2D or 3D>
-LANGUAGE: <language>
-PLATFORMS: <platforms>
+ENGINE: unity
+ENGINE VERSION: 6000.6.11f1
+DIMENSION: 3D
+LANGUAGE: C#
+PLATFORMS: Web, Android, iOS
 
 ## Decision
-- context: <game, 2D/3D, platforms, what matters>
-- options: <engine — pros / cons; engine — pros / cons; …>
-- choice and why: <…>
-- consequences: <for assets, export, performance>
-
-## Budgets
-<fps at the worst moment, draw calls, memory, build size, loading>
+Первая игровая сборка для браузера. Кампус и этажи отрисовывает Unity. Кроны и персонажи используют пиксельные текстуры и пространственную глубину. Нативные мобильные сборки запланированы следующим этапом.
 
 ## Project structure
-<folders and what lives where>
+Исходники редактора находятся в UnityGame. Планы аудиторий хранятся в Assets/Floors, спрайты в Assets/Resources/CampusArt. Web-сборка создаётся в concepts/campus-map/unity.

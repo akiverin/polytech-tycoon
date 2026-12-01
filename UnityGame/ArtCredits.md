@@ -122,3 +122,7 @@ https://opengameart.org/content/old-eastern-themed-building-tiles-tree
 ## Student animation
 
 The eight student sheets are built from **LPC Revised Character Basics** by Eliza Wyatt, Stephen Challener (Redshrike), Durrani, BenCreating, Johannes Sjölund (Wulax), Thecilekli and bluecarrot16. Polytech Tycoon combined body, head, hair, shirt, trousers and footwear layers, added campus backpacks and sketchbooks, and selected walk, idle and sitting frames. These character sheets use the **OGA-BY 3.0** option offered by the artists. [Original pack and credit files](https://opengameart.org/content/lpc-revised-character-basics) · [License](https://static.opengameart.org/OGA-BY-3.0.txt)
+
+## Interface typeface
+
+PT Sans by ParaType, provided under the SIL Open Font License 1.1. The license accompanies the font in Assets/Resources/Fonts/OFL.txt and the web build in FontLicense.txt. [PT Sans source](https://github.com/google/fonts/tree/main/ofl/ptsans)

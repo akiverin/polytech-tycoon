@@ -22,3 +22,12 @@
 .studioigor/autopilot/runner.log
 .studioigor/autopilot/LOG.md
 # <<< studioigor:base
+/UnityGame/Library/
+/UnityGame/Temp/
+/UnityGame/Logs/
+/UnityGame/UserSettings/
+/UnityGame/obj/
+/UnityGame/Builds/
+/UnityGame/*.csproj
+/UnityGame/*.sln*
+/concepts/campus-map/unity/

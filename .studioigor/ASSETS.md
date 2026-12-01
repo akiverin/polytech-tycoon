@@ -23,3 +23,5 @@
 |---|---|---|---|---|---|
 | Three.js r160 | https://github.com/mrdoob/three.js/tree/r160 | MIT | Three.js Authors | concepts/campus-map/assets/three.module.min.js | three.LICENSE рядом с модулем |
 | Липа и четыре студента | ImageGen, созданы для проекта | Сгенерированная графика | Polytech Tycoon | concepts/campus-map/assets/ | Пиксельные спрайты для макета карты |
+| LPC Trees Mega-Pack и LPC Revised | OpenGameArt | Условия и авторы по каждому набору — UnityGame/ArtCredits.md | см. реестр сборки | UnityGame/Assets/Resources/CampusArt/ | Доступно в игре через «?» |
+| PT Sans | Google Fonts / ParaType | SIL OFL 1.1 | ParaType | UnityGame/Assets/Resources/Fonts/ | Включена лицензия |

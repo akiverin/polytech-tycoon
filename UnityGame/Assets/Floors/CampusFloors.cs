@@ -168,7 +168,7 @@ public sealed class CampusFloors : MonoBehaviour
     void Skin()
     {
         if(text!=null)return;
-        text=new GUIStyle(GUI.skin.label) {fontSize=12,alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
+        text=new GUIStyle(GUI.skin.label) {font=CampusWorld.Typeface,fontSize=12,alignment=TextAnchor.MiddleLeft,clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
         bold=new GUIStyle(text) {fontStyle=FontStyle.Bold};
     }
 
