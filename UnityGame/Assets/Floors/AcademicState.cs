@@ -52,11 +52,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
 [Serializable] internal sealed class TeacherProgress
 {
-    public int faculty, grade, lessons;
+    public int faculty, grade, lessons, elective;
     public bool automatic;
 }
 
-[Serializable] internal sealed class AcademicState
+[Serializable] internal sealed partial class AcademicState
 {
     public const string FirstRoom = "1-3-301";
     public const int GroupSize = 8, StaffLevel = 2, YachtUnlockLevel = 2;
@@ -90,13 +90,13 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool Hire(int index)
     {
         if(index<0 || index>=Faculty.Length || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
-        money-=HirePrice(index);staff.Add(new TeacherProgress {faculty=index});Save();return true;
+        Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});Save();return true;
     }
     public bool Train(int index)
     {
         var t=Teacher(index);if(t==null || Level<StaffLevel)return false;
         int cost=TrainPrice(t);if(cost<0 || money<cost)return false;
-        money-=cost;t.grade++;if(t.grade==2)t.automatic=true;Save();return true;
+        Spend(CashLine.Personnel,cost);t.grade++;if(t.grade==2)t.automatic=true;Save();return true;
     }
     public void SetAuto(int index,bool on)
     {
@@ -109,13 +109,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     {
         int cost=YachtUpgradePrice;
         if(Level<YachtUnlockLevel || cost<0 || money<cost)return false;
-        money-=cost;yachtLevel++;Save();return true;
+        Spend(CashLine.Construction,cost);yachtLevel++;Save();return true;
     }
     public int CompleteSailing()
     {
-        int income=YachtIncome;if(income>0){Credit(income);Save();}return income;
+        int income=YachtIncome;if(income>0){Receive(CashLine.Marina,income);Save();}return income;
     }
-    void Credit(int sum) => money=Math.Min(money,long.MaxValue-sum)+sum;
 
     public static int Threshold(int building, int floor) => Mathf.Max(building == 2 ? 10 : 0, UnlockLessons[floor]);
     public bool Available(FloorPlan plan) => lessons >= Threshold(plan.building, plan.level);
@@ -142,13 +141,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         get { int rank=1, score=Reputation; foreach (int rival in RivalPoints) if(rival>score)rank++; return rank; }
     }
 
-    public int Tuition(RoomProgress room) => 30000 + 5000*room.interior + 8500*room.equipment + 6500*(Teacher(room.instructor)?.grade??0);
     public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
     public bool Restock(RoomProgress room,int recipe)
     {
         if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;
         int cost=RoomProgress.SupplyPrice(recipe);if(money<cost)return false;
-        money-=cost;room.food+=16;
+        Spend(CashLine.Food,cost);room.food+=16;
         if(recipe==1)room.mains+=16;
         if(recipe==2)room.sweets+=16;
         Save();return true;
@@ -165,7 +163,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             int dish=counter.NextDish;income=counter.DishPrice(dish);
             counter.food--;counter.served++;
             if(dish==2)counter.sweets--;else if(dish==1)counter.mains--;
-            counter.receipts+=income;diningRevenue+=income;diningServed++;Credit(income);
+            counter.receipts+=income;diningRevenue+=income;diningServed++;Receive(CashLine.Meals,income);
+            DropLitter(1,3,1);
         }
         Save();return income;
     }
@@ -186,6 +185,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if (!Available(plan) || !room.Accessible || room.kind == "lift" || Get(room.Key) != null) return -1;
         if (room.Key == FirstRoom) return 2400 * RubleScale;
         if (Get(FirstRoom) == null) return -1;
+        var studio=CampusStudios.For(room.Key);
+        if(studio!=null)return studio.Ready(this)?studio.Price:-1;
         switch (room.kind)
         {
             case "wc": return 650 * RubleScale;
@@ -200,7 +201,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     {
         int cost = OpenPrice(plan, room);
         if (cost < 0 || money < cost) return false;
-        money -= cost;
+        Spend(CashLine.Construction,cost);
         rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0});
         Save();
         return true;
@@ -240,7 +241,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     {
         int cost=UpgradePrice(r,upgrade);
         if(cost<0 || money<cost)return false;
-        money-=cost;
+        Spend(CashLine.Construction,cost);
         switch(upgrade){
             case RoomUpgrade.Seats:r.capacity++;break;
             case RoomUpgrade.Interior:r.interior++;break;
@@ -272,8 +273,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         assigned = room.id;
         int count = Mathf.Min(GroupSize - attended, room.Seats);
         int income = NextPayout(room);
-        Credit(income);
-        lessons++;Teacher(room.instructor).lessons++;
+        Receive(CashLine.Tuition,income);
+        RecordTeaching(room);
         if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
             diningMask=((1<<count)-1)<<attended;pendingMeals=diningMask;diningSession=lessons;
             diningRevenue=0;diningServed=0;diningRoom="1-3-service";

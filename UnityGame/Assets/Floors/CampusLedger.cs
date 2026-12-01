@@ -1,0 +1,96 @@
+using System;
+using System.Collections.Generic;
+
+internal enum CashLine { Tuition, Meals, Marina, Food, Construction, Personnel, Operations, Wages }
+
+[Serializable] internal sealed class CampusDay
+{
+    public int day;
+    public long opening, tuition, meals, marina, food, construction, personnel, operations, wages;
+    public long Income => tuition+meals+marina;
+    public long Expenses => food+construction+personnel+operations+wages;
+    public long Closing => opening+Income-Expenses;
+}
+
+internal sealed partial class AcademicState
+{
+    public List<CampusDay> ledger = new List<CampusDay>();
+    public long unpaidPayroll;
+    public int FacultyPayroll {
+        get { int total=0;foreach(var teacher in staff)total+=DailySalary(teacher.faculty);return total; }
+    }
+    public int DailyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll;
+
+    public CampusDay CurrentDay {
+        get {
+            if(ledger==null)ledger=new List<CampusDay>();
+            if(ledger.Count==0)ledger.Add(new CampusDay {day=Math.Max(1,CampusClock.DayIndex),opening=money});
+            return ledger[ledger.Count-1];
+        }
+    }
+
+    // Only the simulated campus calendar incurs wages. Previous saves start accounting on the day of migration.
+    public void AdvanceFinancialDay(int day)
+    {
+        if(day<1)return;
+        if(ledger==null || ledger.Count==0){
+            ledger=new List<CampusDay>{new CampusDay{day=day,opening=money}};
+            Save();return;
+        }
+        int prior=CurrentDay.day;
+        if(day<=prior)return;
+        // A very large jump still pays the whole obligation without allocating obsolete daily reports.
+        int gap=day-prior;
+        int skip=Math.Max(0,gap-7);
+        if(skip>0){
+            AccruePayroll((long)DailyPayroll*skip);
+            ledger.Clear();ledger.Add(new CampusDay{day=prior+skip,opening=money});
+        }
+        while(CurrentDay.day<day){
+            int next=CurrentDay.day+1;
+            AccruePayroll(DailyPayroll);
+            ledger.Add(new CampusDay{day=next,opening=money});
+            if(ledger.Count>7)ledger.RemoveAt(0);
+        }
+        Save();
+    }
+
+    void AccruePayroll(long wages)
+    {
+        unpaidPayroll+=wages;
+        PayOwedWages();
+    }
+    void PayOwedWages()
+    {
+        if(unpaidPayroll<=0 || money<=0)return;
+        long payment=Math.Min(unpaidPayroll,money);
+        CurrentDay.wages+=payment;money-=payment;unpaidPayroll-=payment;
+    }
+    public void Receive(CashLine line,int rubles)
+    {
+        long accepted=Math.Min(rubles,long.MaxValue-money);
+        if(accepted<=0)return;
+        var book=CurrentDay;
+        switch(line){
+            case CashLine.Tuition:book.tuition+=accepted;break;
+            case CashLine.Meals:book.meals+=accepted;break;
+            case CashLine.Marina:book.marina+=accepted;break;
+            default:throw new ArgumentOutOfRangeException(nameof(line));
+        }
+        money+=accepted;PayOwedWages();
+    }
+    bool Spend(CashLine line,int cost)
+    {
+        if(cost<0 || money<cost)return false;
+        var book=CurrentDay;
+        switch(line){
+            case CashLine.Food:book.food+=cost;break;
+            case CashLine.Construction:book.construction+=cost;break;
+            case CashLine.Personnel:book.personnel+=cost;break;
+            case CashLine.Operations:book.operations+=cost;break;
+            default:throw new ArgumentOutOfRangeException(nameof(line));
+        }
+        money-=cost;return true;
+    }
+    public bool ChargeOperations(int cost) => Spend(CashLine.Operations,cost);
+}
