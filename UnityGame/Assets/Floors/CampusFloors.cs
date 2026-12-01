@@ -541,7 +541,9 @@ public sealed partial class CampusFloors : MonoBehaviour
         occupied.Clear();
         foreach(var r in plan.rooms)
         {
-            if(!r.Accessible || (r==chosen && world.Cam.orthographicSize<=9.5f))continue;
+            bool liveClass=State.TimetableRunning && plan.building==1 && plan.level==3 && chosen==null &&
+                menu==Flyout.None && (r.Key==AcademicState.FirstRoom || r.Key==AcademicState.SecondRoom);
+            if(!r.Accessible || liveClass || (r==chosen && world.Cam.orthographicSize<=9.5f))continue;
             var p=world.Cam.WorldToScreenPoint(r.Local(0,.84f,r.depth*.30f));
             float w=r.kind=="class"?32:Mathf.Max(22,r.Label.Length*5.7f+9);
             Rect tag=new Rect(p.x/scale-w/2,(Screen.height-p.y)/scale-7,w,14);
