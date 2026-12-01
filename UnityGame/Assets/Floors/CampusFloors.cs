@@ -178,7 +178,9 @@ public sealed class CampusFloors : MonoBehaviour
 
     void ResumeUnattendedCampus()
     {
-        if(journey!=null || string.IsNullOrEmpty(State.assigned))return;
+        if(string.IsNullOrEmpty(State.assigned) || journey!=null && journey.RoomId==State.assigned)return;
+        // A reassignment in the rectory also takes effect while looking at the pond or another floor.
+        if(journey!=null){journey.Dispose();journey=null;nextAutoLesson=0;}
         var record=State.Get(State.assigned);
         if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0))return;
         PrepareFloorResources();
