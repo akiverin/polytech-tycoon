@@ -36,7 +36,7 @@ public sealed class CampusLife : MonoBehaviour
             int route=i%routes.Length;var path=routes[route];
             int a=random.Next(path.Length-1);
             var pos=Vector2.Lerp(path[a],path[a+1],R());
-            var v=new Visitor{route=path,target=a+1,step=1,speed=.62f+R()*.48f,lane=(R()-.5f)*.65f,
+            var v=new Visitor{route=path,target=a+1,step=1,speed=.62f+R()*.48f,lane=.27f+R()*.17f,
                 phase=R()*13,height=1.38f+R()*.23f};
             if(i%2==0){v.step=-1;v.target=a;}
             if(i<5){
@@ -89,6 +89,20 @@ public sealed class CampusLife : MonoBehaviour
             }
             var direction=(dest-pos).normalized;
             var next=Vector2.MoveTowards(pos,dest,dt*v.speed);
+            if(v.state==Activity.Walk && (dest-pos).sqrMagnitude>.8f){
+                Vector2 side=new Vector2(-direction.y,direction.x);
+                float shoulder=0;
+                foreach(var other in visitors){
+                    if(other==v)continue;
+                    Vector2 delta=Ground(other.actor.transform.position)-pos;
+                    float gap=delta.sqrMagnitude;
+                    if(gap<.46f && Vector2.Dot(delta,direction)>.02f){
+                        float turn=Vector2.Dot(delta,side)>0?-1:1;
+                        shoulder+=turn*(1f-Mathf.Sqrt(gap)/.68f);
+                    }
+                }
+                next+=side*Mathf.Clamp(shoulder,-1,1)*dt*.64f;
+            }
             v.actor.transform.position=Point(next,.11f);
             Vector3 motion=Point(direction,0);
             float across=Vector3.Dot(cam.transform.right,motion),up=Vector3.Dot(cam.transform.forward,motion);

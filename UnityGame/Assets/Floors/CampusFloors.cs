@@ -228,13 +228,14 @@ public sealed class CampusFloors : MonoBehaviour
 
     void Update()
     {
-        if(CampusOptions.Blocked || CampusStudentCards.Opened || CampusMarina.Opened){possibleTap=false;return;}
+        if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
+        TickAcademicDay();
+        if(CampusMarina.Opened){possibleTap=false;return;}
         if(RankingVisible){
             possibleTap=false;
             if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
             return;
         }
-        TickAcademicDay();
         if(!IsInside)return;
         if(instructor)instructor.SetPose(4,(int)(Time.time*1.65f));
         if(InTransit)
