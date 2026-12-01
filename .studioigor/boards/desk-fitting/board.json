@@ -1,0 +1,90 @@
+{
+  "title": "Polytech Tycoon · Примерка парты",
+  "subtitle": "Первый учебный день",
+  "mode": "none",
+  "question": "Откройте кадры по порядку. Чтобы оставить отзыв, напишите, закрепляем ли этот вид мастерской и что хочется изменить.",
+  "options": [
+    {
+      "id": "fitting",
+      "title": "Первый учебный день",
+      "media": [
+        {
+          "src": "../../../concepts/campus-by-the-pond/desk-fitting/01-queue.png",
+          "caption": "До покупки · четверо в очереди",
+          "generated": true
+        },
+        {
+          "src": "../../../concepts/campus-by-the-pond/desk-fitting/02-preview.png",
+          "caption": "Примерка · двое получат место",
+          "generated": true
+        },
+        {
+          "src": "../../../concepts/campus-by-the-pond/desk-fitting/03-purchased.png",
+          "caption": "После покупки · двое ждут",
+          "generated": true
+        }
+      ]
+    },
+    {
+      "id": "anchors",
+      "title": "Откуда взялась мастерская",
+      "media": [
+        {
+          "src": "../../refs/user-anchors/campus.png",
+          "caption": "Корпус Политеха у пруда · фото из подборки"
+        },
+        {
+          "src": "../../refs/user-anchors/room.png",
+          "caption": "Референс интерьера · предметы рассказывают о помещении"
+        },
+        {
+          "src": "../../../concepts/campus-by-the-pond/mobile-screens/02-floor-phone.png",
+          "generated": true,
+          "caption": "Предыдущий макет этажа · приближаем выбранную комнату"
+        }
+      ]
+    },
+    {
+      "id": "earlier",
+      "title": "Первоначальные направления",
+      "media": [
+        {
+          "src": "../../../concepts/campus-styles/01-pervaya-para.png",
+          "generated": true,
+          "caption": "Первая пара"
+        },
+        {
+          "src": "../../refs/user-anchors/sprites.png",
+          "caption": "Референс · выразительные персонажи"
+        },
+        {
+          "src": "../../../concepts/campus-styles/02-universitetskaya-masterskaya.png",
+          "generated": true,
+          "caption": "Университетская мастерская"
+        },
+        {
+          "src": "../../refs/user-anchors/room.png",
+          "caption": "Референс · интерьер в разрезе"
+        },
+        {
+          "src": "../../../concepts/campus-styles/03-kampus-kvartal.png",
+          "generated": true,
+          "caption": "Кампус-квартал"
+        },
+        {
+          "src": "../../refs/user-anchors/city.png",
+          "caption": "Референс · городской квартал"
+        },
+        {
+          "src": "../../../concepts/campus-styles/04-kampus-na-ladoni.png",
+          "generated": true,
+          "caption": "Кампус на ладони"
+        },
+        {
+          "src": "../../refs/user-anchors/map.png",
+          "caption": "Референс · читаемость карты"
+        }
+      ]
+    }
+  ]
+}
