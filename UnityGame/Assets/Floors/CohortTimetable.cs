@@ -1,0 +1,136 @@
+using UnityEngine;
+
+internal sealed partial class CohortJourney
+{
+    enum BreakPlace { Hall, Lounge, Outside }
+    readonly int group;
+    readonly BreakPlace[] places=new BreakPlace[AcademicState.GroupSize];
+    readonly int[] loungeSlot=new int[AcademicState.GroupSize];
+    bool walkingToClass;
+    internal string GroupName=>group==1?"Группа 02":"Группа 01";
+    internal Vector3 VisibleCenter
+    {
+        get{
+            Vector3 sum=Vector3.zero;int visible=0;
+            foreach(var w in students)if(w.visible && w.actor.gameObject.activeSelf){sum+=w.Position;visible++;}
+            return (visible>0?sum/visible:room.Position)+Vector3.up*1.14f;
+        }
+    }
+    internal bool AllAtDestination {get;private set;}
+    internal void UpdateScheduledSeats(int capacity)
+    {
+        if(walkingToClass || state.timetableStage==2 || capacity<=seats)return;
+        int previous=seats;seats=capacity;
+        for(int i=previous;i<Mathf.Min(seats,students.Length);i++){
+            var w=students[i];w.Route(w.Position,(i-previous)*.35f);w.path.Add(HallAtDoor);ToDestination(w,i);
+        }
+        AllAtDestination=false;
+    }
+
+    Vector3 Corner(float lane)=>new Vector3(0,Ground,lane);
+    Vector3 RestNearClass(int index)=>AtDoor((index-1.5f)*.66f,.43f);
+    void LeaveDesk(Walker w,int index)
+    {
+        if(index<seats){
+            w.path.Add(BehindChair(index,false));w.path.Add(BehindChair(index,true));w.path.Add(AtDoor(0,-.17f));
+        }
+        w.path.Add(HallAtDoor);
+    }
+    void ToLounge(Walker w,int slot)
+    {
+        w.path.Add(Corner(.19f));w.path.Add(CampusStudios.LoungeEntry(plan));w.path.Add(CampusStudios.LoungeTurn(plan,slot));
+        w.path.Add(CampusStudios.LoungeApproach(plan,slot));w.path.Add(CampusStudios.LoungePlace(plan,slot));
+        w.finalPose=slot<4?5:4;
+    }
+    void FromLounge(Walker w,int slot)
+    {
+        w.path.Add(CampusStudios.LoungeApproach(plan,slot));w.path.Add(CampusStudios.LoungeTurn(plan,slot));
+        w.path.Add(CampusStudios.LoungeEntry(plan));w.path.Add(Corner(-.19f));
+    }
+
+    internal void FirstWalk(bool alreadyInRoom)
+    {
+        walkingToClass=true;AllAtDestination=alreadyInRoom;
+        if(alreadyInRoom)return;
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];w.Route(LiftDoor(i),i*.25f);w.actor.gameObject.SetActive(false);
+            w.path.Add(LiftHall(i));w.path.Add(Corner(-.19f));w.path.Add(HallAtDoor);ToDestination(w,i);
+        }
+    }
+
+    internal void StartScheduledRest(bool restoring)
+    {
+        walkingToClass=false;AllAtDestination=false;
+        bool lunchTurn=group==(state.timetableRound&1);
+        if(lunchTurn && state.diningMask!=0)BeginLunch(false);
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];
+            if(lunchTurn && i<state.timetableLunchSeats){
+                places[i]=BreakPlace.Hall;
+                if((state.pendingMeals&(1<<i))==0 && restoring){
+                    w.carrying=false;w.Route(RestNearClass(i),0);lunchSteps[i]=LunchStep.Away;
+                }
+                continue;
+            }
+            w.carrying=false;w.Route(w.Position,i*.27f);
+            LeaveDesk(w,i);
+            if(!lunchTurn){
+                places[i]=BreakPlace.Lounge;loungeSlot[i]=i;ToLounge(w,i);
+            }else{
+                places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
+            }
+        }
+        // A saved break with every receipt collected can still have students resting.
+        if(!DiningActive)Change(Phase.Ready);
+    }
+
+    internal void ExchangeRooms(CampusRoom destination,RoomProgress progress)
+    {
+        // Keep the same people while rotating the four students who get first choice of seats.
+        var ordered=new Walker[students.Length];
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];int next=(i+4)%students.Length;ordered[next]=w;
+            if(places[i]==BreakPlace.Outside){
+                w.Route(LiftDoor(i),.48f+i*.29f);w.actor.gameObject.SetActive(false);
+                w.path.Add(LiftHall(i));w.path.Add(Corner(-.17f));
+            }else{
+                w.Route(w.Position,i*.30f);
+                if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
+            }
+        }
+        System.Array.Copy(ordered,students,students.Length);
+        room=destination;doorSide=CampusFloorMesh.DoorSide(room);seats=progress.Seats;attended=0;
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];w.path.Add(HallAtDoor);ToDestination(w,i);
+        }
+        Change(Phase.Ready);walkingToClass=true;AllAtDestination=false;
+    }
+
+    internal void TickTimetable(float dt)
+    {
+        animation+=dt;
+        if(DiningActive)TickLunch(dt);
+        bool done=true;
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];
+            if(w.visible && !w.actor.gameObject.activeSelf && w.delay<=0)w.actor.gameObject.SetActive(true);
+            bool arrived;
+            if(DiningActive){
+                if(lunchSteps[i]!=LunchStep.Away){w.actor.Activity=GroupName+" · "+w.actor.Activity;done=false;continue;}
+                arrived=w.next>=w.path.Count && w.delay<=0;
+            }else arrived=w.Step(dt,world.Cam,animation+i*.31f);
+            done &= arrived;
+            string detail;
+            if(state.timetableStage==2){
+                if(places[i]==BreakPlace.Lounge)detail=arrived?(loungeSlot[i]<4?"Работает в коворкинге":"Обсуждает проект в коворкинге"):"Идёт в коворкинг";
+                else if(places[i]==BreakPlace.Outside)detail="Выходит на прогулку";
+                else detail="Отдыхает после обеда";
+            }else if(!arrived)detail="Идёт в "+room.code;
+            else if(i>=seats)detail="Ждёт места у "+room.code;
+            else detail=(state.timetableStage==1?"На паре в ":"Ожидает звонка в ")+room.code;
+            w.actor.Activity=GroupName+" · "+detail;
+        }
+        AllAtDestination=done;
+        if(done && state.timetableStage!=2)walkingToClass=false;
+    }
+}

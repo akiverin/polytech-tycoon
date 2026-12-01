@@ -55,10 +55,10 @@ internal sealed partial class CohortJourney
     readonly Transform root;
     readonly Walker[] students=new Walker[AcademicState.GroupSize];
     readonly FloorPlan plan;
-    readonly CampusRoom room;
+    CampusRoom room;
     readonly CampusRoom[] lifts;
     readonly AcademicState state;
-    readonly int doorSide;
+    int doorSide;
     readonly bool stem;
     readonly CohortLift[] cabs=new CohortLift[2];
     Phase phase;
@@ -89,16 +89,17 @@ internal sealed partial class CohortJourney
     int SeatCount => Mathf.Min(students.Length-attended,seats);
 
     public CohortJourney(CampusWorld world, Material material, FloorPlan plan, CampusRoom room,
-                         RoomProgress progress,AcademicState state,bool firstArrival,bool follow)
+                         RoomProgress progress,AcademicState state,bool firstArrival,bool follow,int scheduledGroup=-1)
     {
         this.world=world; this.material=material; this.plan=plan; this.room=room;
-        this.state=state;this.attended=state.attended; seats=progress.Seats; presented=follow;
+        this.state=state;group=scheduledGroup;this.attended=group<0?state.attended:0; seats=progress.Seats; presented=follow;
         lifts=System.Array.FindAll(plan.rooms,r=>r.kind=="lift");
         doorSide=CampusFloorMesh.DoorSide(room);
         stem=plan.building==2 && room.z < -4;
-        root=new GameObject("Группа 01 · "+room.code).transform;
+        root=new GameObject(GroupName+" · "+room.code).transform;
         for(int i=0;i<students.Length;i++)
-            students[i]=new Walker{actor=CampusSprites.Student(root,i,Vector3.zero,1.08f)};
+            students[i]=new Walker{actor=CampusSprites.Student(root,group<0?i:group*8+(i+4*(state.timetableRound&1))%8,Vector3.zero,1.08f)};
+        if(group>=0){Settle();return;}
         if(state.diningMask!=0 && BeginLunch(true))return;
         if(firstArrival)Entrance();
         else if(follow)WalkFromLift();
@@ -109,7 +110,7 @@ internal sealed partial class CohortJourney
     void Shot(Vector3 target,float size,float yaw,float pitch)
     {
         focus=target;
-        if(presented)world.Frame(target,size,yaw,pitch);
+        if(presented && group<0)world.Frame(target,size,yaw,pitch);
     }
     void Layers(int layer)
     {
@@ -315,7 +316,7 @@ internal sealed partial class CohortJourney
 
     // One threshold per room keeps the whole obstructing wall and its trim together.
     readonly float[] wallHeights=new float[64];
-    public void ShowSightlines(Camera camera)
+    public void ShowSightlines(Camera camera,CohortJourney second=null)
     {
         Vector3 towardCamera=-camera.transform.forward;
         for(int i=0;i<plan.rooms.Length && i<wallHeights.Length;i++){
@@ -324,20 +325,24 @@ internal sealed partial class CohortJourney
             var ray=inverse*towardCamera;
             bool blocked=false;
             if(Mathf.Abs(ray.z)>.02f){
-                foreach(var student in students){
-                    if(!student.visible || !student.actor.gameObject.activeInHierarchy || student.actor.gameObject.layer!=0)continue;
-                    var foot=inverse*(student.Position-r.Position);
-                    float t=(r.depth*.5f-foot.z)/ray.z;
-                    if(t>0 && foot.y+ray.y*t<1.58f && Mathf.Abs(foot.x+ray.x*t)<r.width*.5f+.18f){
-                        blocked=true;break;
-                    }
-                }
+                blocked=BlocksWall(r,inverse,ray) || second!=null && second.BlocksWall(r,inverse,ray);
             }
             if(wallHeights[i]==0)wallHeights[i]=1.7f;
             wallHeights[i]=Mathf.MoveTowards(wallHeights[i],blocked?.38f:1.7f,Time.unscaledDeltaTime*8);
         }
         Shader.SetGlobalFloatArray("_CampusWallHeights",wallHeights);
         Shader.SetGlobalInt("_CampusCutaways",1);
+    }
+
+    bool BlocksWall(CampusRoom r,Quaternion inverse,Vector3 ray)
+    {
+        foreach(var student in students){
+            if(!student.visible || !student.actor.gameObject.activeInHierarchy || student.actor.gameObject.layer!=0)continue;
+            var foot=inverse*(student.Position-r.Position);
+            float t=(r.depth*.5f-foot.z)/ray.z;
+            if(t>0 && foot.y+ray.y*t<1.58f && Mathf.Abs(foot.x+ray.x*t)<r.width*.5f+.18f)return true;
+        }
+        return false;
     }
 
     public bool Tick(float dt)

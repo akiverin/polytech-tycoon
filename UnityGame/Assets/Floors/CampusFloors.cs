@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
-public sealed class CampusFloors : MonoBehaviour
+public sealed partial class CampusFloors : MonoBehaviour
 {
     enum Flyout { None, Floors, Rooms }
     readonly List<Rect> occupied = new List<Rect>();
@@ -30,13 +30,13 @@ public sealed class CampusFloors : MonoBehaviour
     public long Balance => State.money;
     public bool InTransit => journey!=null && journey.OnPlan(plan) && !journey.Settled;
     bool JourneyCinematic => InTransit;
-    string MotionStatus => journey==null ? "Ожидает назначения" : journey.Status;
+    string MotionStatus => State.timetableEnabled ? ScheduleCaption : journey==null ? "Ожидает назначения" : journey.Status;
     bool IsReadyFor(RoomProgress record) => record!=null && record.instructor>=0 &&
         journey!=null && journey.RoomId==record.id && journey.Settled && journey.OnPlan(plan);
 
     void SendGroup(RoomProgress record)
     {
-        if(record==null || record.instructor<0 || lesson!=null || InTransit)return;
+        if(State.timetableEnabled || record==null || record.instructor<0 || lesson!=null || InTransit)return;
         State.Assign(record,record.instructor);
         Rebuild();
     }
@@ -76,14 +76,16 @@ public sealed class CampusFloors : MonoBehaviour
             return;
         }
         float halfWidth=building==1?15.7f:18.3f;
-        world.Frame(new Vector3(0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
+        bool lounge=State.Available(plan) && (building==2 || level==3);
+        if(lounge)halfWidth+=1.85f;
+        world.Frame(new Vector3(lounge?1.5f:0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
     }
 
     public void Exit()
     {
         if(!IsInside)return;
         if(journey!=null)journey.Show(false);
-        DropStage();plan=null;chosen=null;menu=Flyout.None;possibleTap=false;
+        DropStage();plan=null;ShowScheduledGroups();chosen=null;menu=Flyout.None;possibleTap=false;
         world.ShowExterior(true);
     }
 
@@ -91,7 +93,7 @@ public sealed class CampusFloors : MonoBehaviour
     {
         if(stage) { stage.SetActive(false);Destroy(stage); }
         if(geometry && geometry.sharedMesh)Destroy(geometry.sharedMesh);
-        instructor=null;
+        instructor=null;instructors.Clear();
     }
 
     void Rebuild()
@@ -112,9 +114,14 @@ public sealed class CampusFloors : MonoBehaviour
             var teacher=CampusSprites.Student(stage.transform,record.instructor+6,
                 room.Local(-room.width*.34f,.17f,room.depth*.35f),1.08f);
             teacher.IsStudent=false;
-            teacher.name=AcademicState.Faculty[record.instructor];
+            teacher.name=AcademicState.Faculty[record.instructor];instructors.Add(teacher);
             teacher.SetPose(4,0);
             if(room==classroom)instructor=teacher;
+        }
+        if(State.timetableEnabled){
+            SetUpTimetable();ShowScheduledGroups();
+            if(teachingGroups!=null)for(int i=0;i<teachingGroups.Length;i++)teachingGroups[i].UpdateScheduledSeats(State.TimetableClass(i).Seats);
+            return;
         }
         if(classroom==null)return;
         var progress=State.Get(classroom.Key);
@@ -165,13 +172,15 @@ public sealed class CampusFloors : MonoBehaviour
 
     void LateUpdate()
     {
-        if(journey!=null && journey.OnPlan(plan))journey.ShowSightlines(world.Cam);
+        if(IsTeachingFloor && teachingGroups!=null)teachingGroups[0].ShowSightlines(world.Cam,teachingGroups[1]);
+        else if(journey!=null && journey.OnPlan(plan))journey.ShowSightlines(world.Cam);
         else Shader.SetGlobalInt("_CampusCutaways",0);
     }
 
     void OnDestroy()
     {
         if(journey!=null)journey.Dispose();
+        if(teachingGroups!=null)foreach(var cohort in teachingGroups)cohort.Dispose();
         DropStage();
         if(material){Destroy(material.mainTexture);Destroy(material);}
     }
@@ -194,6 +203,7 @@ public sealed class CampusFloors : MonoBehaviour
 
     void TickAcademicDay()
     {
+        if(State.timetableEnabled){TickTimetableWorld();return;}
         ResumeUnattendedCampus();
         if(journey!=null){
             bool lunchWasOpen=journey.DiningActive;
@@ -230,14 +240,14 @@ public sealed class CampusFloors : MonoBehaviour
     {
         if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
         TickAcademicDay();
-        if(CampusMarina.Opened){possibleTap=false;return;}
+        if(CampusMarina.Opened || CampusAgenda.Blocked || CampusServices.Blocked){possibleTap=false;return;}
         if(RankingVisible){
             possibleTap=false;
             if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
             return;
         }
         if(!IsInside)return;
-        if(instructor)instructor.SetPose(4,(int)(Time.time*1.65f));
+        for(int i=0;i<instructors.Count;i++)instructors[i].SetPose(4,(int)(Time.time*1.65f)+i);
         if(InTransit)
         {
             if(Input.GetMouseButtonDown(0)){
@@ -282,7 +292,7 @@ public sealed class CampusFloors : MonoBehaviour
 
     public bool AboveControls(Vector2 pos)
     {
-        if(CampusStudentCards.Opened || scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
+        if(CampusStudentCards.Opened || CampusAgenda.Blocked || CampusServices.Blocked || scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
         if(y<55 || y>Height-47)return true;
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
