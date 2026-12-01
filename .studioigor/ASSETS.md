@@ -21,3 +21,5 @@
 ## License registry
 | asset / pack | source (URL) | license | author | path | attribution |
 |---|---|---|---|---|---|
+| Three.js r160 | https://github.com/mrdoob/three.js/tree/r160 | MIT | Three.js Authors | concepts/campus-map/assets/three.module.min.js | three.LICENSE рядом с модулем |
+| Липа и четыре студента | ImageGen, созданы для проекта | Сгенерированная графика | Polytech Tycoon | concepts/campus-map/assets/ | Пиксельные спрайты для макета карты |

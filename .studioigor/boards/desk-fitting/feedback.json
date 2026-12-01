@@ -1,0 +1,52 @@
+{
+  "submissions": [
+    {
+      "board": "Polytech Tycoon · Примерка парты",
+      "selected": [],
+      "reactions": {
+        "../../refs/user-anchors/room.png": "like",
+        "../../../concepts/campus-by-the-pond/mobile-screens/02-floor-phone.png": "dislike",
+        "../../refs/user-anchors/campus.png": "like",
+        "../../../concepts/campus-by-the-pond/desk-fitting/01-queue.png": "dislike",
+        "../../../concepts/campus-by-the-pond/desk-fitting/02-preview.png": "dislike",
+        "../../../concepts/campus-by-the-pond/desk-fitting/03-purchased.png": "dislike",
+        "../../../concepts/campus-styles/01-pervaya-para.png": "dislike",
+        "../../refs/user-anchors/sprites.png": "like",
+        "../../../concepts/campus-styles/02-universitetskaya-masterskaya.png": "like",
+        "../../../concepts/campus-styles/03-kampus-kvartal.png": "like",
+        "../../refs/user-anchors/city.png": "like",
+        "../../../concepts/campus-styles/04-kampus-na-ladoni.png": "dislike",
+        "../../refs/user-anchors/map.png": "dislike"
+      },
+      "comments": {
+        "fitting": "Мне хочется не такой большой интерфейс, более красиво и мелко. более пиксельную а не такую 2д графику. Сделай более похоже на референсы. UI должен быть куда меньше по размерам и я хочу 3д карту по которой можно было перемащться с помощью жестов."
+      },
+      "comment": "",
+      "ts": "2026-12-01T22:08:40"
+    }
+  ],
+  "latest": {
+    "board": "Polytech Tycoon · Примерка парты",
+    "selected": [],
+    "reactions": {
+      "../../refs/user-anchors/room.png": "like",
+      "../../../concepts/campus-by-the-pond/mobile-screens/02-floor-phone.png": "dislike",
+      "../../refs/user-anchors/campus.png": "like",
+      "../../../concepts/campus-by-the-pond/desk-fitting/01-queue.png": "dislike",
+      "../../../concepts/campus-by-the-pond/desk-fitting/02-preview.png": "dislike",
+      "../../../concepts/campus-by-the-pond/desk-fitting/03-purchased.png": "dislike",
+      "../../../concepts/campus-styles/01-pervaya-para.png": "dislike",
+      "../../refs/user-anchors/sprites.png": "like",
+      "../../../concepts/campus-styles/02-universitetskaya-masterskaya.png": "like",
+      "../../../concepts/campus-styles/03-kampus-kvartal.png": "like",
+      "../../refs/user-anchors/city.png": "like",
+      "../../../concepts/campus-styles/04-kampus-na-ladoni.png": "dislike",
+      "../../refs/user-anchors/map.png": "dislike"
+    },
+    "comments": {
+      "fitting": "Мне хочется не такой большой интерфейс, более красиво и мелко. более пиксельную а не такую 2д графику. Сделай более похоже на референсы. UI должен быть куда меньше по размерам и я хочу 3д карту по которой можно было перемащться с помощью жестов."
+    },
+    "comment": "",
+    "ts": "2026-12-01T22:08:40"
+  }
+}
