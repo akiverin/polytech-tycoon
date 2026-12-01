@@ -384,7 +384,7 @@ public sealed class CampusFloors : MonoBehaviour
         {
             if(RankingVisible){GUI.depth=-10;DrawDesk();return;}
             if(JourneyCinematic){DrawJourneyGUI();return;}
-            if(CampusOptions.ShowLabels)DrawLabels();
+            if(CampusOptions.ShowLabels){DrawLabels();DrawTimetablePins();}
             float available=Width-52;
             float fundWidth=Mathf.Min(156,Mathf.Max(78,available*.39f));
             var card=new Rect(9,9,Mathf.Min(214,available-fundWidth-23),43);
