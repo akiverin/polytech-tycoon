@@ -3,9 +3,9 @@ using UnityEngine;
 
 public static class CampusUI
 {
-    public static readonly Color Ink = new Color32(24,52,58,255),
-        Green = new Color32(40,93,89,255), Cream = new Color32(250,247,237,255),
-        Gold = new Color32(243,204,135,255), Soft = new Color32(220,232,218,255);
+    public static readonly Color Ink = new Color32(38,48,72,255),
+        Green = new Color32(28,110,107,255), Cream = new Color32(250,247,237,255),
+        Gold = new Color32(255,209,121,255), Soft = new Color32(220,232,218,255);
     static GUIStyle regular, bold;
     public static void Fill(Rect area,Color color,float radius=8)
     {

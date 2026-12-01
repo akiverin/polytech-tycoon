@@ -395,7 +395,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         {
             if(RankingVisible){GUI.depth=-10;DrawDesk();return;}
             if(JourneyCinematic){DrawJourneyGUI();return;}
-            if(CampusOptions.ShowLabels){DrawLabels();DrawTimetablePins();}
+            if(CampusOptions.ShowLabels){DrawLabels();DrawLoungeMarker();DrawTimetablePins();}
             float available=Width-52;
             float fundWidth=Mathf.Min(156,Mathf.Max(78,available*.39f));
             var card=new Rect(9,9,Mathf.Min(214,available-fundWidth-23),43);
@@ -517,17 +517,17 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void DrawNavigation()
     {
-        var bar=new Rect(9,Height-40,Width-18,32);
-        Plate(bar,Navy,8);
+        var bar=new Rect(8,Height-46,Width-16,40);
+        Plate(bar,CampusPalette.Navy,8);
         float bw=bar.width/5;
         string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Расписание","Ректорат"};
+        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Calendar,CampusIcon.Staff};
+        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Sun,CampusPalette.Mint};
         for(int i=0;i<labels.Length;i++){
             Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
-            if(selected)Fill(new Rect(target.x+3,target.y+3,target.width-6,target.height-6),Teal,5);
-            if(i>0)Fill(new Rect(target.x,target.y+8,1,target.height-16),Teal);
-            Label(target,labels[i],13,selected,true,Cream);
-            if(!GUI.Button(target,GUIContent.none,GUIStyle.none))continue;
+            if(selected)Fill(new Rect(target.x+2,target.y+2,target.width-4,target.height-4),CampusPalette.Teal,6);
+            if(!CampusPalette.Nav(target,icons[i],labels[i],colors[i]))continue;
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
             if(i==3){CampusAgenda.Show();return;}

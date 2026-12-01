@@ -40,6 +40,7 @@ public sealed class CampusWorld : MonoBehaviour
         HitBuilding("2",new Vector3(-1.6f,2.1f,13.65f),new Vector3(4,4.7f,8.6f),0);
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
+        gameObject.AddComponent<CampusServices>();gameObject.AddComponent<CampusAgenda>();
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
         ShowExterior(true);
     }
@@ -92,7 +93,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void Update(){
         int n=Input.touchCount;
-        if(!floors || CampusOptions.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible || floors.InTransit){allowPick=false;previousTouches=n;return;}
+        if(!floors || CampusOptions.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible || floors.InTransit){allowPick=false;previousTouches=n;return;}
         if(n>=2){
             var a=Input.GetTouch(0);var b=Input.GetTouch(1);
             if(a.fingerId>b.fingerId){var temp=a;a=b;b=temp;}
@@ -136,29 +137,33 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void OnGUI()
     {
-        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusStudentCards.Opened || CampusMarina.Opened)return;
+        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened)return;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
-        float brand=w<480?153:188;
+        float brand=Mathf.Min(192,w-188);
         CampusUI.Fill(new Rect(11,11,brand,46),CampusUI.Ink,9);
-        CampusUI.Fill(new Rect(11,18,3,31),CampusUI.Gold,1);
+        CampusUI.Fill(new Rect(11,18,3,31),CampusPalette.Peach,1);
         CampusUI.Label(new Rect(22,12,brand-16,23),"Polytech Tycoon",17,CampusUI.Cream,true);
         CampusUI.Label(new Rect(22,35,brand-16,15),"Ур. "+floors.UniversityLevel+"  ·  "+floors.Role,11,CampusUI.Soft);
         var funds=new Rect(w-177,11,122,36);
-        CampusUI.Fill(funds,CampusUI.Cream,9);
+        CampusUI.Fill(funds,CampusPalette.Sun,9);
+        if(GUI.Button(funds,GUIContent.none,GUIStyle.none))floors.OpenFinances();
         CampusUI.Label(funds,floors.Treasury.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽",15,CampusUI.Ink,true,TextAnchor.MiddleCenter);
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
             Pin(new Vector3(-.6f,9.85f,4),"I  ·  Корпус",1,88,s);
             Pin(new Vector3(-2,5.1f,20),"II  ·  Корпус",2,92,s);
         }
-        float bw=Mathf.Min(440,w-22),bx=(w-bw)/2,by=h-51;
-        CampusUI.Fill(new Rect(bx,by,bw,40),CampusUI.Ink,11);
-        float step=(bw-8)/4;
+        float bw=Mathf.Min(508,w-16),bx=(w-bw)/2,by=h-58;
+        CampusUI.Fill(new Rect(bx+1,by+3,bw,48),new Color(.06f,.10f,.15f,.24f),11);
+        CampusUI.Fill(new Rect(bx,by,bw,48),CampusPalette.Navy,11);
+        float step=(bw-8)/5;
+        Rect Cell(int i)=>new Rect(bx+4+step*i,by+4,step,40);
         if(GUI.Button(new Rect(11,11,brand,46),GUIContent.none,GUIStyle.none))floors.ToggleRanking();
-        if(CampusUI.Button(new Rect(bx+4,by+4,step,32),"Кампус",CampusUI.Green,CampusUI.Cream,13)){Home();CampusSound.Play("tap");}
-        if(CampusUI.Button(new Rect(bx+4+step,by+4,step,32),"Яхт-клуб",CampusUI.Ink,CampusUI.Cream,13))marina.Open();
-        if(CampusUI.Button(new Rect(bx+4+2*step,by+4,step,32),"Сотрудники",CampusUI.Ink,CampusUI.Cream,13))floors.ToggleStaff();
-        if(CampusUI.Button(new Rect(bx+4+3*step,by+4,step,32),"Справочник",CampusUI.Ink,CampusUI.Gold,13))floors.ToggleGuide();
+        if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint)){Home();CampusSound.Play("tap");}
+        if(CampusPalette.Nav(Cell(1),CampusIcon.Sail,w<430?"Пруд":"Яхт-клуб",CampusPalette.Peach))marina.Open();
+        if(CampusPalette.Nav(Cell(2),CampusIcon.Calendar,"Расписание",CampusPalette.Sun))CampusAgenda.Show();
+        if(CampusPalette.Nav(Cell(3),CampusIcon.Staff,"Кадры",CampusPalette.Violet))floors.ToggleStaff();
+        if(CampusPalette.Nav(Cell(4),CampusIcon.Guide,w<430?"Справка":"Справочник",CampusPalette.Mint))floors.ToggleGuide();
         GUI.matrix=previousMatrix;
     }
 }

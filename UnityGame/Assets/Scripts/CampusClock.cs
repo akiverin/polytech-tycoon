@@ -3,20 +3,32 @@ using UnityEngine;
 public sealed class CampusClock : MonoBehaviour
 {
     const double SecondsPerDay=360;
-    const string SaveKey="polytech.clock.seconds";
+    const string SaveKey="polytech.clock.openSeconds";
+    const int Opening=8, Closing=22;
+    const double SecondsPerHour=SecondsPerDay/(Closing-Opening);
     static double calendar;
-    public static float Hour => (float)((calendar%SecondsPerDay)*24/SecondsPerDay);
+    public static float Hour => Opening+(float)((calendar%SecondsPerDay)/SecondsPerHour);
+    public static double CampusMinutes => (DayIndex-1)*1440d+Opening*60+(calendar%SecondsPerDay)*60/SecondsPerHour;
     public static int DayIndex => 1+(int)(calendar/SecondsPerDay);
     public static string TimeLabel {get;private set;}
     public static float Sunlight {get;private set;}
     public static Vector2 GroundShadow {get;private set;}
     double start,previous,nextSave;
-    int previousMinute=-1;
+    int previousMinute=-1, settledDay;
+    float dawnUntil;
+    bool restoringNight;
     CampusWorld world;
     void Awake()
     {
         world=GetComponent<CampusWorld>();
-        start=PlayerPrefs.GetFloat(SaveKey,135f);
+        if(PlayerPrefs.HasKey(SaveKey))start=PlayerPrefs.GetFloat(SaveKey);
+        else{
+            double old=PlayerPrefs.GetFloat("polytech.clock.seconds",135f);
+            int days=(int)(old/360);double hour=old%360/15;
+            if(hour>=Closing){days++;hour=Opening;restoringNight=true;}
+            else if(hour<Opening){hour=Opening;restoringNight=true;}
+            start=days*SecondsPerDay+(hour-Opening)*SecondsPerHour;
+        }
         previous=Time.realtimeSinceStartupAsDouble;
         Advance();
     }
@@ -25,6 +37,12 @@ public sealed class CampusClock : MonoBehaviour
     {
         double now=Time.realtimeSinceStartupAsDouble;
         calendar=start+now-previous;
+        if(!floors)floors=GetComponent<CampusFloors>();
+        if(floors && settledDay!=DayIndex){
+            if(settledDay>0 || restoringNight)dawnUntil=Time.unscaledTime+5;
+            settledDay=DayIndex;floors.GameState.AdvanceFinancialDay(settledDay);
+            restoringNight=false;Store();
+        }
         float angle=(Hour-6)*Mathf.PI/12;
         float elev=Mathf.Sin(angle);
         Sunlight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.18f,.42f,elev));
@@ -53,9 +71,19 @@ public sealed class CampusClock : MonoBehaviour
     void OnGUI()
     {
         if(!floors)floors=GetComponent<CampusFloors>();
-        if(!floors || floors.RankingVisible || CampusOptions.Blocked || CampusStudentCards.Opened)return;
+        if(!floors || CampusOptions.Blocked || CampusStudentCards.Opened)return;
         float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
-        Draw(Screen.width/s,floors.InTransit);GUI.matrix=m;
+        float width=Screen.width/s;
+        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusAgenda.Blocked)Draw(width,floors.InTransit);
+        if(dawnUntil>Time.unscaledTime){
+            int depth=GUI.depth;GUI.depth=-85;
+            float bw=Mathf.Min(width-24,302);var r=new Rect((width-bw)/2,101,bw,52);
+            CampusUI.Fill(r,CampusUI.Ink,10);CampusUI.Fill(new Rect(r.x+1,r.y+11,4,30),CampusUI.Gold,2);
+            CampusUI.Label(new Rect(r.x+13,r.y+3,bw-25,24),"Новый учебный день  ·  "+DayIndex,18,CampusUI.Cream,true);
+            CampusUI.Label(new Rect(r.x+13,r.y+28,bw-22,17),"08:00   Кампус открыт после ночи",12,CampusUI.Gold);
+            GUI.depth=depth;
+        }
+        GUI.matrix=m;
     }
 
     public static void Draw(float width,bool cinematic)
