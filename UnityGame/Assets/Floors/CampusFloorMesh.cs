@@ -887,7 +887,8 @@ internal sealed partial class CampusFloorMesh
         float w=r.width,d=r.depth;
         float doorSide=r.kind=="lift"?1:DoorSide(r);
         string plaster=opened?"E7D7B5":"C8C5B7";
-        string accent=r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
+        var studio=CampusStudios.For(r.Key);
+        string accent=studio!=null?WorkshopPaint[(int)studio.Craft]:r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
         bool sideDoor=SideDoor(r);
         float span=sideDoor?d:w;
         float gap=Mathf.Min(.91f,span*.49f),wing=(span-gap)*.5f;
@@ -920,8 +921,8 @@ internal sealed partial class CampusFloorMesh
                 Box(0,.882f,rear+.034f,w-.09f,.033f,.066f,"C8B283");
             }
             float pane=Mathf.Min(.65f,w*.14f),dx=w*.39f;
-            for(int side=-1;side<=1;side+=2)
-                Window(side*dx,rear,pane);
+            if(!opened || studio==null || (studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
+                for(int side=-1;side<=1;side+=2)Window(side*dx,rear,pane);
         }
         if(r.Accessible){
             NumberPlate(r,doorSide,span,gap,sideDoor,opened?"345A53":"686F65");
@@ -945,6 +946,12 @@ internal sealed partial class CampusFloorMesh
             (r.kind=="class" && Specialty(r,floor)==Studio.Engineering);
         string surface=opened?(tile?"BDCCBB":tier>0?"DAB589":"D6B38C"):"C5C3B5";
         string seam=opened?(tile?"A0B2A4":"C19D75"):"B9B9AB";
+        var studio=opened?CampusStudios.For(r.Key):null;
+        if(studio!=null){
+            surface=StudioFloors[(int)studio.Craft];
+            seam=StudioJoints[(int)studio.Craft];
+            tile=studio.Craft==StudioCraft.Print || studio.Craft==StudioCraft.Robotics;
+        }
         Box(0,.139f,0,w-.12f,.03f,d-.12f,surface);
         for (float z=-d*.5f+.64f;z<d*.5f-.15f;z+=.67f)
             Box(0,.156f,z,w-.19f,.006f,.018f,seam);

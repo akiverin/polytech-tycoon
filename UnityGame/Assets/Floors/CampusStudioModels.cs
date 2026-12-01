@@ -5,6 +5,9 @@ internal sealed partial class CampusFloorMesh
     static readonly string[] WorkshopPaint={"4D7B84","A15E54","575A76","4D6863","A67F46"};
     static readonly string[] WorkshopAccent={"E7B068","E69576","BC9BC0","ABC783","ECC163"};
 
+    static readonly string[] StudioFloors={"B4C2B2","C6AC8F","92949F","87978C","ABB7AE"};
+    static readonly string[] StudioJoints={"9AACA2","B09983","838591","778C82","8FA39B"};
+
     void Signal(float x,float y,float z,float w,float h,float d,string tint,float channel)
     {
         luminous=channel;Box(x,y,z,w,h,d,tint);luminous=0;
@@ -87,6 +90,7 @@ internal sealed partial class CampusFloorMesh
             case StudioCraft.Cinema: CameraTripod(mx,mz,rec.equipment);break;
             case StudioCraft.Robotics: RobotBench(mx,mz,rec.equipment);break;
         }
+        WorkshopBackdrop(room,craft,rec.interior);
         WorkshopSign(room,craft,true);
         if(rec.interior>=1){
             float side=DoorSide(room)>0 ? 1 : -1;
@@ -105,6 +109,86 @@ internal sealed partial class CampusFloorMesh
         }
     }
 
+    void WorkshopBackdrop(CampusRoom room,StudioCraft craft,int interior)
+    {
+        float w=room.width,z=room.depth*.5f-.071f,side=w*.335f;
+        wallIndex=roomIndex;
+        switch(craft){
+            case StudioCraft.Models:
+                // Mounted drafting boards with elevation and section rulings below the windows.
+                for(int i=-1;i<=1;i+=2){
+                    float x=i*side;
+                    Box(x,.67f,z,.61f,.39f,.033f,"567885");
+                    for(int j=0;j<4;j++)Box(x-.214f+j*.14f,.67f,z-.024f,.010f,.31f,.012f,"90ACAF");
+                    for(int j=0;j<3;j++)Box(x,.57f+j*.104f,z-.024f,.52f,.010f,.012f,"90ACAF");
+                    Strut(new Vector3(x-.19f,.60f,z-.038f),new Vector3(x+.15f,.76f,z-.038f),.020f,"EAC591");
+                }
+                break;
+            case StudioCraft.Print:
+                for(int i=0;i<6;i++){
+                    float x=-side+i*.116f;
+                    string[] paper={"639396","8FA9A2","B8717A","D39D86","D8B669","DBC99D"};
+                    Box(x,.615f,z,.109f,.47f-.035f*(i%3),.038f,paper[i]);
+                }
+                Box(-side+.29f,.895f,z-.01f,.75f,.043f,.068f,"846449");
+                break;
+            case StudioCraft.Sound:
+                Box(0,.81f,z+.015f,w-.10f,1.30f,.051f,"555C71");
+                for(int i=0;i<14;i++){
+                    float x=(i-6.5f)*(w-.25f)/14;
+                    if(Mathf.Abs(x)>.77f){
+                        Box(x,1.081f,z-.037f,.16f,.69f,.085f,i%2==0?"444E63":"716B82");
+                        Box(x-.045f,1.10f,z-.092f,.032f,.53f,.028f,"899398");
+                    }
+                    Box(x,.654f,z-.052f,.046f,.28f,.054f,"AE957F");
+                }
+                break;
+            case StudioCraft.Cinema:
+                Box(0,.807f,z,w-.10f,1.23f,.077f,"6D9880");
+                for(int i=-1;i<=1;i+=2)
+                    for(int j=0;j<3;j++){
+                        float x=i*(w*.48f-.11f-j*.12f);
+                        Box(x,.862f,z-.061f,.161f,1.19f-.061f*(j%2),.097f,j%2==0?"465E5C":"526C63");
+                    }
+                Box(0,1.452f,z-.049f,w-.16f,.070f,.12f,"3F5956");
+                if(interior>0){
+                    for(int i=-1;i<=1;i+=2)Box(i*w*.335f,1.366f,z-.123f,.217f,.087f,.137f,"C8B287");
+                }
+                break;
+            case StudioCraft.Robotics:
+                for(int s=-1;s<=1;s+=2){
+                    // Two separate perforated parts panels frame the entrance; leave the rear doorway open.
+                    float x=s*side;
+                    Box(x,.68f,z,.74f,.43f,.049f,"7D9291");
+                    for(int i=0;i<5;i++)for(int j=0;j<3;j++)
+                        Box(x-.27f+i*.133f,.54f+j*.111f,z-.037f,.029f,.029f,.011f,"516969");
+                }
+                break;
+        }
+        wallIndex=0;
+        if(craft==StudioCraft.Cinema || craft==StudioCraft.Robotics){
+            float x=w*.5f-.16f;
+            for(int i=0;i<6;i++){
+                float at=-.84f+i*.28f;
+                Mat(x,at,.13f,.096f,craft==StudioCraft.Cinema?"BDB99B":"E4B867");
+            }
+        }
+    }
+
+    void ScaleRoof(float x,float y,float z,float width,float depth)
+    {
+        var a=section.Local(x-width*.5f,y,z-depth*.5f);
+        var b=section.Local(x+width*.5f,y,z-depth*.5f);
+        var c=section.Local(x+width*.5f,y,z+depth*.5f);
+        var d=section.Local(x-width*.5f,y,z+depth*.5f);
+        var ridgeFront=section.Local(x,y+.059f,z-depth*.5f);
+        var ridgeBack=section.Local(x,y+.059f,z+depth*.5f);
+        Quad(a,d,ridgeBack,ridgeFront,Ink("C49674"),depth,width);
+        Quad(ridgeFront,ridgeBack,c,b,Ink("A7755E"),depth,width);
+        Quad(a,b,ridgeFront,ridgeFront,Ink("DFCA9F"),depth,width);
+        Quad(c,d,ridgeBack,ridgeBack,Ink("BE9C75"),depth,width);
+    }
+
     void ScaleModel(float x,float surface,float z,int variant)
     {
         Box(x,surface+.015f,z,.28f,.028f,.208f,"8B765F");
@@ -112,7 +196,8 @@ internal sealed partial class CampusFloorMesh
         for(int i=0;i<3;i++){
             float h=.057f+((i+variant)%3)*.033f;
             Box(x-.082f+i*.074f,surface+.043f+h*.5f,z,.072f,h,.114f,"F2E4C6");
-            Box(x-.082f+i*.074f,surface+.049f+h,z,.081f,.012f,.12f,"ABBDB2");
+            if(i==1)ScaleRoof(x-.082f+i*.074f,surface+.043f+h,z,.088f,.131f);
+            else Box(x-.082f+i*.074f,surface+.049f+h,z,.081f,.012f,.12f,"ABBDB2");
         }
         Octagon(x+.081f,surface+.079f,z-.064f,.028f,.054f,"779579");
     }
