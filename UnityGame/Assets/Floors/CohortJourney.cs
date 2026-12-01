@@ -193,10 +193,11 @@ internal sealed class CohortJourney
         var local=CampusFloorMesh.Seat(room,i);
         return room.Local(local.x,y,local.z);
     }
-    Vector3 Aisle(int i)
+    Vector3 BehindChair(int i,bool atAisle)
     {
         var local=CampusFloorMesh.Seat(room,i);
-        return stem?room.Local(local.x,Ground,0):room.Local(0,Ground,local.z);
+        float lane=local.z-.22f*Mathf.Min(1,room.depth/3);
+        return room.Local(atAisle?0:local.x,Ground,lane);
     }
 
     void ToDestination(Walker w,int i)
@@ -205,7 +206,9 @@ internal sealed class CohortJourney
         if(position<SeatCount)
         {
             w.path.Add(AtDoor(0,.13f)); w.path.Add(AtDoor(0,-.18f));
-            w.path.Add(Aisle(position)); w.path.Add(Seat(position,Ground));
+            if(stem)w.path.Add(room.Local(0,Ground,0));
+            w.path.Add(BehindChair(position,true));w.path.Add(BehindChair(position,false));
+            w.path.Add(Seat(position,Ground));
             w.path.Add(Seat(position,.32f)); w.finalPose=5;
         }
         else w.path.Add(Queue(position-SeatCount));
@@ -227,7 +230,8 @@ internal sealed class CohortJourney
             w.actor.gameObject.SetActive(i==attended);
             w.path.Add(HallAtLift);
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
-            w.path.Add(HallAtDoor); ToDestination(w,i);
+            if(i-attended<SeatCount)w.path.Add(HallAtDoor);
+            ToDestination(w,i);
         }
     }
 
@@ -275,7 +279,9 @@ internal sealed class CohortJourney
         for(int i=before;i<before+leaving;i++)
         {
             var w=students[i];w.Route(w.Position,(i-before)*.14f,true,-1);
-            w.path.Add(Aisle(i-before));w.path.Add(AtDoor(0,-.13f));w.path.Add(HallAtDoor);
+            w.path.Add(BehindChair(i-before,false));w.path.Add(BehindChair(i-before,true));
+            if(stem)w.path.Add(room.Local(0,Ground,0));
+            w.path.Add(AtDoor(0,-.13f));w.path.Add(HallAtDoor);
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
             w.path.Add(HallAtLift);w.path.Add(LiftThreshold);
         }

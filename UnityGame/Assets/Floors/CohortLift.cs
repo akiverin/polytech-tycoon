@@ -90,8 +90,11 @@ internal sealed class CohortLift
             cabin.Box(new Vector3(x,.79f,.24f),new Vector3(.09f,1.55f,1.05f),"738B85");
         car = cabin.Build(shaft.transform,"Кабина",material,meshes);
         var door=new Panels();
-        door.Box(new Vector3(0,.73f,-.77f),new Vector3(.14f,1.52f,.14f),"CDD5C4");
-        door.Box(new Vector3(0,.12f,-.77f),new Vector3(.36f,.25f,.13f),"86A69C");
+        foreach(float edge in new[]{-.47f,.47f})
+            door.Box(new Vector3(edge,.76f,-.77f),new Vector3(.065f,1.53f,.065f),"B9C9BE");
+        door.Box(new Vector3(0,1.49f,-.77f),new Vector3(1,.055f,.065f),"D2D1B9");
+        door.Box(new Vector3(0,.23f,-.77f),new Vector3(1,.43f,.065f),"86A69C");
+        door.Box(new Vector3(0,.49f,-.77f),new Vector3(1,.045f,.065f),"E6BF7B");
         leftDoor=door.Build(car,"Левая створка",material,meshes);
         rightDoor=door.Build(car,"Правая створка",material,meshes);
     }
@@ -99,7 +102,7 @@ internal sealed class CohortLift
     internal void Pose(float height,float opening)
     {
         car.localPosition = Vector3.up * height;
-        float spread=Mathf.Lerp(.54f,1.39f,opening);
+        float spread=Mathf.Lerp(.50f,1.17f,opening);
         leftDoor.localPosition=Vector3.left*spread;
         rightDoor.localPosition=Vector3.right*spread;
     }
