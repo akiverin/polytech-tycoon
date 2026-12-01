@@ -984,7 +984,7 @@ internal sealed partial class CampusFloorMesh
             wallIndex=0;
             Fixtures(r,rec,plan.level);
         }
-        if(state.Available(plan) && (plan.building==2 || plan.level==3))Lounge(plan);
+        if(state.Available(plan) && AcademicState.HasLounge(plan))Lounge(plan,state);
         var mesh=new Mesh {name="План "+plan.building+" / "+plan.level};
         if(vertices.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,architectural);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();

@@ -18,8 +18,8 @@ internal sealed class CampusFloorLife : MonoBehaviour
         // Upper-year groups use the far half of the hall. Lunch traffic stays on the near half.
         // On the library floor both halls are reading rooms. Visitors use the central landing.
         if(plan.building==1 && plan.level==7)path=new[]{new Vector2(-1.6f,-.2f),new Vector2(.15f,.1f),new Vector2(1.7f,.1f)};
-        else if(plan.building==1)path=new[]{new Vector2(1.9f,.16f),new Vector2(5.5f,.16f),new Vector2(11.5f,.16f)};
-        else path=new[]{new Vector2(-14,.12f),new Vector2(-5,.12f),new Vector2(4,.12f),new Vector2(14,.12f)};
+        else if(plan.building==1)path=new[]{new Vector2(1.9f,-.23f),new Vector2(5.5f,-.23f),new Vector2(11.5f,-.23f)};
+        else path=new[]{new Vector2(-14,-.23f),new Vector2(-5,-.23f),new Vector2(4,-.23f),new Vector2(14,-.23f)};
         distance=new float[path.Length];
         for(int i=1;i<path.Length;i++)distance[i]=distance[i-1]+Vector2.Distance(path[i],path[i-1]);
         length=distance[path.Length-1];

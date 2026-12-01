@@ -67,7 +67,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         plan=System.Array.Find(catalog.floors,p=>p.building==building && p.level==level);
         chosen=building==1 && level==3 && (State.Get(AcademicState.FirstRoom)==null || string.IsNullOrEmpty(State.assigned))
             ? System.Array.Find(plan.rooms,r=>r.id==AcademicState.FirstRoom) : null;
-        menu=Flyout.None;scroll=Vector2.zero;notice="";
+        menu=Flyout.None;scroll=Vector2.zero;notice="";loungeCard=false;
         Rebuild();
         if(!State.Available(plan))menu=Flyout.Floors;
         if(InTransit)return;
@@ -77,16 +77,14 @@ public sealed partial class CampusFloors : MonoBehaviour
             return;
         }
         float halfWidth=building==1?15.7f:18.3f;
-        bool lounge=State.Available(plan) && (building==2 || level==3);
-        if(lounge)halfWidth+=1.85f;
-        world.Frame(new Vector3(lounge?1.5f:0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
+        world.Frame(new Vector3(0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
     }
 
     public void Exit()
     {
         if(!IsInside)return;
         if(journey!=null)journey.Show(false);
-        DropStage();plan=null;ShowScheduledGroups();chosen=null;menu=Flyout.None;possibleTap=false;
+        DropStage();plan=null;loungeCard=false;ShowScheduledGroups();chosen=null;menu=Flyout.None;possibleTap=false;
         world.ShowExterior(true);
     }
 
@@ -167,6 +165,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void Select(CampusRoom room)
     {
+        loungeCard=false;
         if(room.kind=="lift"){ menu=Flyout.Floors;return; }
         chosen=room;menu=Flyout.None;Rebuild();
         bool studio=plan.building==2 && room.kind=="class";
@@ -273,7 +272,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.Escape))
         {
             if(menu!=Flyout.None)menu=Flyout.None;
-            else if(chosen!=null)SetFloor(plan.building,plan.level);
+            else if(chosen!=null || loungeCard)SetFloor(plan.building,plan.level);
             else Exit();
             return;
         }
@@ -286,9 +285,11 @@ public sealed partial class CampusFloors : MonoBehaviour
         possibleTap=false;
         if(AboveControls(cursor))return;
         if(chosen!=null && CampusStudentCards.TryPick(world.Cam,cursor,chosen))return;
+        if(loungeCard && CampusStudentCards.TryPick(world.Cam,cursor))return;
         var ray=world.Cam.ScreenPointToRay(cursor);
         if(!new Plane(Vector3.up,-.17f).Raycast(ray,out var distance))return;
         var hit=ray.GetPoint(distance);
+        if(PickLounge(hit))return;
         foreach(var room in plan.rooms)
         {
             if(!room.Accessible)continue;
@@ -304,7 +305,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusAgenda.Blocked || CampusServices.Blocked || scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
         if(CampusTasks.Over(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
-        return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
+        return (chosen!=null || loungeCard) && x<panelWidth+12 && y>panelTop && y<Height-47;
     }
 
     public int UniversityLevel => State.Level;
@@ -420,7 +421,8 @@ public sealed partial class CampusFloors : MonoBehaviour
                 var toast=new Rect((Width-width)*.5f,57,width,26);Plate(toast,Teal,7);
                 Label(toast,notice,11,false,true,Cream);
             }
-            if(chosen!=null && menu==Flyout.None)DrawCard();
+            if(loungeCard && menu==Flyout.None)DrawLoungeCard();
+            else if(chosen!=null && menu==Flyout.None)DrawCard();
             if(menu!=Flyout.None)DrawMenu();
             DrawNavigation();
         }
@@ -694,7 +696,8 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawMenu()
     {
         bool floors=menu==Flyout.Floors;
-        int count=floors?(plan.building==1?8:4):System.Array.FindAll(plan.rooms,r=>r.Accessible).Length;
+        bool listLounge=!floors && HasCorridor;
+        int count=floors?(plan.building==1?8:4):System.Array.FindAll(plan.rooms,r=>r.Accessible).Length+(listLounge?1:0);
         float w=Mathf.Min(floors?315:310,Width-18);
         int cols=floors?1:2;
         float contentH=Mathf.Ceil(count/(float)cols)*32;
@@ -704,7 +707,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         var view=new Rect(sheet.x+7,sheet.y+31,w-14,h-35);
         float contentW=view.width-(contentH>view.height?18:0);
         scroll=GUI.BeginScrollView(view,scroll,new Rect(0,0,contentW,contentH),false,false);
-        FloorPlan dest=null;CampusRoom room=null;
+        FloorPlan dest=null;CampusRoom room=null;bool pickLounge=false;
         if(floors)
         {
             for(int i=0;i<count;i++)
@@ -722,6 +725,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         else
         {
             int i=0;
+            if(listLounge){pickLounge=Button(new Rect(0,0,contentW*.5f-3,28),"Коворкинг · коридор",loungeCard);i++;}
             foreach(var r in plan.rooms)
             {
                 if(!r.Accessible)continue;
@@ -732,7 +736,8 @@ public sealed partial class CampusFloors : MonoBehaviour
             }
         }
         GUI.EndScrollView();
-        if(dest!=null){CampusSound.Play("elevator");SetFloor(dest.building,dest.level);}
+        if(pickLounge)SelectLounge();
+        else if(dest!=null){CampusSound.Play("elevator");SetFloor(dest.building,dest.level);}
         else if(room!=null){CampusSound.Play("tap");Select(room);}
     }
 }

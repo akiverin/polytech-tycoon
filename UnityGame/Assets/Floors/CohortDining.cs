@@ -109,7 +109,7 @@ internal sealed partial class CohortJourney
         var approach=CampusFloorMesh.DiningSeatApproach(cafeteria,seatSlot[i]);
         var local=Quaternion.Inverse(cafeteria.Rotation)*(approach-cafeteria.Position);
         w.Route(w.Position,0,true,6);
-        w.finalFlip=(seatSlot[i]&1)!=0;
+        w.seatFacing=cafeteria.Rotation*Vector3.forward;
         w.path.Add(cafeteria.Local(-.90f,Ground,0));w.path.Add(cafeteria.Local(0,Ground,0));
         w.path.Add(cafeteria.Local(0,Ground,local.z));w.path.Add(approach);
         w.path.Add(CampusFloorMesh.DiningSeat(cafeteria,seatSlot[i]));
@@ -127,7 +127,7 @@ internal sealed partial class CohortJourney
             if(task==LunchStep.Away){
                 if(group<0 && (state.legacyRestMask&(1<<i))!=0){
                     finished=false;restCenter+=w.Position;restCount++;if(arrived)loungeSeated++;
-                    w.actor.Activity=arrived?"Работает в коворкинге":"Идёт в коворкинг";
+                    w.actor.Activity=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
                     if(arrived && (lunchTimer[i]-=dt)<=0){
                         w.Route(w.Position,0,true,-1);FromLounge(w,loungeSlot[i]);
                         w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));lunchSteps[i]=LunchStep.Out;

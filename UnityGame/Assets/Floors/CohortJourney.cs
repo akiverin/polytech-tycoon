@@ -10,12 +10,13 @@ internal sealed partial class CohortJourney
         public readonly List<Vector3> path = new List<Vector3>(10);
         public int next, finalPose;
         public float delay;
-        public bool visible, carrying, finalFlip;
+        public bool visible, carrying;
+        public Vector3 seatFacing=Vector3.forward;
         public Vector3 Position => actor.transform.position;
         public void Route(Vector3 origin,float wait,bool show=true,int pose=4)
         {
             actor.transform.position=origin; visible=show;
-            actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;finalFlip=false;
+            actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
         }
         public bool Step(float dt,Camera camera,float animation)
         {
@@ -39,7 +40,8 @@ internal sealed partial class CohortJourney
             if(next>=path.Count)
             {
                 if(finalPose<0){visible=false;actor.gameObject.SetActive(false);}
-                else actor.SetPose(finalPose,(int)(animation*(finalPose==5 || finalPose==6?1.4f:2f)),finalFlip);
+                else if(finalPose==5 || finalPose==6)actor.SetSeated(finalPose==6,(int)(animation*1.4f),seatFacing);
+                else actor.SetPose(finalPose,(int)(animation*2f));
                 return true;
             }
             float side=Vector3.Dot(camera.transform.right,delta),along=Vector3.Dot(camera.transform.forward,delta);
@@ -219,8 +221,8 @@ internal sealed partial class CohortJourney
             w.path.Add(AtDoor(0,.13f)); w.path.Add(AtDoor(0,-.18f));
             if(stem)w.path.Add(room.Local(0,Ground,0));
             w.path.Add(BehindChair(position,true));w.path.Add(BehindChair(position,false));
-            w.path.Add(Seat(position,Ground));
-            w.path.Add(Seat(position,.17f)); w.finalPose=5;
+            w.path.Add(Seat(position,Ground)); w.finalPose=5;
+            w.seatFacing=room.Rotation*Vector3.forward;
         }
         else w.path.Add(Queue(position-SeatCount));
     }
@@ -259,6 +261,7 @@ internal sealed partial class CohortJourney
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.08f;
             w.Route(position<0?LiftDoor(i):seated?Seat(position,.17f):Queue(position-SeatCount),
                     0,position>=0,seated?5:4);
+            if(seated)w.seatFacing=room.Rotation*Vector3.forward;
             w.Step(0,world.Cam,animation+i);
         }
     }

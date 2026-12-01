@@ -22,6 +22,22 @@ public static class CampusSprites
         var actor=obj.AddComponent<CampusActor>();actor.Init(look);
         return actor;
     }
+    static readonly Sprite[,,,] seated=new Sprite[LookCount,2,3,4];
+    static Texture2D seatedSheet;
+    internal static Sprite ChairFrame(int look,bool eating,int direction,int frame)
+    {
+        int action=eating?1:0;
+        frame &= 3;
+        var sprite=seated[look,action,direction,frame];
+        if(sprite)return sprite;
+        if(!seatedSheet)seatedSheet=Resources.Load<Texture2D>("CampusArt/student-seated");
+        int w=seatedSheet.width/LookCount,h=seatedSheet.height/24;
+        int row=(action*3+direction)*4+frame;
+        var rect=new Rect(look*w,(23-row)*h,w,h);
+        sprite=Sprite.Create(seatedSheet,rect,new Vector2(.5f,.07f),h,0,SpriteMeshType.FullRect);
+        seated[look,action,direction,frame]=sprite;
+        return sprite;
+    }
     static Sprite[] cookFrames;
     public static void Cook(Transform parent,Vector3 position)
     {
@@ -45,7 +61,9 @@ public sealed class CampusActor : MonoBehaviour
 {
     SpriteRenderer display;
     static Material pixelInk;
-    int look;
+    int look,chairFrame;
+    bool sitting,eating;
+    Vector3 seatForward;
     public int Look => look;
     public bool IsStudent {get;set;} = true;
     public string Activity {get;set;}
@@ -57,13 +75,30 @@ public sealed class CampusActor : MonoBehaviour
         look=style;SetPose(4,0);
     }
     public void SetPose(int row,int frame,bool flip=false){
+        if(row==5 || row==6){
+            SetSeated(row==6,frame,transform.parent?transform.parent.forward:Vector3.forward);
+            return;
+        }
+        sitting=false;
         display.sprite=CampusSprites.Frame(look,row,frame);
         display.flipX=flip;
+    }
+    public void SetSeated(bool meal,int frame,Vector3 toward)
+    {
+        sitting=true;eating=meal;chairFrame=frame;seatForward=toward;
     }
     void LateUpdate(){
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;
         if(!cam)return;
+        if(sitting){
+            Vector3 across=cam.transform.right;across.y=0;across.Normalize();
+            Vector3 ahead=Vector3.Cross(across,Vector3.up);
+            float side=Vector3.Dot(across,seatForward),along=Vector3.Dot(ahead,seatForward);
+            int direction=Mathf.Abs(side)>.72f?2:along>0?1:0;
+            display.sprite=CampusSprites.ChairFrame(look,eating,direction,chairFrame);
+            display.flipX=direction==2?side<0:side<-.12f;
+        }
         // An upright sprite writes the depth of its head and feet separately.
         transform.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
         var size=transform.localScale.x;

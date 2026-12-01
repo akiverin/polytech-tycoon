@@ -76,7 +76,8 @@ public sealed class CampusLife : MonoBehaviour
             if(v.state==Activity.Stand||v.state==Activity.Sit){
                 bool sitting=v.state==Activity.Sit;
                 v.actor.transform.position=Point(pos,sitting?.29f:.11f);
-                v.actor.SetPose(sitting?5:4,(int)(v.phase*(sitting?1.35f:1.75f)),sitting && v.chair%2!=0);
+                if(sitting)v.actor.SetSeated(false,(int)(v.phase*1.35f),Vector3.back);
+                else v.actor.SetPose(4,(int)(v.phase*1.75f));
                 if((v.timer-=dt)<=0){v.state=sitting?Activity.LeaveSeat:Activity.Walk;if(sitting)occupied[v.chair]=false;}
                 continue;
             }

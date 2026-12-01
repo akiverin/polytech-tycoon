@@ -373,36 +373,32 @@ internal sealed partial class CampusFloorMesh
         }
     }
 
-    void Lounge(FloorPlan plan)
+    void Lounge(FloorPlan plan,AcademicState state)
     {
-        float edge=CampusStudios.LoungeEdge(plan);
-        // Keep geometry and simulation positions in one world basis for both plans.
-        section=new FloorFootprint {x=edge,z=0,width=3.54f,depth=5.70f};
-        wallIndex=0;
-        Box(1.75f,-.245f,0,3.54f,.45f,5.64f,"AB7D67");
-        Box(1.75f,.045f,0,3.54f,.18f,5.64f,"D1BD98");
-        Box(1.75f,.145f,0,3.35f,.008f,5.46f,"B7C2AC");
-        // The second floor deck is stitched to the side of the main hall, without a threshold.
-        for(int side=-1;side<=1;side+=2){
-            Box(1.74f,.35f,side*2.79f,3.55f,.39f,.075f,"7D9988");
-            Box(1.74f,.562f,side*2.79f,3.58f,.040f,.11f,"C5AB78");
-            Box(.025f,.352f,side*1.76f,.075f,.385f,2.1f,"8EA493");
-            LoungeSofa(1.735f,side*2.16f,-side);
-            for(int j=0;j<3;j++)
-                Box(1.73f,.172f,side*(1.34f+j*.14f),1.48f,.009f,.021f,"9AAE99");
-            // Shared worktop, charging strip and open laptop are placed beyond the standing bays.
-            Table(3.125f,side*1.82f,.48f,.60f);
-            Laptop(3.125f,.682f,side*1.82f,side);
-            DeskLamp(.31f,.68f,side*2.08f);
-            Table(.31f,side*2.08f,.35f,.48f);
-            Octagon(3.13f,.29f,side*2.52f,.143f,.23f,"A97F58");
-            Octagon(3.13f,.466f,side*2.52f,.166f,.18f,"809C71");
+        int count=state.LoungeSeats(plan)/2;
+        for(int index=0;index<count;index++){
+            float x=CampusStudios.LoungeBay(plan,index);
+            section=new FloorFootprint {x=x,z=0};
+            wallIndex=0;
+            // An inlaid runner, seating and work desks share the existing corridor slab with the classroom doors.
+            Mat(0,.35f,1.56f,.50f,index<2?"8A9B82":"7B9892");
+            if(index<2){
+                LoungeSofa(0,.34f,-1);
+                Box(-.43f,.52f,.45f,.24f,.16f,.12f,index==0?"E7B76C":"A1ADA1");
+                Box(-.43f,.53f,.385f,.16f,.022f,.012f,"ECE1BD");
+            }else{
+                Table(0,.51f,1.49f,.20f);
+                for(int side=-1;side<=1;side+=2){
+                    Chair(side*.345f,.19f);
+                    Laptop(side*.345f,.682f,.49f,1);
+                }
+                Box(0,.724f,.543f,.12f,.077f,.052f,"687768");
+                if(index==3){
+                    DeskLamp(-.672f,.68f,.50f);
+                    Box(.653f,.712f,.51f,.11f,.058f,.12f,"B68158");
+                    Octagon(.65f,.783f,.51f,.06f,.085f,"779469");
+                }
+            }
         }
-        Box(3.47f,.29f,0,.074f,.25f,5.56f,"90A393");
-        Box(3.47f,.463f,0,.097f,.072f,5.62f,"C5AB78");
-        for(int i=-2;i<=2;i++)
-            Box(3.47f,.61f,i*1.19f,.055f,.33f,.061f,"657F78");
-        Mat(1.72f,0,3.04f,.47f,"779B91");
-        for(int i=0;i<6;i++)Box(.48f+i*.46f,.171f,0,.11f,.01f,.052f,"D6C08F");
     }
 }

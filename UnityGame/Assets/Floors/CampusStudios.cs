@@ -42,22 +42,48 @@ internal static class CampusStudios
         return null;
     }
 
-    // Window seats are off the end of the east corridor. The central line and lift doors stay free.
-    public static float LoungeEdge(FloorPlan plan)=>plan.building==1?14:17;
-    public static Vector3 LoungeEntry(FloorPlan plan)=>new Vector3(LoungeEdge(plan),.17f,0);
+    // Place four pairs against the northern classroom wall. Door positions vary on every floor.
+    static readonly System.Collections.Generic.Dictionary<FloorPlan,float[]> loungeBays=new();
+    internal static float LoungeBay(FloorPlan plan,int index)
+    {
+        if(!loungeBays.TryGetValue(plan,out var bays)){
+            var xs=new System.Collections.Generic.List<float>(4);
+            float limit=plan.building==1?13.19f:16.14f;
+            for(float x=1.38f;x<=limit && xs.Count<4;x+=.13f){
+                bool clear=true;
+                foreach(var room in plan.rooms){
+                    if(room.z<=0 || room.kind=="blank" || Mathf.Abs(room.x-x)>=1.37f)continue;
+                    clear=false;break;
+                }
+                if(!clear)continue;
+                xs.Add(x);x+=1.70f;
+            }
+            // The T-shaped floors also have room west of the lift if their east wing has many narrow doors.
+            for(float x=-2.5f;x>=-16 && xs.Count<4;x-=.13f){
+                if(System.Array.Exists(plan.rooms,r=>r.z>0 && r.kind!="blank" && Mathf.Abs(r.x-x)<1.37f))continue;
+                xs.Add(x);x-=1.70f;
+            }
+            bays=xs.ToArray();loungeBays.Add(plan,bays);
+        }
+        return bays[Mathf.Clamp(index,0,bays.Length-1)];
+    }
+    public static Vector3 LoungeEntry(FloorPlan plan)=>new Vector3(.3f,.17f,-.21f);
     public static Vector3 LoungePlace(FloorPlan plan,int index)
     {
         int spot=Mathf.Clamp(index,0,7);
-        float x=spot<4 ? (spot%2==0?1.39f:2.08f) : (spot%2==0?.64f:3.03f);
-        float z=spot<4 ? (spot<2?2.16f:-2.16f) : (spot<6?1.02f:-1.02f);
-        return new Vector3(LoungeEdge(plan)+x,.17f,z);
+        float x=LoungeBay(plan,spot/2)+(spot%2==0?-.345f:.345f);
+        return new Vector3(x,.17f,spot<4?.34f:.19f);
     }
-    public static Vector3 LoungeTurn(FloorPlan plan,int index)
-    {
-        var p=LoungePlace(plan,index);p.z=0;return p;
+    public static Vector3 LoungeTurn(FloorPlan plan,int index){
+        var point=LoungePlace(plan,index);point.z=-.21f;return point;
     }
-    public static Vector3 LoungeApproach(FloorPlan plan,int index)
+    public static Vector3 LoungeApproach(FloorPlan plan,int index){
+        var point=LoungePlace(plan,index);point.z=.045f;return point;
+    }
+    public static Bounds LoungeBounds(FloorPlan plan,int seats)
     {
-        var p=LoungePlace(plan,index);p.z-=Mathf.Sign(p.z)*.43f;return p;
+        var bounds=new Bounds(LoungePlace(plan,0),Vector3.zero);
+        for(int i=1;i<seats;i++)bounds.Encapsulate(LoungePlace(plan,i));
+        return bounds;
     }
 }

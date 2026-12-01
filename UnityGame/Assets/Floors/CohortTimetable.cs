@@ -53,7 +53,14 @@ internal sealed partial class CohortJourney
     {
         w.path.Add(Corner(.19f));w.path.Add(CampusStudios.LoungeEntry(plan));w.path.Add(CampusStudios.LoungeTurn(plan,slot));
         w.path.Add(CampusStudios.LoungeApproach(plan,slot));w.path.Add(CampusStudios.LoungePlace(plan,slot));
-        w.finalPose=slot<4?5:4;
+        w.finalPose=slot<state.LoungeSeats(plan)?5:4;
+        w.seatFacing=slot<4?Vector3.back:Vector3.forward;
+    }
+    string LoungeActivity(Walker walker,int slot)
+    {
+        bool seated=slot<state.LoungeSeats(plan);
+        walker.finalPose=seated?5:4;
+        return !seated?"Обсуждает проект стоя":slot<4?"Читает на диване в коридоре":"Готовится за ноутбуком";
     }
     void FromLounge(Walker w,int slot)
     {
@@ -137,7 +144,7 @@ internal sealed partial class CohortJourney
             done &= arrived;
             string detail;
             if(state.timetableStage==2){
-                if(places[i]==BreakPlace.Lounge)detail=arrived?(loungeSlot[i]<4?"Работает в коворкинге":"Обсуждает проект в коворкинге"):"Идёт в коворкинг";
+                if(places[i]==BreakPlace.Lounge)detail=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
                 else if(places[i]==BreakPlace.Outside)detail="Выходит на прогулку";
                 else detail="Отдыхает после обеда";
             }else if(!arrived)detail="Идёт в "+room.code;
