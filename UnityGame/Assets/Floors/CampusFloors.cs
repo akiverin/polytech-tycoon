@@ -167,7 +167,8 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(room.kind=="lift"){ menu=Flyout.Floors;return; }
         chosen=room;menu=Flyout.None;Rebuild();
-        world.Frame(room.Position+Vector3.up*.42f,Mathf.Max(4.0f,Mathf.Min(9.4f,(room.width*.5f+2.5f)/world.Cam.aspect)),0,51);
+        bool studio=plan.building==2 && room.kind=="class";
+        world.Frame(room.Position+Vector3.up*.42f,Mathf.Max(studio?3.05f:4f,Mathf.Min(9.4f,(room.width*.5f+(studio?1.4f:2.5f))/world.Cam.aspect)),studio?-19:0,studio?45:51);
     }
 
     void LateUpdate()
@@ -191,7 +192,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         // A reassignment in the rectory also takes effect while looking at the pond or another floor.
         if(journey!=null){journey.Dispose();journey=null;nextAutoLesson=0;}
         var record=State.Get(State.assigned);
-        if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0))return;
+        if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0 && State.legacyRestMask==0))return;
         PrepareFloorResources();
         foreach(var floor in catalog.floors){
             var room=System.Array.Find(floor.rooms,r=>r.id==record.id);

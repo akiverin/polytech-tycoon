@@ -100,7 +100,7 @@ internal sealed partial class CohortJourney
         for(int i=0;i<students.Length;i++)
             students[i]=new Walker{actor=CampusSprites.Student(root,group<0?i:group*8+(i+4*(state.timetableRound&1))%8,Vector3.zero,1.08f)};
         if(group>=0){Settle();return;}
-        if(state.diningMask!=0 && BeginLunch(true))return;
+        if((state.diningMask!=0 || state.legacyRestMask!=0) && BeginLunch(true))return;
         if(firstArrival)Entrance();
         else if(follow)WalkFromLift();
         else Settle();
@@ -290,7 +290,7 @@ internal sealed partial class CohortJourney
 
     public void Dismiss(int nextAttended)
     {
-        if(state.diningMask!=0 && BeginLunch(false))return;
+        if((state.diningMask!=0 || state.legacyRestMask!=0) && BeginLunch(false))return;
         int before=attended, leaving=SeatCount;
         Change(Phase.Leaving);
         for(int i=before;i<before+leaving;i++)

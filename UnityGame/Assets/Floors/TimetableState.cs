@@ -9,11 +9,24 @@ internal sealed partial class AcademicState
     public bool timetableEnabled;
     public int timetableStage,timetableRound,timetableStart,timetableLastIncome;
     public int timetableAttendanceA,timetableAttendanceB,timetableTeacherA,timetableTeacherB;
-    public int timetableLunchSeats,legacyRestMask;
+    public int timetableLunchSeats,timetableDinersMask,legacyRestMask;
+
+    // Preferences are decided at the bell. Limited stock, few tables and a slow line send friends to the lounge.
+    int MealChoices(int count,int start,int rotation)
+    {
+        var kitchen=Get("1-3-service");
+        if(kitchen==null || kitchen.food<=0 || count<=0)return 0;
+        int interested=(count+1)/2+(kitchen.menu>0?1:0)+(kitchen.service==2?1:0);
+        if(count>1)interested=Math.Min(count-1,interested);
+        int comfortableLine=kitchen.DiningSeats+1+kitchen.service;
+        int guests=Math.Min(Math.Min(kitchen.food,comfortableLine),interested),mask=0;
+        for(int i=0;i<guests;i++)mask |= 1<<(start+(rotation+i)%count);
+        return mask;
+    }
     internal int SplitFirstBreak(int count,int start)
     {
         int attendees=((1<<count)-1)<<start;
-        int dining=((1<<Math.Max(1,(count+1)/2))-1)<<start;
+        int dining=MealChoices(count,start,lessons*3%GroupSize);
         legacyRestMask=attendees & ~dining;
         return dining;
     }
@@ -30,7 +43,7 @@ internal sealed partial class AcademicState
             if(staff.Count<2)return "Наймите второго преподавателя";
             if(Teacher(a.instructor)==null || Teacher(b.instructor)==null || a.instructor==b.instructor)
                 return "Назначьте разных преподавателей в 1301 и 1302";
-            if(!timetableEnabled && diningMask!=0)return "Дождитесь окончания перемены";
+            if(!timetableEnabled && (diningMask!=0 || legacyRestMask!=0))return "Дождитесь окончания перемены";
             return "";
         }
     }
@@ -77,10 +90,13 @@ internal sealed partial class AcademicState
         timetableLastIncome=PayScheduledClass(0,timetableTeacherA,timetableAttendanceA)
                           +PayScheduledClass(1,timetableTeacherB,timetableAttendanceB);
         int lunchGroup=timetableRound&1;
-        timetableLunchSeats=Get("1-3-service")==null?0:Math.Min(4,lunchGroup==0?timetableAttendanceA:timetableAttendanceB);
-        if(timetableLunchSeats>0){
+        int attendance=lunchGroup==0?timetableAttendanceA:timetableAttendanceB;
+        timetableDinersMask=MealChoices(attendance,0,timetableRound*3%GroupSize);
+        timetableLunchSeats=0;
+        for(int mask=timetableDinersMask;mask!=0;mask&=mask-1)timetableLunchSeats++;
+        if(timetableDinersMask!=0){
             diningSession=lessons;diningRoom="1-3-service";
-            diningMask=(1<<timetableLunchSeats)-1;pendingMeals=diningMask;diningServed=0;diningRevenue=0;
+            diningMask=timetableDinersMask;pendingMeals=diningMask;diningServed=0;diningRevenue=0;
         }
         timetableStage=2;
         Save();
@@ -92,6 +108,6 @@ internal sealed partial class AcademicState
         // Students leave the lounge in time to walk to the new room before the bell.
         if(CampusMinute<next-15)return false;
         timetableRound++;timetableStart=SlotForArrival(Math.Max(next,CampusMinute));
-        timetableStage=0;timetableLunchSeats=0;Save();return true;
+        timetableStage=0;timetableLunchSeats=0;timetableDinersMask=0;Save();return true;
     }
 }

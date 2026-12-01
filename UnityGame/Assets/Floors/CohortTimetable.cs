@@ -28,7 +28,7 @@ internal sealed partial class CohortJourney
     }
 
     Vector3 Corner(float lane)=>new Vector3(0,Ground,lane);
-    Vector3 RestNearClass(int index)=>AtDoor((index-1.5f)*.66f,.43f);
+    Vector3 RestNearClass(int index)=>AtDoor((index%4-1.5f)*.69f,.32f+(index/4)*.43f);
     void LeaveDesk(Walker w,int index)
     {
         if(index<seats){
@@ -63,9 +63,10 @@ internal sealed partial class CohortJourney
         walkingToClass=false;AllAtDestination=false;
         bool lunchTurn=group==(state.timetableRound&1);
         if(lunchTurn && state.diningMask!=0)BeginLunch(false);
+        int restRank=0;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
-            if(lunchTurn && i<state.timetableLunchSeats){
+            if(lunchTurn && (state.timetableDinersMask&(1<<i))!=0){
                 places[i]=BreakPlace.Hall;
                 if((state.pendingMeals&(1<<i))==0 && restoring){
                     w.carrying=false;w.Route(RestNearClass(i),0);lunchSteps[i]=LunchStep.Away;
@@ -74,11 +75,12 @@ internal sealed partial class CohortJourney
             }
             w.carrying=false;w.Route(w.Position,i*.27f);
             LeaveDesk(w,i);
-            if(!lunchTurn){
-                places[i]=BreakPlace.Lounge;loungeSlot[i]=i;ToLounge(w,i);
+            if(restRank<4){
+                places[i]=BreakPlace.Lounge;loungeSlot[i]=(lunchTurn?4:0)+restRank;ToLounge(w,loungeSlot[i]);
             }else{
                 places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
             }
+            restRank++;
         }
         // A saved break with every receipt collected can still have students resting.
         if(!DiningActive)Change(Phase.Ready);

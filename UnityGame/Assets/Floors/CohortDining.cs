@@ -27,18 +27,19 @@ internal sealed partial class CohortJourney
         visitingMask=state.diningMask;
         fastLunch=false;sitting=waiting=walkingIn=0;
         int first=0;
-        while(first<students.Length && (visitingMask&(1<<first))==0)first++;
+        int attendees=visitingMask | state.legacyRestMask;
+        while(group<0 && first<students.Length && (attendees&(1<<first))==0)first++;
         if(restoring){attended=first;Settle();}
         attended=group<0?state.attended:0;
         Change(Phase.Lunch);Layers(0);
-        int order=0;
+        int order=0,restOrder=0;
         for(int i=0;i<students.Length;i++){
             var w=students[i];w.carrying=false;
             lunchSteps[i]=LunchStep.Away;seatSlot[i]=-1;queueSlot[i]=-1;
             if((visitingMask&(1<<i))==0){
                 if(group<0 && (state.legacyRestMask&(1<<i))!=0){
                     w.Route(w.Position,(i-first)*.3f);LeaveDesk(w,i-first);
-                    loungeSlot[i]=i%4;ToLounge(w,loungeSlot[i]);lunchTimer[i]=4.0f;
+                    loungeSlot[i]=restOrder++;ToLounge(w,loungeSlot[i]);lunchTimer[i]=4.0f;
                 }
                 continue;
             }
