@@ -71,7 +71,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public const int RubleScale = 100;
     public const int MaxUpgrade = 2;
     public int version = 3, lessons, attended, yachtLevel;
-    public int diningSession, diningMask, pendingMeals;
+    public int diningSession, diningMask, pendingMeals, diningRevenue, diningServed;
     public string diningRoom;
     public List<TeacherProgress> staff = new List<TeacherProgress> {new TeacherProgress {faculty=0}};
     public long money = 12400L * RubleScale;
@@ -165,7 +165,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             int dish=counter.NextDish;income=counter.DishPrice(dish);
             counter.food--;counter.served++;
             if(dish==2)counter.sweets--;else if(dish==1)counter.mains--;
-            counter.receipts+=income;Credit(income);
+            counter.receipts+=income;diningRevenue+=income;diningServed++;Credit(income);
         }
         Save();return income;
     }
@@ -178,7 +178,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public void EndDining(int session)
     {
         if(session!=diningSession || diningMask==0)return;
-        pendingMeals=0;diningMask=0;diningRoom="";Save();
+        pendingMeals=0;diningMask=0;diningRevenue=0;diningServed=0;diningRoom="";Save();
     }
 
     public int OpenPrice(FloorPlan plan, CampusRoom room)
@@ -275,7 +275,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         Credit(income);
         lessons++;Teacher(room.instructor).lessons++;
         if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
-            diningMask=((1<<count)-1)<<attended;pendingMeals=diningMask;diningSession=lessons;diningRoom="1-3-service";
+            diningMask=((1<<count)-1)<<attended;pendingMeals=diningMask;diningSession=lessons;
+            diningRevenue=0;diningServed=0;diningRoom="1-3-service";
         }
         attended = (attended + count) % GroupSize;
         Save();
