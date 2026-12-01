@@ -286,16 +286,14 @@ internal sealed class CohortJourney
             w.path.Add(HallAtLift);w.path.Add(LiftThreshold);
         }
         attended=nextAttended;
-    }
-
-    void FillAfterLesson()
-    {
-        if(attended==0){WalkFromLift();return;}
-        Change(Phase.Filling);
-        for(int i=attended;i<students.Length;i++)
+        if(attended>0)
         {
-            var w=students[i];w.Route(w.Position,(i-attended)*.16f);
-            ToDestination(w,i);
+            Change(Phase.Filling);
+            for(int i=attended;i<students.Length;i++)
+            {
+                var w=students[i];w.Route(w.Position,1.35f+(i-attended)*.22f);
+                ToDestination(w,i);
+            }
         }
     }
 
@@ -308,14 +306,16 @@ internal sealed class CohortJourney
             if(elapsed>=3.55f){CampusSound.Play("elevator");WalkFromLift();}
             return false;
         }
-        bool done=true;
+        bool done=true, readyToTeach=true;
         Vector3 groupCenter=Vector3.zero;int groupCount=0;
         for(int i=0;i<students.Length;i++)
         {
             var w=students[i];
             if(phase==Phase.ToClass && w.visible && w.delay<=0 && !w.actor.gameObject.activeSelf)
                 w.actor.gameObject.SetActive(true);
-            done &= w.Step(dt,world.Cam,animation+i*.31f);
+            bool arrived=w.Step(dt,world.Cam,animation+i*.31f);
+            done &= arrived;
+            if(i>=attended)readyToTeach &= arrived;
             if(w.visible && w.actor.gameObject.activeSelf){groupCenter+=w.Position;groupCount++;}
         }
         if(phase==Phase.ToClass && presented && groupCount>0)
@@ -323,13 +323,20 @@ internal sealed class CohortJourney
             var target=groupCenter/groupCount+Vector3.up*.5f;
             Shot(Vector3.Lerp(focus,target,1-Mathf.Exp(-dt*5)),Mathf.Max(3.5f,3.8f/world.Cam.aspect),0,48);
         }
+        // The next students can study while the previous students walk back to the lift.
+        if(phase==Phase.Filling && readyToTeach)
+        {
+            Change(Phase.Ready);
+            if(presented)ClassroomShot();
+            return true;
+        }
         if(!done)return false;
         switch(phase)
         {
             case Phase.Entrance:Board();break;
             case Phase.Boarding:Change(Phase.Ascent);CampusSound.Play("elevator");break;
-            case Phase.Leaving:FillAfterLesson();break;
-            case Phase.ToClass:case Phase.Filling:Finish();return true;
+            case Phase.Leaving:WalkFromLift();break;
+            case Phase.ToClass:Finish();return true;
         }
         return false;
     }
