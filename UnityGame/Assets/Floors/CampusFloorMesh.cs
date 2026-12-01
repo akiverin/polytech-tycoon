@@ -687,6 +687,7 @@ internal sealed class CampusFloorMesh
                 if(r.kind=="class"){
                     Box(x+.37f,.286f,z+.07f,.29f,.25f,.28f,"A99074");
                     Box(x+.37f,.422f,z+.07f,.075f,.018f,.28f,"D4C19B");
+                    PackingStencil(r,floor);
                 }
             }
             return;
@@ -708,6 +709,46 @@ internal sealed class CampusFloorMesh
         Box(x,1.17f,z-.046f,.024f,.42f,.018f,"DCCFB4");
         Box(x,1.235f,z-.047f,width-.04f,.02f,.018f,"DCE3CA");
         Box(x,.919f,z-.043f,width+.07f,.048f,.135f,"C5B599");
+    }
+
+    static readonly string[] Numerals={
+        "111101101101111","010110010010111","111001111100111","111001111001111","101101111001001",
+        "111100111001111","111100111101111","111001010010010","111101111101111","111101111001111"
+    };
+
+    // An enamel door plate stays readable on close-up even when floating labels are off.
+    void NumberPlate(CampusRoom room,float side,float span,float gap,bool lateral,string accent)
+    {
+        if(room.kind!="class")return;
+        int n=Mathf.Min(5,room.code.Length);
+        float px=.0195f,wide=(n*4+2)*px;
+        float along=Mathf.Min(span*.5f-wide*.55f,gap*.5f+wide*.64f);
+        float x=lateral?side*(room.width*.5f+.061f):along;
+        float z=lateral?along:side*(room.depth*.5f+.061f);
+        float face=.019f;
+        Box(x,.405f,z,lateral?face:wide,.148f,lateral?wide:face,accent);
+        for(int pos=0;pos<n;pos++){
+            int d=room.code[pos]-'0';
+            if(d<0 || d>9)continue;
+            string glyph=Numerals[d];
+            for(int j=0;j<15;j++){
+                if(glyph[j]!='1')continue;
+                float shift=(pos*4+j%3-(n*4-2)*.5f)*px;
+                float dx=lateral?x+side*.013f:x-side*shift;
+                float dz=lateral?z+side*shift:z+side*.013f;
+                Box(dx,.445f-j/3*px,dz,lateral?.014f:px*.92f,px*.92f,lateral?px*.92f:.014f,"F5E8BC");
+            }
+        }
+    }
+
+    void PackingStencil(CampusRoom room,int floor)
+    {
+        // Department colours on the moving crates distinguish the locked rooms without furnishing them.
+        var category=Specialty(room,floor);
+        float x=-room.width*.5f+.45f,z=room.depth*.32f;
+        Box(x,.395f,z-.204f,.17f,.07f,.018f,Accents[(int)category]);
+        for(int i=0;i<1+(int)category%3;i++)
+            Box(x-.05f+i*.045f,.395f,z-.216f,.019f,.04f,.011f,"F0DEB8");
     }
 
     void Walls(CampusRoom r,bool opened,int floor)
@@ -752,14 +793,15 @@ internal sealed class CampusFloorMesh
                 Window(side*dx,rear,pane);
         }
         if(r.Accessible){
+            NumberPlate(r,doorSide,span,gap,sideDoor,opened?"345A53":"686F65");
             float sign=Mathf.Min(span*.42f,gap*.5f+.20f);
             if(sideDoor){
-                Box(doorSide*w*.5f,.34f,sign,.12f,.13f,.24f,opened?accent:"8B8979");
-                Box(doorSide*(w*.5f+.073f),.34f,sign,.015f,.019f,.13f,"E1DAC0");
+                if(r.kind!="class")Box(doorSide*w*.5f,.34f,sign,.12f,.13f,.24f,opened?accent:"8B8979");
+                if(r.kind!="class")Box(doorSide*(w*.5f+.073f),.34f,sign,.015f,.019f,.13f,"E1DAC0");
                 Box(doorSide*(w*.5f-.025f),.17f,0,.18f,.02f,gap,opened?"B8A171":"A6A08E");
             } else {
-                Box(sign,.34f,doorSide*d*.5f,.24f,.13f,.12f,opened?accent:"8B8979");
-                Box(sign,.34f,doorSide*(d*.5f+.073f),.34f,.019f,.015f,"E1DAC0");
+                if(r.kind!="class")Box(sign,.34f,doorSide*d*.5f,.24f,.13f,.12f,opened?accent:"8B8979");
+                if(r.kind!="class")Box(sign,.34f,doorSide*(d*.5f+.073f),.34f,.019f,.015f,"E1DAC0");
                 Box(0,.17f,doorSide*(d*.5f-.025f),gap,.02f,.18f,opened?"B8A171":"A6A08E");
             }
         }
