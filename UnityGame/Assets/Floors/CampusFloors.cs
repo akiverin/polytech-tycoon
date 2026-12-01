@@ -19,7 +19,7 @@ public sealed class CampusFloors : MonoBehaviour
     Flyout menu;
     Vector2 scroll, press;
     float scale, panelWidth, panelTop, reqHoldTill, noticeUntil;
-    bool possibleTap;
+    bool possibleTap, seenFirstArrival;
     string notice="";
     RoomProgress lesson;
     GUIStyle text, bold;
@@ -111,7 +111,8 @@ public sealed class CampusFloors : MonoBehaviour
         if(progress==null || progress.instructor<0)return;
         if(journey==null || journey.RoomId!=classroom.Key)
         {
-            bool first=classroom.Key==AcademicState.FirstRoom && State.lessons==0;
+            bool first=!seenFirstArrival && classroom.Key==AcademicState.FirstRoom;
+            if(first)seenFirstArrival=true;
             bool cinematic=journey!=null || first;
             if(journey!=null)journey.Dispose();
             journey=new CohortJourney(world,material,plan,classroom,progress,State.attended,first,cinematic);

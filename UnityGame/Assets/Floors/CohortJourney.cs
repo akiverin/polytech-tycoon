@@ -132,7 +132,8 @@ internal sealed class CohortJourney
         {
             float lane=i%2==0?-.44f:.35f;
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.48f;
-            w.Route(new Vector3(-2.2f+lane,.13f,-3.3f-(i/2)*.62f),i*.19f,true,-1);
+            int order=Mathf.Max(0,i-attended);
+            w.Route(new Vector3(-2.2f+lane,.13f,-3.3f-(order/2)*.62f),order*.19f,i>=attended,-1);
             w.path.Add(new Vector3(-.72f+lane,.16f,-.1f));
             w.path.Add(new Vector3(-.72f+lane,.48f,.94f));
             w.path.Add(new Vector3(-.72f+lane,.54f,1.99f));
@@ -155,8 +156,9 @@ internal sealed class CohortJourney
         for(int i=0;i<students.Length;i++)
         {
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.04f;
-            var place=CabPlace(i);
-            w.Route(CohortLift.Origin+new Vector3(-3.55f+(i%2)*.55f,.08f,-.78f-(i/2)*.4f),i*.16f);
+            int order=Mathf.Max(0,i-attended);
+            var place=CabPlace(order);
+            w.Route(CohortLift.Origin+new Vector3(-3.55f+(order%2)*.55f,.08f,-.78f-(order/2)*.4f),order*.16f,i>=attended);
             w.path.Add(CohortLift.Origin+new Vector3(-1.65f,.08f,-.72f));
             w.path.Add(new Vector3(place.x,place.y,CohortLift.Origin.z-.78f));
             w.path.Add(place);
@@ -169,9 +171,9 @@ internal sealed class CohortJourney
         float height=RideHeight();
         float open=elapsed<.5f?1-Mathf.Clamp01(elapsed/.42f):Mathf.Clamp01((elapsed-2.95f)/.42f);
         cab.Pose(height,open);
-        for(int i=0;i<students.Length;i++)
+        for(int i=attended;i<students.Length;i++)
         {
-            var w=students[i];w.actor.transform.position=CabPlace(i)+Vector3.up*height;
+            var w=students[i];w.actor.transform.position=CabPlace(i-attended)+Vector3.up*height;
             w.actor.SetPose(4,(int)(animation*1.7f+i));
         }
         Shot(CohortLift.Origin+new Vector3(-.47f,1.5f+height*.86f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
@@ -219,7 +221,7 @@ internal sealed class CohortJourney
         for(int i=0;i<students.Length;i++)
         {
             var w=students[i];w.actor.transform.localScale=Vector3.one*1.08f;
-            w.Route(origin,i*.26f,i>=attended);
+            w.Route(origin,Mathf.Max(0,i-attended)*.26f,i>=attended);
             if(i<attended)continue;
             // Hide each sprite behind the lift threshold until their turn to step out.
             w.actor.gameObject.SetActive(i==attended);
