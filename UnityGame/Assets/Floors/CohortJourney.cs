@@ -151,7 +151,10 @@ internal sealed partial class CohortJourney
 
     static Vector3 CabPlace(int i)
     {
-        return CohortLift.Origin+new Vector3((i/4==0?-1.03f:1.03f)+(i%2==0?-.32f:.32f),.085f,i%4<2?.36f:-.28f);
+        float bank=i/4==0?-1.03f:1.03f;
+        bool back=i%4<2;
+        float seat=(i%2==0?-.29f:.29f)+(back?.065f:-.065f);
+        return CohortLift.Origin+new Vector3(bank+seat,.085f,back?.43f:-.42f);
     }
 
     void Board()
@@ -232,7 +235,9 @@ internal sealed partial class CohortJourney
         {
             var w=students[i];w.actor.transform.localScale=Vector3.one*1.08f;
             int order=Mathf.Max(0,i-attended);
-            w.Route(LiftDoor(order),(order%4)*.24f+(order/4)*.10f,i>=attended);
+            int nearBank=room.x<lifts[0].x || stem?0:1;
+            float mergeWait=order/4==nearBank || students.Length-attended<=4 ? 0 : .58f;
+            w.Route(LiftDoor(order),(order%4)*.24f+mergeWait,i>=attended);
             if(i<attended)continue;
             // Hide each sprite behind the lift threshold until their turn to step out.
             w.actor.gameObject.SetActive(i>=attended && order%4==0);

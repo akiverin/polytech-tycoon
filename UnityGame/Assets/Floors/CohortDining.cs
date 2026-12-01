@@ -123,7 +123,7 @@ internal sealed partial class CohortJourney
                     w.Route(w.Position,0);
                     for(int q=queueSlot[i]-1;q>=rank;q--)w.path.Add(CampusFloorMesh.DiningQueue(cafeteria,q));
                     queueSlot[i]=rank;
-                }else if(arrived && rank==0 && !tellerBusy && (kitchen.food==0 || FreeSeat()>=0)){
+                }else if(arrived && rank==0 && !tellerBusy && FreeSeat()>=0){
                     seatSlot[i]=FreeSeat();
                     w.Route(w.Position,0);
                     w.path.Add(CampusFloorMesh.DiningTill(cafeteria,0));
