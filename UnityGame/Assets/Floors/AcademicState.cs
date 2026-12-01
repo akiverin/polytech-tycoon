@@ -31,19 +31,35 @@ using UnityEngine;
     public FloorPlan[] floors;
 }
 
+internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
+
 [Serializable] internal sealed class RoomProgress
 {
     public string id, kind;
-    public int capacity, interior;
+    public int capacity, interior, equipment, service, menu, food, served;
+    public long receipts;
     public int instructor = -1;
     public int Seats => 4 + 2 * capacity;
+    public int DiningSeats => capacity==2 ? 8 : 2+2*capacity;
+    public float ServeSeconds => service==2 ? .85f : service==1 ? 1.65f : 2.8f;
+    public int MealPrice => (menu==2 ? 80000 : menu==1 ? 36000 : 16000) + 6000*service;
+    public int Served => served;
+    public int SupplyPrice => 40000 + 32000*menu;
+}
+
+[Serializable] internal sealed class TeacherProgress
+{
+    public int faculty, grade, lessons;
+    public bool automatic;
 }
 
 [Serializable] internal sealed class AcademicState
 {
     public const string FirstRoom = "1-3-301";
-    public const int GroupSize = 8;
-    public static readonly string[] Faculty = { "Е. Волкова", "И. Левин" };
+    public const int GroupSize = 8, StaffLevel = 2, YachtUnlockLevel = 2;
+    public static readonly string[] Faculty = { "Е. Волкова", "И. Левин", "М. Королёва", "А. Орлов", "В. Фомина", "Д. Зорин", "Л. Громова", "К. Власов" };
+    public static readonly string[] Disciplines = { "Гуманитарные науки", "Информатика", "Дизайн среды", "Инженерия", "Издательское дело", "Медиатехнологии", "Архитектура", "Робототехника" };
+    public static readonly string[] MealNames = {"Суп и хлеб","Комплексный обед","Обед с десертом"};
     public static readonly string[] FloorNames = {
         "", "Вестибюль", "Учебный блок", "Учебный блок", "Школа дизайна",
         "Учебные мастерские", "Медиалаборатории", "Библиотека", "Инженерный центр"
@@ -51,13 +67,53 @@ using UnityEngine;
     static readonly int[] UnlockLessons = {0, 2, 3, 0, 4, 5, 6, 7, 8};
     public const int RubleScale = 100;
     public const int MaxUpgrade = 2;
-    public int version = 2, lessons, attended;
+    public int version = 3, lessons, attended, yachtLevel;
+    public int diningSession, diningMask, pendingMeals;
+    public string diningRoom;
+    public List<TeacherProgress> staff = new List<TeacherProgress> {new TeacherProgress {faculty=0}};
     public long money = 12400L * RubleScale;
     public string assigned;
     public List<RoomProgress> rooms = new List<RoomProgress>();
 
     public string Role => lessons >= 10 ? "Ректор" : lessons >= 5 ? "Проректор" : "Заместитель ректора";
-    public int Teachers => lessons >= 5 ? 2 : 1;
+    public int Teachers => staff.Count;
+    public TeacherProgress Teacher(int index) => staff.Find(t=>t.faculty==index);
+    public bool CanAutoTeach(RoomProgress room) => room!=null && room.instructor>=0 &&
+        Teacher(room.instructor)?.automatic==true && room.id==assigned && diningMask==0;
+    public static int HireLevel(int index) => index<3 ? StaffLevel : 1+index/2;
+    public static int HirePrice(int index) => 140000 + index*65000;
+    public static int TrainPrice(TeacherProgress t) => t.grade>=2 ? -1 : t.grade==0 ? 145000 : 310000;
+
+    public bool Hire(int index)
+    {
+        if(index<0 || index>=Faculty.Length || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
+        money-=HirePrice(index);staff.Add(new TeacherProgress {faculty=index});Save();return true;
+    }
+    public bool Train(int index)
+    {
+        var t=Teacher(index);if(t==null || Level<StaffLevel)return false;
+        int cost=TrainPrice(t);if(cost<0 || money<cost)return false;
+        money-=cost;t.grade++;if(t.grade==2)t.automatic=true;Save();return true;
+    }
+    public void SetAuto(int index,bool on)
+    {
+        var t=Teacher(index);if(t==null || t.grade<2)return;
+        t.automatic=on;Save();
+    }
+    public int YachtUpgradePrice => yachtLevel==0 ? 360000 : yachtLevel==1 ? 800000 : yachtLevel==2 ? 1600000 : -1;
+    public int YachtIncome => yachtLevel==0 ? 0 : yachtLevel==1 ? 24000 : yachtLevel==2 ? 52000 : 96000;
+    public bool UpgradeYacht()
+    {
+        int cost=YachtUpgradePrice;
+        if(Level<YachtUnlockLevel || cost<0 || money<cost)return false;
+        money-=cost;yachtLevel++;Save();return true;
+    }
+    public int CompleteSailing()
+    {
+        int income=YachtIncome;if(income>0){Credit(income);Save();}return income;
+    }
+    void Credit(int sum) => money=Math.Min(money,long.MaxValue-sum)+sum;
+
     public static int Threshold(int building, int floor) => Mathf.Max(building == 2 ? 10 : 0, UnlockLessons[floor]);
     public bool Available(FloorPlan plan) => lessons >= Threshold(plan.building, plan.level);
     public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
@@ -72,7 +128,9 @@ using UnityEngine;
     public int Reputation {
         get {
             long score = (long)lessons * 6;
-            foreach (var r in rooms) score += r.kind=="wc" ? 9+8*r.interior : 6+3*r.capacity+5*r.interior;
+            foreach (var r in rooms) score += (r.kind=="wc" ? 9+8*r.interior : 6+3*r.capacity+5*r.interior)+6*r.equipment+5*(r.service+r.menu);
+            score+=yachtLevel*8+Math.Max(0,staff.Count-1)*4;
+            foreach(var t in staff)score+=4*t.grade;
             return (int)Math.Min(int.MaxValue, score);
         }
     }
@@ -81,17 +139,37 @@ using UnityEngine;
         get { int rank=1, score=Reputation; foreach (int rival in RivalPoints) if(rival>score)rank++; return rank; }
     }
 
-    public int CanteenRevenuePerStudent {
-        get {
-            int sum=0;
-            foreach (var room in rooms) if(room.kind=="canteen")sum+=CanteenRate(room.interior);
-            return sum;
-        }
+    public int Tuition(RoomProgress room) => 30000 + 5000*room.interior + 8500*room.equipment + 6500*(Teacher(room.instructor)?.grade??0);
+    public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
+    public bool Restock(RoomProgress room)
+    {
+        if(room==null || room.kind!="canteen" || room.food>int.MaxValue-16 || money<room.SupplyPrice)return false;
+        money-=room.SupplyPrice;room.food+=16;Save();return true;
     }
-    public static int CanteenRate(int tier) => 2000 + 2000 * tier;
-    public int Tuition(RoomProgress room) => (300 + 50 * room.interior)*RubleScale;
-    public int NextPayout(RoomProgress room) =>
-        Mathf.Min(GroupSize - attended,room.Seats) * (Tuition(room) + CanteenRevenuePerStudent);
+    public int ServeMeal(int session,int studentIndex)
+    {
+        if(session!=diningSession || studentIndex<0 || studentIndex>=GroupSize)return 0;
+        int bit=1<<studentIndex;
+        if((pendingMeals&bit)==0)return 0;
+        var counter=Get(diningRoom);
+        pendingMeals &= ~bit;
+        int income=0;
+        if(counter!=null && counter.food>0){
+            counter.food--;counter.served++;income=counter.MealPrice;counter.receipts+=income;Credit(income);
+        }
+        Save();return income;
+    }
+    public void DeclineMeal(int session,int studentIndex)
+    {
+        if(session!=diningSession || studentIndex<0 || studentIndex>=GroupSize)return;
+        int bit=1<<studentIndex;if((pendingMeals&bit)==0)return;
+        pendingMeals &= ~bit;Save();
+    }
+    public void EndDining(int session)
+    {
+        if(session!=diningSession || diningMask==0)return;
+        pendingMeals=0;diningMask=0;diningRoom="";Save();
+    }
 
     public int OpenPrice(FloorPlan plan, CampusRoom room)
     {
@@ -103,6 +181,7 @@ using UnityEngine;
             case "wc": return 650 * RubleScale;
             case "class": return 2600 * RubleScale;
             case "library": return 4200 * RubleScale;
+            case "canteen": return 420000;
             default: return 1800 * RubleScale;
         }
     }
@@ -112,34 +191,59 @@ using UnityEngine;
         int cost = OpenPrice(plan, room);
         if (cost < 0 || money < cost) return false;
         money -= cost;
-        rooms.Add(new RoomProgress {id = room.Key, kind = room.kind});
+        rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0});
         Save();
         return true;
     }
 
-    public static int UpgradePrice(RoomProgress room, bool seats)
+    public static int Tier(RoomProgress r,RoomUpgrade upgrade)
     {
-        int level = seats ? room.capacity : room.interior;
-        if (level>=MaxUpgrade || (seats && room.kind!="class")) return -1;
-        int basePrice=seats ? 1500+750*level : 1000+600*level;
-        if(room.kind=="wc")basePrice=450+250*level;
-        if(room.kind=="canteen")basePrice=850+400*level;
-        return basePrice*RubleScale;
+        switch(upgrade){
+            case RoomUpgrade.Seats:return r.capacity;
+            case RoomUpgrade.Interior:return r.interior;
+            case RoomUpgrade.Equipment:return r.equipment;
+            case RoomUpgrade.Service:return r.service;
+            default:return r.menu;
+        }
     }
-
-    public bool Upgrade(RoomProgress room, bool seats)
+    public static int UpgradePrice(RoomProgress r,RoomUpgrade upgrade)
     {
-        int cost = UpgradePrice(room, seats);
-        if (cost < 0 || money < cost) return false;
-        money -= cost;
-        if (seats) room.capacity++; else room.interior++;
-        Save();
-        return true;
+        int tier=Tier(r,upgrade);
+        if(tier>=MaxUpgrade)return -1;
+        switch(upgrade)
+        {
+            case RoomUpgrade.Seats:
+                if(r.kind=="canteen")return tier==0?280000:690000;
+                return r.kind=="class" ? 150000+75000*tier : -1;
+            case RoomUpgrade.Interior:
+                if(r.kind=="canteen")return -1;
+                return r.kind=="wc"?45000+25000*tier:100000+60000*tier;
+            case RoomUpgrade.Equipment:
+                if(r.kind=="canteen")return -1;
+                return (r.kind=="class"?175000:110000)+105000*tier;
+            case RoomUpgrade.Service:return r.kind=="canteen" ? (tier==0?320000:780000) : -1;
+            case RoomUpgrade.Menu:return r.kind=="canteen" ? (tier==0?460000:1040000) : -1;
+            default:return -1;
+        }
+    }
+    public bool Upgrade(RoomProgress r,RoomUpgrade upgrade)
+    {
+        int cost=UpgradePrice(r,upgrade);
+        if(cost<0 || money<cost)return false;
+        money-=cost;
+        switch(upgrade){
+            case RoomUpgrade.Seats:r.capacity++;break;
+            case RoomUpgrade.Interior:r.interior++;break;
+            case RoomUpgrade.Equipment:r.equipment++;break;
+            case RoomUpgrade.Service:r.service++;break;
+            case RoomUpgrade.Menu:r.menu++;break;
+        }
+        Save();return true;
     }
 
     public void Assign(RoomProgress room, int instructor)
     {
-        if (instructor < 0 || instructor >= Teachers) return;
+        if (room==null || room.kind!="class" || Teacher(instructor)==null || diningMask!=0) return;
         foreach (var other in rooms)
             if (other.instructor == instructor) other.instructor = -1;
         room.instructor = instructor;
@@ -149,12 +253,15 @@ using UnityEngine;
 
     public string Teach(RoomProgress room)
     {
-        if (room.instructor < 0) return "";
+        if (Teacher(room.instructor)==null || diningMask!=0) return "";
         assigned = room.id;
         int count = Mathf.Min(GroupSize - attended, room.Seats);
         int income = NextPayout(room);
-        money = money <= long.MaxValue-income ? money+income : long.MaxValue;
-        lessons++;
+        Credit(income);
+        lessons++;Teacher(room.instructor).lessons++;
+        if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
+            diningMask=((1<<count)-1)<<attended;pendingMeals=diningMask;diningSession=lessons;diningRoom="1-3-service";
+        }
         attended = (attended + count) % GroupSize;
         Save();
         return count + " студ. прошли пару   +" + income.ToString("N0") + " ₽";
@@ -181,7 +288,7 @@ using UnityEngine;
             try
             {
                 var state = JsonUtility.FromJson<AcademicState>(json);
-                if (state != null && (state.version == 1 || state.version == 2) && state.rooms != null && state.money >= 0 &&
+                if (state != null && (state.version >= 1 && state.version <= 3) && state.rooms != null && state.money >= 0 &&
                     state.lessons >= 0 && state.attended >= 0 && state.attended < GroupSize)
                 {
                     if(state.version==1) {
@@ -193,7 +300,12 @@ using UnityEngine;
                             if(record!=null)record.kind=room.kind;
                         }
                         state.version=2;
-                        state.Save();
+                    }
+                    if(state.version<3){
+                        state.staff=new List<TeacherProgress>{new TeacherProgress {faculty=0}};
+                        if(state.lessons>=5 || state.rooms.Exists(r=>r.instructor==1))state.staff.Add(new TeacherProgress {faculty=1});
+                        foreach(var r in state.rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
+                        state.version=3;state.Save();
                     }
                     return state;
                 }

@@ -217,13 +217,40 @@ public sealed class CampusFloors : MonoBehaviour
     public int UniversityLevel => State.Level;
     public int UniversityRank => State.Rank;
     public long Treasury => State.money;
-    public bool RankingVisible { get; private set; }
+    enum DeskTab { Closed, Guide, Staff, League }
+    DeskTab desk;
+    Vector2 guideScroll;
+    int staffPage, roomTarget;
+    bool upgradesExpanded;
+    string showingRoom;
+    public bool RankingVisible => desk!=DeskTab.Closed;
+    public bool ManagementVisible => RankingVisible;
+    internal AcademicState GameState => State;
+    public int YachtLevel => State.yachtLevel;
+    public int YachtPrice => State.YachtUpgradePrice;
+    public int YachtFare => State.YachtIncome;
+    public bool ImproveYacht() => State.UpgradeYacht();
+    public int PayYachtTrip() => State.CompleteSailing();
+    public void ToggleRanking() => Desk(RankingVisible?DeskTab.Closed:DeskTab.League);
+    public void ToggleGuide() => Desk(desk==DeskTab.Guide?DeskTab.Closed:DeskTab.Guide);
+    public void ToggleStaff() => Desk(desk==DeskTab.Staff?DeskTab.Closed:DeskTab.Staff);
+    public void OpenHandbook() => Desk(DeskTab.Guide);
+    public void OpenStaff() => Desk(DeskTab.Staff);
+    public int YachtUpgradePrice => YachtPrice;
+    public int YachtIncome => YachtFare;
+    public bool UpgradeYacht() => ImproveYacht();
+    public int CompleteSailing() => PayYachtTrip();
 
-    public void ToggleRanking()
+    void Desk(DeskTab next)
     {
         if(CampusOptions.Blocked)return;
-        RankingVisible=!RankingVisible;
-        menu=Flyout.None;
+        desk=next;menu=Flyout.None;guideScroll=Vector2.zero;
+        if(next==DeskTab.Staff){
+            var rooms=State.rooms.FindAll(r=>r.kind=="class");
+            roomTarget=Mathf.Max(0,rooms.FindIndex(r=>r.id==chosen?.Key));
+            var owner=rooms.Count>0?rooms[roomTarget].instructor:-1;
+            staffPage=owner>=0?owner:0;
+        }
         CampusSound.Play("tap");
     }
 
@@ -261,10 +288,10 @@ public sealed class CampusFloors : MonoBehaviour
 
     bool Button(Rect r,string title,bool primary=false,bool enabled=true)
     {
-        Color color=!enabled?new Color32(229,230,218,255):primary?Teal:Mint;
+        Color color=!enabled?new Color32(231,231,221,255):primary?Teal:Mint;
         if(enabled && r.Contains(Event.current.mousePosition))color=Color.Lerp(color,primary?Navy:Trim,.18f);
         Fill(r,color,6);
-        Label(r,title,12,primary,true,enabled?(primary?Cream:Navy):Slate);
+        Label(r,title,r.width<140 && title.Length>16?11:12,primary,true,enabled?(primary?Cream:Navy):Slate);
         return enabled && GUI.Button(r,GUIContent.none,GUIStyle.none);
     }
 
@@ -272,7 +299,7 @@ public sealed class CampusFloors : MonoBehaviour
 
     void OnGUI()
     {
-        if(CampusOptions.Blocked || (!IsInside && !RankingVisible))return;
+        if(CampusOptions.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
         Skin();
         scale=Mathf.Clamp(Mathf.Min(Screen.width,Screen.height)/CampusOptions.PixelRatio/500f,.9f,1.35f)*CampusOptions.InterfaceScale;
         var matrix=GUI.matrix;var tint=GUI.color;var depth=GUI.depth;
@@ -280,7 +307,7 @@ public sealed class CampusFloors : MonoBehaviour
         GUI.color=Color.white;
         try
         {
-            if(RankingVisible){GUI.depth=-10;DrawRanking();return;}
+            if(RankingVisible){GUI.depth=-10;DrawDesk();return;}
             if(JourneyCinematic){DrawJourneyGUI();return;}
             if(CampusOptions.ShowLabels)DrawLabels();
             float available=Width-52;
@@ -306,40 +333,139 @@ public sealed class CampusFloors : MonoBehaviour
         finally {GUI.matrix=matrix;GUI.color=tint;GUI.depth=depth;}
     }
 
-    void DrawRanking()
+    void DrawDesk()
     {
-        Fill(new Rect(0,0,Width,Height),new Color32(13,36,37,115));
-        float w=Mathf.Min(348,Width-18);
-        float row=Mathf.Min(30,(Height-110)/8f);
-        float h=83+row*(AcademicState.Rivals.Length+1);
-        var r=new Rect((Width-w)/2,(Height-h)/2,w,h);Plate(r,Cream,12);
-        Label(new Rect(r.x+14,r.y+9,w-54,24),"Университетская лига",19,true);
-        Label(new Rect(r.x+14,r.y+34,w-26,20),"Игровой рейтинг   ·   Уровень "+State.Level,12,false,false,Slate);
-        if(Button(new Rect(r.xMax-37,r.y+10,26,26),"×")){ToggleRanking();return;}
-        int rank=State.Rank;int rival=0;
+        Fill(new Rect(0,0,Width,Height),new Color32(10,30,34,168));
+        float w=Mathf.Min(412,Width-18),h=Mathf.Min(425,Height-20);
+        var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
+        GUI.BeginGroup(sheet);
+        var page=new Rect(0,0,w,h);Plate(page,Cream,12);
+        // Keep the university identity and treasury in view during hiring and purchasing.
+        Fill(new Rect(1,1,w-2,53),Navy,11);
+        Label(new Rect(14,3,w-112,28),"Ректорат",20,true,false,Cream);
+        Label(new Rect(14,29,w-65,17),"Уровень "+State.Level+"   ·   "+Money(State.money)+" ₽",12,false,false,new Color32(255,215,154,255));
+        if(Button(new Rect(w-40,12,29,28),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
+        string[] labels={"Справочник","Сотрудники","Лига"};float tw=(w-20)/3;
+        for(int i=0;i<3;i++){
+            var tab=(DeskTab)(i+1);
+            if(Button(new Rect(9+tw*i,62,tw-3,29),labels[i],desk==tab) && desk!=tab)Desk(tab);
+        }
+        var view=new Rect(10,102,w-20,h-113);
+        float ch=desk==DeskTab.Guide?374:desk==DeskTab.Staff?264:272;
+        float cw=view.width-(ch>view.height?18:0);
+        guideScroll=GUI.BeginScrollView(view,guideScroll,new Rect(0,0,cw,ch),false,false);
+        if(desk==DeskTab.League)DrawLeague(cw);
+        else if(desk==DeskTab.Guide)DrawGuide(cw);
+        else DrawStaff(cw);
+        GUI.EndScrollView();GUI.EndGroup();
+    }
+
+    void GuideItem(float w,int index,string gate,string title,string text,bool ready)
+    {
+        float y=index*50;
+        Fill(new Rect(0,y+3,47,19),ready?Teal:Mint,5);
+        Label(new Rect(0,y+3,47,19),gate,10,true,true,ready?Cream:Slate);
+        Label(new Rect(56,y,w-56,20),title,14,true);
+        Label(new Rect(56,y+20,w-56,27),text,11,false,false,Slate);
+        Fill(new Rect(0,y+47,w,1),Trim);
+    }
+
+    void DrawGuide(float w)
+    {
+        GuideItem(w,0,"Старт","Первый поток","Откройте 1301 на этаже 3 и назначьте Волкову.",true);
+        GuideItem(w,1,"Ур. 1","Столовая и очередь","Откройте зал, запасите порции и проведите пару.",true);
+        GuideItem(w,2,"Ур. 2","Отдел кадров и яхт-клуб","Найм, подготовка сотрудников и рейсы у пруда.",State.Level>=2);
+        GuideItem(w,3,"Ур. 2","Занятия по расписанию","Два курса педагога откроют автоматические пары.",State.Level>=2);
+        GuideItem(w,4,"Ур. 3–4","Новые специалисты","Медиатехнологии, архитектура и робототехника.",State.Level>=3);
+        GuideItem(w,5,"Пары","Корпус I · 2–8 пар","1 эт. — 2 пары, 2 эт. — 3; 4–8 эт. — 4–8 пар.",State.lessons>=2);
+        GuideItem(w,6,"10 пар","Полномочия ректора","Открывается корпус II. Все этажи доступны.",State.lessons>=10);
+        Label(new Rect(1,354,w-2,18),"Игровые сутки длятся 6 минут.   50 баллов = 1 уровень.",11,true,false,Slate);
+    }
+
+    string RoomCode(RoomProgress room)
+    {
+        if(room==null)return "Без аудитории";
+        if(catalog==null)catalog=JsonUtility.FromJson<CampusPlans>(Resources.Load<TextAsset>("Plans/CampusFloors").text);
+        foreach(var floor in catalog.floors)foreach(var entry in floor.rooms)if(entry.Key==room.id)return entry.name;
+        return room.id;
+    }
+
+    bool StepButton(Rect r,string value){if(!Button(r,value))return false;CampusSound.Play("tap");return true;}
+
+    void DrawStaff(float w)
+    {
+        if(State.Level<AcademicState.StaffLevel){
+            Label(new Rect(3,8,w-6,23),"Отдел кадров открывается на уровне 2",16,true);
+            Label(new Rect(3,39,w-6,19),(50-State.Reputation)+" баллов осталось до открытия.",13,false,false,Slate);
+            Label(new Rect(3,65,w-6,20),"За каждую пару университет получает 6 баллов.",12);
+            return;
+        }
+        int i=staffPage;
+        var member=State.Teacher(i);
+        Label(new Rect(2,0,w-90,17),"ПЕДАГОГИ   "+State.Teachers+" / "+AcademicState.Faculty.Length,10,true,false,Slate);
+        Label(new Rect(2,18,w-88,28),AcademicState.Faculty[i],22,true);
+        Label(new Rect(2,47,w-89,18),AcademicState.Disciplines[i],12,false,false,Slate);
+        if(StepButton(new Rect(w-77,17,34,28),"‹"))staffPage=(i+AcademicState.Faculty.Length-1)%AcademicState.Faculty.Length;
+        if(StepButton(new Rect(w-36,17,34,28),"›"))staffPage=(i+1)%AcademicState.Faculty.Length;
+        if(member==null){
+            Fill(new Rect(0,76,w,42),Mint,6);
+            Label(new Rect(9,78,w-18,38),"Кандидат    ·    Найм с уровня "+AcademicState.HireLevel(i),13,true);
+            int cost=AcademicState.HirePrice(i);
+            if(Button(new Rect(0,133,w,32),"Нанять за "+Price(cost),true,State.Level>=AcademicState.HireLevel(i)&&State.money>=cost)){
+                if(State.Hire(i))CampusSound.Play("buy");
+            }
+            return;
+        }
+        var owner=State.rooms.Find(r=>r.instructor==i);
+        Fill(new Rect(0,76,w,40),Mint,6);
+        Label(new Rect(8,78,w-16,18),RoomCode(owner),13,true);
+        Label(new Rect(8,96,w-16,16),"Квалификация "+(member.grade+1)+"/3    ·    Проведено пар "+member.lessons,11,false,false,Slate);
+        var classes=State.rooms.FindAll(r=>r.kind=="class");
+        if(classes.Count>0){
+            roomTarget=Mathf.Clamp(roomTarget,0,classes.Count-1);var dest=classes[roomTarget];
+            if(StepButton(new Rect(0,124,29,28),"‹"))roomTarget=(roomTarget+classes.Count-1)%classes.Count;
+            if(StepButton(new Rect(w-29,124,29,28),"›"))roomTarget=(roomTarget+1)%classes.Count;
+            if(Button(new Rect(33,124,w-66,28),dest==owner?RoomCode(dest)+" · назначен":"Назначить · "+RoomCode(dest),true,
+               dest!=owner && lesson==null && !InTransit && State.diningMask==0)){
+                State.Assign(dest,i);CampusSound.Play("tap");if(IsInside)Rebuild();
+            }
+        }
+        int training=AcademicState.TrainPrice(member);
+        if(training>=0){
+            Label(new Rect(2,165,w-4,17),member.grade==0?"Методика   ·   +6 500 ₽ за студента":"Планирование   ·   автоматические пары",12,true,false,Teal);
+            if(Button(new Rect(0,189,w,31),"Обучить за "+Price(training),true,State.money>=training)){
+                if(State.Train(i))CampusSound.Play("upgrade");
+            }
+        }else{
+            if(Button(new Rect(0,171,w,34),member.automatic?"Автопары включены  ·  отключить":"Включить автоматические пары",true)){
+                State.SetAuto(i,!member.automatic);CampusSound.Play("tap");
+            }
+        }
+    }
+
+    void DrawLeague(float w)
+    {
+        int rival=0;
         for(int i=1;i<=AcademicState.Rivals.Length+1;i++){
-            bool self=i==rank;
-            var line=new Rect(r.x+10,r.y+59+(i-1)*row,w-20,row-2);
+            bool self=i==State.Rank;var line=new Rect(0,(i-1)*29,w,27);
             if(self)Fill(line,Teal,5);
-            Color fg=self?Cream:Navy;
-            Label(new Rect(line.x+9,line.y,22,line.height),i.ToString(),12,true,false,self?Cream:Slate);
-            Label(new Rect(line.x+37,line.y,line.width-98,line.height),self?"Ваш Политех":AcademicState.Rivals[rival],13,self,false,fg);
-            Label(new Rect(line.xMax-53,line.y,49,line.height),(self?State.Reputation:AcademicState.RivalPoints[rival]).ToString(),12,true,true,fg);
+            Label(new Rect(7,line.y,24,27),i.ToString(),12,true,false,self?Cream:Slate);
+            Label(new Rect(33,line.y,w-98,27),self?"Ваш Политех":AcademicState.Rivals[rival],13,self,false,self?Cream:Navy);
+            Label(new Rect(w-58,line.y,53,27),(self?State.Reputation:AcademicState.RivalPoints[rival]).ToString(),12,true,true,self?Cream:Navy);
             if(!self)rival++;
         }
-        Label(new Rect(r.x+14,r.yMax-23,w-110,18),(50-State.Reputation%50)+" баллов до следующего уровня",11,false,false,Slate);
-        var track=new Rect(r.xMax-87,r.yMax-14,73,4);
-        Fill(track,Trim,2);
-        if(State.Reputation%50>0)Fill(new Rect(track.x,track.y,track.width*(State.Reputation%50)/50f,4),Gold,2);
+        Label(new Rect(4,239,w-8,20),(50-State.Reputation%50)+" баллов до следующего уровня",12,true,false,Slate);
+        Fill(new Rect(4,263,w-8,4),Trim,2);
+        if(State.Reputation%50>0)Fill(new Rect(4,263,(w-8)*(State.Reputation%50)/50f,4),Gold,2);
     }
 
     void DrawNavigation()
     {
         var bar=new Rect(9,Height-40,Width-18,32);
         Plate(bar,Navy,8);
-        float bw=bar.width/3;
-        string[] labels={"Кампус","Помещения","Лифт · "+plan.level};
-        for(int i=0;i<3;i++){
+        float bw=bar.width/4;
+        string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Ректорат"};
+        for(int i=0;i<4;i++){
             Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
             if(selected)Fill(new Rect(target.x+3,target.y+3,target.width-6,target.height-6),Teal,5);
@@ -348,6 +474,7 @@ public sealed class CampusFloors : MonoBehaviour
             if(!GUI.Button(target,GUIContent.none,GUIStyle.none))continue;
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
+            if(i==3){OpenHandbook();return;}
             Toggle(i==1?Flyout.Rooms:Flyout.Floors);
         }
     }
@@ -375,70 +502,94 @@ public sealed class CampusFloors : MonoBehaviour
     }
 
     const float Row=32;
+
+    void UpgradeRow(Rect r,RoomProgress rec,RoomUpgrade kind,string title,string effect,bool enabled)
+    {
+        int cost=AcademicState.UpgradePrice(rec,kind),tier=AcademicState.Tier(rec,kind);
+        int right=cost>=1000000?94:83;
+        Fill(new Rect(r.x,r.yMax-1,r.width,1),Trim);
+        Label(new Rect(r.x,r.y,r.width-right-5,17),title+"   "+(tier+1)+"/3",12,true);
+        Label(new Rect(r.x,r.y+16,r.width-right-5,17),effect,10,false,false,Slate);
+        if(Button(new Rect(r.xMax-right,r.y+2,right,28),cost<0?"Максимум":Price(cost),false,enabled && cost>=0 && State.money>=cost)){
+            if(State.Upgrade(rec,kind)){CampusSound.Play("upgrade");Rebuild();}
+        }
+    }
+
     void DrawCard()
     {
         var r=chosen;var rec=State.Get(r.Key);
-        bool allowed=State.Available(plan), classroom=r.kind=="class" && rec!=null;
+        if(showingRoom!=r.Key){showingRoom=r.Key;upgradesExpanded=false;}
+        bool allowed=State.Available(plan), classroom=r.kind=="class", canteen=r.kind=="canteen";
         int cost=State.OpenPrice(plan,r);
-        bool more=rec!=null && (rec.interior<AcademicState.MaxUpgrade || classroom && rec.capacity<AcademicState.MaxUpgrade);
-        int rows=rec==null?(cost>=0?1:0):(classroom?2:0)+(more?1:0);
-        float h=86+Row*rows;
-        panelWidth=Mathf.Min(302,Width-18);panelTop=Height-48-h;
-        var panel=new Rect(9,panelTop,panelWidth,h);Plate(panel,Cream,9);
+        int rows=rec==null?(cost>=0?1:0):canteen?4:classroom?(upgradesExpanded?4:3):2;
+        float h=85+Row*rows;
+        panelWidth=Mathf.Min(304,Width-18);panelTop=Height-48-h;
+        var panel=new Rect(9,panelTop,panelWidth,h);Plate(panel,Cream,10);
         float x=panel.x+11,y=panel.y+6,w=panel.width-22;
-        string type=r.kind=="class"?CampusFloorMesh.RoomType(r,plan.level):"Инфраструктура";
-        Label(new Rect(x,y,w-28,15),type.ToUpper(Russian),10,true,false,Slate);
-        Label(new Rect(x,y+14,w-30,22),r.name,18,true);
-        if(Button(new Rect(panel.xMax-35,panel.y+8,25,24),"×")){SetFloor(plan.building,plan.level);return;}
+        string type=classroom?CampusFloorMesh.RoomType(r,plan.level):canteen?"ПИТАНИЕ":"ИНФРАСТРУКТУРА";
+        Fill(new Rect(panel.x+1,panel.y+12,3,44),canteen?new Color32(183,91,57,255):Teal,1);
+        Label(new Rect(x,y,w-29,14),type.ToUpper(Russian),10,true,false,Slate);
+        Label(new Rect(x,y+13,w-29,24),r.name,19,true);
+        if(Button(new Rect(panel.xMax-37,panel.y+8,26,25),"×")){
+            if(journey!=null && journey.DiningActive)chosen=null;else SetFloor(plan.building,plan.level);
+            return;
+        }
         string status,detail;
         if(!allowed){
-            status="Этаж доступен после "+AcademicState.Threshold(plan.building,plan.level)+" пар";detail="Проведено пар · "+State.lessons;
+            status="Этаж открывается после "+AcademicState.Threshold(plan.building,plan.level)+" пар";detail="Проведено пар   "+State.lessons;
         }else if(rec==null){
             status=r.kind=="wc"?"Требуется строительство":"Помещение закрыто";
-            detail=cost<0?"Сначала откройте аудиторию 1301":r.Key==AcademicState.FirstRoom?"Группа 01  ·  8 студентов  ·  Е. Волкова":"В бюджете "+Money(Balance)+" ₽";
+            detail=cost<0?"Сначала откройте аудиторию 1301":canteen?"2 места и 16 порций входят в открытие":r.Key==AcademicState.FirstRoom?"Группа 01  ·  8 студентов  ·  Е. Волкова":"Бюджет   "+Money(State.money)+" ₽";
+        }else if(canteen){
+            status=AcademicState.MealNames[rec.menu]+"   ·   "+Price(rec.MealPrice)+" / обед";
+            detail="Запас "+rec.food+"    ·    Выдано "+rec.Served+"    ·    Выручка "+Money(rec.receipts)+" ₽";
         }else if(classroom){
-            status="Места  "+rec.Seats+"     ·     Интерьер  "+(rec.interior+1)+" / 3";
-            detail=!string.IsNullOrEmpty(MotionStatus) && rec.id==State.assigned?MotionStatus:"За ближайшую пару   +"+Price(State.NextPayout(rec));
+            status="Мест "+rec.Seats+"     ·     "+Price(State.Tuition(rec))+" за студента";
+            detail=rec.id==State.assigned?MotionStatus:"За ближайшую пару   +"+Price(State.NextPayout(rec));
         }else{
-            status="Уровень оснащения "+(rec.interior+1)+" / 3";
-            detail=r.kind=="canteen"?"Питание за студента   +"+Price(AcademicState.CanteenRate(rec.interior)):r.kind=="wc"?"Комфорт кампуса   +"+(9+8*rec.interior)+" баллов":"Вклад в рейтинг   +"+(6+5*rec.interior)+" баллов";
+            status="Интерьер "+(rec.interior+1)+"/3     ·     Оснащение "+(rec.equipment+1)+"/3";
+            detail=r.kind=="wc"?"Удобства повышают рейтинг кампуса":"Развитие помещения приносит баллы университету";
         }
-        Label(new Rect(x,y+41,w,17),status,12,true);
-        Label(new Rect(x,y+59,w,17),detail,12,false,false,Slate);
-        y=panel.y+81;
+        Label(new Rect(x,y+38,w,16),status,12,true);
+        Label(new Rect(x,y+56,w,17),detail,11,false,false,Slate);
+        y=panel.y+79;
         if(rec==null){
-            if(cost>=0 && Button(new Rect(x,y,w,27),(r.kind=="wc"?"Построить":"Открыть")+"  ·  "+Price(cost),true,State.money>=cost && !InTransit))
+            if(cost>=0 && Button(new Rect(x,y,w,28),(r.kind=="wc"?"Построить":"Открыть")+"   ·   "+Price(cost),true,State.money>=cost && !InTransit))
             {if(State.Open(plan,r)){CampusSound.Play("buy");Select(r);}}
             return;
         }
-        bool manage=allowed && lesson==null && !InTransit;
-        if(classroom){
-            for(int i=0;i<State.Teachers;i++)
-            {
-                float cell=(w+4)/State.Teachers;bool assigned=rec.instructor==i;
-                string prefix=assigned?"Назначена · ":State.rooms.Exists(item=>item.instructor==i)?"Перевести ":"Назначить ";
-                if(assigned && i>0)prefix="Назначен · ";
-                if(Button(new Rect(x+i*cell,y,cell-4,27),prefix+AcademicState.Faculty[i],false,manage&&!assigned))
-                {State.Assign(rec,i);CampusSound.Play("tap");Rebuild();}
-            }
-            y+=Row;
+        bool manage=allowed && lesson==null && (!InTransit || canteen && journey!=null && journey.DiningActive);
+        if(canteen){
+            UpgradeRow(new Rect(x,y,w,Row),rec,RoomUpgrade.Service,"Раздача",rec.ServeSeconds.ToString("0.##",Russian)+" с / гость"+(rec.service<2?"   →   "+(rec.service==0?"1,65":"0,85")+" с":""),manage);
+            UpgradeRow(new Rect(x,y+Row,w,Row),rec,RoomUpgrade.Menu,"Меню",rec.menu<2?"Далее · "+AcademicState.MealNames[rec.menu+1]:"Полное меню",manage);
+            UpgradeRow(new Rect(x,y+2*Row,w,Row),rec,RoomUpgrade.Seats,"Обеденный зал",rec.DiningSeats+(rec.capacity<2?" → "+(rec.capacity==0?4:8):"")+" мест",manage);
+            if(Button(new Rect(x,y+3*Row+2,w,27),"Закупить 16 порций   ·   "+Price(rec.SupplyPrice),true,manage && State.money>=rec.SupplyPrice))
+                if(State.Restock(rec))CampusSound.Play("buy");
+            return;
         }
-        if(more){
-            int interior=AcademicState.UpgradePrice(rec,false),capacity=AcademicState.UpgradePrice(rec,true);
-            float half=(w-4)*.5f;
-            if(classroom && Button(new Rect(x,y,half,27),capacity<0?"Места · максимум":"+2 места · "+Price(capacity),false,manage && capacity>=0 && State.money>=capacity))
-            {if(State.Upgrade(rec,true)){CampusSound.Play("upgrade");Rebuild();}}
-            string service=r.kind=="canteen"?"Линия раздачи":r.kind=="wc"?"Оснастить":"Улучшить";
-            string title=interior<0?"Максимум":(classroom?"Интерьер":service)+" · "+Price(interior);
-            if(Button(new Rect(classroom?x+half+4:x,y,classroom?half:w,27),title,false,manage && interior>=0 && State.money>=interior))
-            {if(State.Upgrade(rec,false)){CampusSound.Play("upgrade");Rebuild();}}
-            y+=Row;
+        if(!classroom){
+            UpgradeRow(new Rect(x,y,w,Row),rec,RoomUpgrade.Interior,"Интерьер",r.kind=="wc"?"+8 баллов комфорта":"+5 баллов за улучшение",manage);
+            string fixtures=r.kind=="library"?"Медиатека":r.kind=="wc"?"Сантехника":r.kind=="cloak"?"Секции хранения":"Оборудование";
+            UpgradeRow(new Rect(x,y+Row,w,Row),rec,RoomUpgrade.Equipment,fixtures,"+6 баллов за оснащение",manage);
+            return;
         }
-        if(!classroom)return;
+        if(upgradesExpanded){
+            UpgradeRow(new Rect(x,y,w,Row),rec,RoomUpgrade.Seats,"Вместимость",rec.Seats+(rec.capacity<2?" → "+(rec.Seats+2):"")+" мест",manage);
+            UpgradeRow(new Rect(x,y+Row,w,Row),rec,RoomUpgrade.Interior,"Интерьер","+5 000 ₽ за студента",manage);
+            UpgradeRow(new Rect(x,y+2*Row,w,Row),rec,RoomUpgrade.Equipment,"Учебная техника","+8 500 ₽ за студента",manage);
+            if(Button(new Rect(x,y+3*Row+2,w,27),"К занятию"))upgradesExpanded=false;
+            return;
+        }
+        string teacher=rec.instructor<0?"Назначить преподавателя":AcademicState.Faculty[rec.instructor];
+        if(State.Teachers==1 && rec.instructor<0)teacher="Назначить Е. Волкову";
+        if(Button(new Rect(x,y,w,27),teacher,false,manage)){
+            if(State.Teachers==1 && rec.instructor<0){State.Assign(rec,0);CampusSound.Play("tap");Rebuild();}
+            else OpenStaff();
+        }
+        if(Button(new Rect(x,y+Row,w,27),"Оснащение и места    ›",false,manage))upgradesExpanded=true;
         bool redirect=rec.instructor>=0 && rec.id!=State.assigned;
-        string action=lesson!=null?"Идёт занятие…":InTransit?"Группа в пути":redirect?"Направить группу":"Провести пару";
-        if(Button(new Rect(x,y,w,27),action,true,manage && rec.instructor>=0 && (redirect || IsReadyFor(rec))))
-        {
+        string action=lesson!=null?"Идёт занятие…":InTransit?"Группа в пути":redirect?"Направить группу":State.CanAutoTeach(rec)?"Пара по расписанию":"Провести пару";
+        if(Button(new Rect(x,y+2*Row,w,28),action,true,manage && rec.instructor>=0 && (redirect || IsReadyFor(rec)))){
             if(redirect){SendGroup(rec);CampusSound.Play("tap");}
             else {lesson=rec;reqHoldTill=Time.unscaledTime+1.5f;CampusSound.Play("bell");}
         }
