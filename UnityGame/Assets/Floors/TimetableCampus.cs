@@ -70,14 +70,17 @@ public sealed partial class CampusFloors
     internal void DrawTimetablePins()
     {
         if(!IsTeachingFloor || teachingGroups==null || chosen!=null || menu!=Flyout.None)return;
+        Rect first=Rect.zero;
         for(int group=0;group<teachingGroups.Length;group++){
-            var cohort=teachingGroups[group];
-            var point=world.Cam.WorldToScreenPoint(cohort.VisibleCenter);
+            if(!teachingGroups[group].MapPin(world.Cam,out var point,out string phrase))continue;
             float x=point.x/scale,y=(Screen.height-point.y)/scale;
-            if(point.z<0 || y<63 || y>Height-68)continue;
-            var chip=new Rect(x-25,y-17,50,16);
-            Fill(chip,group==0?Teal:Navy,4);
-            Label(chip,"Поток 0"+(group+1),10,true,true,Cream);
+            float width=phrase.EndsWith("Коворкинг")?133:111;
+            var chip=new Rect(x-width*.5f,y-19,width,16);
+            if(group==1 && first.Overlaps(chip))chip.y=first.y-18;
+            if(chip.x<4 || chip.xMax>Width-4 || chip.y<63 || chip.yMax>Height-52)continue;
+            if(group==0)first=chip;
+            Fill(chip,group==0?CampusPalette.Mint:CampusPalette.Violet,5);
+            Label(chip,phrase,10,true,true,CampusPalette.Navy);
         }
     }
 }

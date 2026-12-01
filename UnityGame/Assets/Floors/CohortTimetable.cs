@@ -8,13 +8,26 @@ internal sealed partial class CohortJourney
     readonly int[] loungeSlot=new int[AcademicState.GroupSize];
     bool walkingToClass;
     internal string GroupName=>group==1?"Группа 02":"Группа 01";
-    internal Vector3 VisibleCenter
+    internal bool MapPin(Camera camera,out Vector2 pixel,out string label)
     {
-        get{
-            Vector3 sum=Vector3.zero;int visible=0;
-            foreach(var w in students)if(w.visible && w.actor.gameObject.activeSelf){sum+=w.Position;visible++;}
-            return (visible>0?sum/visible:room.Position)+Vector3.up*1.14f;
+        bool onBreak=state.timetableStage==2;
+        bool atLunch=onBreak && DiningActive;
+        string place=onBreak?(atLunch?"Обед":"Коворкинг"):room.code;
+        label=GroupName+"   ·   "+place;
+        if(!onBreak && !walkingToClass){
+            var header=camera.WorldToScreenPoint(room.Local(0,2.2f,room.depth*.43f));
+            pixel=new Vector2(header.x,header.y);return header.z>0;
         }
+        float x=0,top=float.MinValue;int count=0;
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];
+            if(!w.visible || !w.actor.gameObject.activeSelf)continue;
+            if(onBreak && (atLunch?lunchSteps[i]==LunchStep.Away:places[i]!=BreakPlace.Lounge))continue;
+            var point=camera.WorldToScreenPoint(w.Position+Vector3.up*1.25f);
+            if(point.z<=0 || point.x<0 || point.x>Screen.width || point.y<0 || point.y>Screen.height)continue;
+            x+=point.x;top=Mathf.Max(top,point.y);count++;
+        }
+        pixel=count>0?new Vector2(x/count,top):Vector2.zero;return count>0;
     }
     internal bool AllAtDestination {get;private set;}
     internal void UpdateScheduledSeats(int capacity)
