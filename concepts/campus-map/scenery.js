@@ -56,30 +56,9 @@ function block(x,z,w,d,stories,a=0,paint='#d28971'){
 }
 function bench(x,z,a=0){const b=local(x,z,a);for(const q of [-.6,.6])b(q,.23,0,.15,.4,.48,'#46574b');b(0,.45,0,1.62,.12,.51,'#ab7547','wood');b(0,.75,-.24,1.62,.28,.09,'#c78c54','wood')}
 function lamp(x,z){box(x,.09,z,.35,.17,.35,'#5b6356');box(x,1.13,z,.10,2.1,.10,'#3e504b');box(x,2.22,z,.34,.4,.34,'#f3d9a1');box(x,2.46,z,.46,.12,.46,'#3c514d')}
-function shelf(x,z){box(x,1.05,z,2.65,1.8,.47,'#805d42','wood');for(let h=0;h<3;h++){for(let j=0;j<10;j++){const v=.26+random()*.18;box(x-1.11+j*.24,.44+h*.50+v/2,z+.25,.13+random()*.06,v,.28,choice(['#527875','#b96c58','#c19b5c','#d7c79e','#748948']))}box(x,.39+h*.5,z+.18,2.61,.07,.63,'#d4a970')}}
-function renderDesk(x,z){
-  box(x,.88,z,2.16,.14,.95,'#d6a86a','wood');
-  for(const s of [-1,1]){
-    for(const k of [-1,1])box(x+s*.88,.45,z+k*.32,.12,.87,.12,'#586353');
-    slab(x+s*.51,z,.7,.54,'#eee2b8',.97);box(x+s*.51,1.02,z,.36,.025,.17,'#638e87');
-    box(x+s*.52,.42,z-.68,.54,.15,.46,'#906d43');box(x+s*.52,.67,z-.90,.53,.45,.08,'#b38553');
-  }
-}
-function workshop(){
-  slab(0,0,12.4,8.5,'#8e775d',.13);
-  for(let i=0;i<12;i++)for(let j=0;j<8;j++)slab(i-5.5,j-3.5,.987,.987,choice(['#d5a477','#d5a579','#deb287','#cca078']),.245);
-  box(0,1.74,-4.06,12.3,3,.2,'#d9b795');box(-6.07,1.37,0,.2,2.25,8,'#e1c5a5');
-  for(const xx of [-4.6,-2.5,-.4,1.7,3.8]){box(xx,2.04,-3.93,1.8,1.56,.09,'#f3efdb','glass');box(xx,1.23,-3.86,1.99,.1,.25,'#b17f54')}
-  for(const xx of [-5.8,0,5.8])box(xx,1.7,-3.89,.16,2.9,.19,'#9b7958');
-  shelf(-4.4,-3.4);shelf(3.9,-3.45);
-  box(-5.89,1.62,.2,.11,1.2,2.25,'#416c61');box(-5.78,1.32,.2,.08,.07,1.8,'#e7d8ac');
-  renderDesk(-2.2,-1);renderDesk(-2.2,1.06);
-  for(const xx of [-4.55,4.55])box(xx,.49,4.03,3,.5,.18,'#dd9b79');
-  for(let k=0;k<4;k++)box(3.2,.12,4.65+k*.28,2.1,.26-k*.045,.3,'#c7bd9d');
-}
 function bank(scene){
-  slab(0,-29,96,73,'#96ac75',-.16);
-  slab(0,25,160,40,'#4e8f91',-.35);
+  slab(0,-65,200,145,'#91a36b',-.16);
+  slab(0,49,220,89,'#48858b',-.35);
   for(let x=-44;x<46;x+=1.2){let z=7.6+Math.sin(x*.17)*.64;box(x,-.1,z,1.24,.42,1.25,'#a69b7a');slab(x,z-.8,1.23,1.9,'#bdb79b',-.035,'pave')}
   for(let i=0;i<2700;i++){const x=random()*94-47,z=8.9+random()*35;box(x,-.27,z,.12+random()*.83,.014,.025+random()*.077,choice(['#619da0','#75a9a0','#488987','#92b7a7']))}
   for(let i=0;i<2200;i++){let x=random()*85-43,z=random()*64-58;box(x,-.11,z,.13+random()*.31,.017,.09,choice(['#a1b77b','#829c6a','#b2bc86']))}
@@ -94,10 +73,9 @@ function bank(scene){
   for(let i=0;i<2;i++){const x=1+i*3.1,z=11.94+i*.26;const hull=new T.Shape();hull.moveTo(-.95,0);hull.lineTo(-.53,-.34);hull.lineTo(.50,-.34);hull.lineTo(.92,0);hull.lineTo(.50,.34);hull.lineTo(-.53,.34);hull.closePath();
     const boat=new T.Mesh(new T.ExtrudeGeometry(hull,{depth:.20,bevelEnabled:false}),new T.MeshLambertMaterial({color:0xaa7051}));boat.rotation.x=-Math.PI/2;boat.position.set(x,-.2,z);scene.add(boat);box(x,.03,z,1.12,.08,.45,'#d8b27f');for(const off of [-.33,.32])box(x+off,.11,z,.13,.09,.55,'#8e7050')}
   for(const x of [-4,-3.35]){box(x,-.17,10.12,.42,.18,.22,'#b6793f');box(x+.13,-.02,10.12,.17,.19,.15,'#e7d3a7')}
-  // Rooftop emblem and striped roofline recall the photographed main block.
-  const h=block(-8.1,-6.9,10.4,4.5,6,-.18);const ring=new T.Mesh(new T.TorusGeometry(.61,.12,4,20),new T.MeshLambertMaterial({color:0xe9e1c9}));ring.position.set(-11,h+1.1,-5.7);scene.add(ring);
-  box(-11,h+.4,-5.7,.12,.76,.14,'#4b5651');
-  for(const [x,z,w,d,h,a,c] of [[-1,-8.1,11,4.1,5,.04,'#c9826f'],[11,-6.8,6,5.4,3,0,'#c5ad84'],[-18,-9,5,6,3,.1,'#ae775e'],[-18,-21,9,5,5,0,'#cdbb92'],[-3,-23,10,6,4,0,'#b79474'],[14,-22,7,6,5,0,'#cab994'],[22,-4,6,6,4,0,'#b69479']])block(x,z,w,d,h,a,c);
+  university(scene);
+  pondReflection(scene);
+  for(const [x,z,w,d,h,a,c] of [[-21,-25,7,5,3,.12,'#b68e73'],[18,-25,7,5,3,0,'#bf9d82'],[-29,-7,7,5,2,.19,'#aa785f']])block(x,z,w,d,h,a,c);
   // A timber rental hut, racks of oars and a shaded awning mark the pond entrance.
   const hut=local(-1.1,7.23,0);
   hut(0,.71,0,2.24,1.38,1.34,'#ae7757','wood');
@@ -123,26 +101,122 @@ function bank(scene){
   for(const z of [-29,-24.6])slab(6,z,8.9,.09,'#f1dfb6',.074);
   for(const x of [1.58,6,10.42])slab(x,-26.8,.09,4.4,'#f1dfb6',.075);
   for(const x of [1.75,10.25]){box(x,.95,-26.8,.12,1.83,.12,'#586a65');box(x,1.84,-26.8,.13,.62,1.03,'#e1dac6')}
-  // Rooftop greenhouse, skylights, service ladders and small campus flags.
-  for(let i=0;i<5;i++){box(-20+i*.85,5.97,-20.4,.81,.76,1.56,'#bfdbcb','glass');box(-20+i*.85,6.38,-20.4,.86,.10,1.67,'#d9d4b8')}
-  for(let i=0;i<4;i++){box(13.2+i*.64,5.83,-22,.58,.21,1.18,'#518084','glass')}
-  for(const x of [-14.45,-13.75])box(x,2.97,-2.93,.055,5.91,.055,'#566664');
-  for(let i=0;i<16;i++)box(-14.1,.22+i*.36,-2.93,.69,.043,.06,'#566664');
   for(const [x,z,c] of [[-8.5,1.25,'#d68a5f'],[-7.85,1.25,'#538d86']]){
     box(x,1.64,z,.055,3.22,.055,'#655f51');box(x+.28,2.94,z,.56,.45,.035,c);box(x+.28,2.94,z+.021,.17,.17,.014,'#e7d6a5');
   }
   for(const [x,z] of [[-13.6,8.3],[-13.0,8.4],[8.6,8.2],[15,8.6],[-8.5,8.1],[12,8.3]]){
     for(let i=0;i<14;i++){const xx=x+random()*.85,zz=z+random()*.42;box(xx,.05,zz,.07,.45+random()*.38,.055,choice(['#869447','#a7aa5b','#667e4b']))}
   }
-  workshop();finish(scene);
+  finish(scene);
 }
 export function makeCampus(scene){bank(scene)}
-export function deskMesh(){
-  renderDesk(1.48,1.06);const g=new T.Group();finish(g);return g;
-}
 export function trees(){
-  const coords=[[-14,2.8,4.1],[-8,2.5,2.8],[-13,6.6,3.5],[7.1,1.8,3.1],[12,4,4],[13,7.1,2.7],[-6.3,6.6,2.1],[-19,3,4],[-22,6,4.4]];
+  const coords=[[-10.8,2.1,3.8],[-9.5,2.6,2.5],[1.9,1.9,3.35],[4.4,1.3,2.3],[10.8,2.6,3.9],[-14,2.8,4.1],[-8,2.5,3.8],[-13,6.6,3.5],[7.1,2.4,4.2],[12,4,4],[13,7.1,2.7],[-6.3,6.6,2.1],[-19,3,4],[-22,6,4.4]];
   for(let i=0;i<85;i++){let x=random()*75-38,z=-16-random()*31;coords.push([x,z,2.6+random()*2.9])}
   for(let i=0;i<26;i++){let x=(random()*.5+.5)*38*(i%2?1:-1);coords.push([x,random()*16-10,3+random()*1.9])}
+  for(let i=0;i<130;i++){coords.push([random()*100-50,-40-random()*45,3.3+random()*3.8])}
   return coords;
+}
+
+// Both façades share the same hinge. Their floor and roof edges meet at every level.
+const front = [[-12.5, 1.15],[-.65,-2.20],[11.3,.28]];
+const bodyDepth = 5, roofY=9.6;
+function printSign(scene,text,x,y,z,width,height,angle=0,paint='#293e43',back=null){
+  const c=document.createElement('canvas');c.width=512;c.height=64;
+  const g=c.getContext('2d');if(back){g.fillStyle=back;g.fillRect(0,0,512,64)}
+  g.fillStyle=paint;g.font='bold 47px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,33,505);
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;
+  const label=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:t,transparent:true,side:T.DoubleSide,depthWrite:false}));
+  label.position.set(x,y,z);label.rotation.y=angle;scene.add(label);
+}
+function facadeSkin(bays,wing,end=false){
+  const c=document.createElement('canvas');c.width=bays*22+26;c.height=8*34+12;
+  const g=c.getContext('2d'),w=c.width;
+  g.fillStyle=wing?'#d1907c':'#f1ba9c';g.fillRect(0,0,w,c.height);
+  for(let n=0;n<8;n++){
+    const y=9+n*34, margin=end?4:wing?4:16, right=w-(wing?12:3);
+    g.fillStyle='#aa7061';g.fillRect(0,y-3,w,2);
+    g.fillStyle='#eabba1';g.fillRect(0,y+23,w,2);
+    g.fillStyle='#374d56';g.fillRect(margin,y,right-margin,23);
+    for(let x=margin+1;x<right-2;x+=11){
+      const size=Math.min(10,right-x-1),color=choice(['#93b1bf','#7e99aa','#a3bac7','#9eaeb7','#7896a9','#5a738a']);
+      g.fillStyle=color;g.fillRect(x,y+2,size,18);
+      g.fillStyle=choice(['#c6c5af','#54707b','#8b9b9d']);g.fillRect(x+1,y+3,2,15);
+      if(random()<.18){g.fillStyle='#c1bbab';g.fillRect(x,y+2,size,5+Math.floor(random()*8))}
+      if(random()<.21){g.fillStyle='#4b6269';g.fillRect(x+2,y+14,4,5)}
+      g.fillStyle='#c0beb0';g.fillRect(x,y+1,1,20);
+    }
+    for(let x=8;x<w;x+=22){g.fillStyle=wing?'#bf806b':'#d69a82';g.fillRect(x,y+25,1,6)}
+  }
+  g.fillStyle='#704f4a';g.fillRect(0,0,w,3);
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;
+  return new T.MeshLambertMaterial({map:t,side:T.DoubleSide});
+}
+function university(scene){
+  function wall(a,b,mat){
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute([a[0],0,a[1],b[0],0,b[1],b[0],roofY,b[1],a[0],roofY,a[1]],3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));
+    geo.setIndex([0,1,2,0,2,3]);geo.computeVertexNormals();
+    const m=new T.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;scene.add(m);
+  }
+  for(let wing=0;wing<2;wing++){
+    const a=front[wing],b=front[wing+1],A=[a[0],a[1]-bodyDepth],B=[b[0],b[1]-bodyDepth];
+    const angle=-Math.atan2(b[1]-a[1],b[0]-a[0]),w=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const cx=(a[0]+b[0])/2,cz=(a[1]+b[1])/2;
+    const at=local(cx,cz,angle),mat=facadeSkin(13,wing);
+    wall(a,b,mat);wall(B,A,mat);if(!wing)wall(A,a,facadeSkin(5,wing,true));else wall(b,B,facadeSkin(5,wing,true));
+    const shape=new T.Shape();[a,b,B,A].forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
+    const roof=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshLambertMaterial({color:'#989a8f',side:T.DoubleSide}));roof.rotation.x=-Math.PI/2;roof.position.y=roofY;roof.receiveShadow=true;scene.add(roof);
+    for(const z of [.01,-bodyDepth]){at(0,roofY+.08,z,w+.02,.21,.15,'#cb927e');at(0,roofY+.21,z,w+.04,.05,.18,'#765c54')}
+    for(let i=0;i<5;i++){
+      const u=(i+.35)/5,xx=a[0]+(b[0]-a[0])*u,zz=a[1]+(b[1]-a[1])*u;
+      box(xx,roofY+.055,zz-2.7,.07,.07,3.7,'#717f7b');
+      for(const row of [2,4,6]){
+        if((row/2+i+wing)%3===0)continue;
+        at((u-.5)*w,row*1.17+.28,.17,.48,.29,.26,'#d7cdb5');at((u-.5)*w,row*1.17+.28,.315,.29,.18,.025,'#72827e');
+      }
+    }
+    at(-2,roofY+.26,-2.25,1.55,.50,.92,'#a8a99d');
+    for(let i=0;i<7;i++)at(-2.61+i*.2,roofY+.52,-2.25,.09,.05,.7,'#68797a');
+    for(const u of [-2.4,-1.2,0,1.2,2.4])at(u,roofY+.62,-.48,.065,1.13,.07,'#536161');
+    at(0,roofY+.52,-.48,5.15,.048,.07,'#536161');
+    printSign(scene,wing?'ШКОЛА ПЕЧАТИ':'МОСКОВСКИЙ ПОЛИТЕХ',cx,roofY+.98,cz-.44,wing?4.7:5.1,.64,angle);
+    if(!wing){const ring=new T.Mesh(new T.TorusGeometry(.44,.108,5,24),new T.MeshLambertMaterial({color:'#526065'}));
+      ring.position.set(cx-3.1,roofY+.93,cz+.32);ring.rotation.y=angle;scene.add(ring)}
+  }
+  // The lift core has a landing and paired landing doors on all eight storeys.
+  for(let f=0;f<8;f++){
+    const y=f*1.2;
+    box(-.65,y+.61,-7.65,1.5,1.2,1.24,'#bb9583');
+    for(const off of [-.29,.29])box(-.65+off,y+.61,-8.29,.54,.91,.06,'#91a6a6','glass');
+    box(-.65,y+.06,-8.25,1.57,.10,.53,'#959e93');
+  }
+  // Entry canopy, three glazed doors, shallow steps and the vertical lift overrun.
+  box(-.7,roofY+.49,-5.7,1.5,.98,1.6,'#a99686');box(-.7,roofY+1.02,-5.7,1.66,.08,1.74,'#696e68');
+  for(let k=0;k<4;k++)box(-.7,.1+k*.072,-.02-k*.31,3.8,.2+k*.14,.38,'#b5b2a1');
+  box(-.7,1.85,-1.15,3.94,.18,2.0,'#ad796a');for(const x of [-2.3,.9])box(x,.96,-.24,.13,1.8,.13,'#606d67');
+  for(const x of [-1.52,-.72,.08])box(x,.95,-1.97,.74,1.55,.21,'#c7d7d1','glass');
+  slab(-.7,2.5,3.3,4.4,'#c9bf9f',.024,'pave');
+}
+export {box,slab,finish,printSign};
+
+function pondReflection(scene){
+  // Reflection is painted in rippled strips at the water surface, under the pier.
+  const c=document.createElement('canvas');c.width=512;c.height=192;
+  const g=c.getContext('2d');
+  for(let y=0;y<180;y++){
+    const depth=y/180,shift=Math.round(Math.sin(y*.78)*2+Math.sin(y*.19)*3);
+    for(let x=0;x<512;x+=3){
+      const offset=x<250?(250-x)*.065:(x-250)*.045;
+      const row=y-offset,mask=(Math.sin(x*.027)+Math.cos(x*.049))*5;
+      if(row<0 || row>152+mask || random()<.24+depth*.46)continue;
+      let color=row%17<8?'#d9aa8b':'#6f919c';
+      if(row<25+mask)color=random()<.6?'#506b54':'#809062';
+      g.globalAlpha=(1-depth*.48)*.50;g.fillStyle=color;g.fillRect(x+shift,y,2+random()*9,1);
+    }
+  }
+  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.magFilter=T.NearestFilter;
+  const m=new T.Mesh(new T.PlaneGeometry(25,11),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:.8}));
+  m.position.set(-.7,-.245,14.4);m.rotation.x=-Math.PI/2;scene.add(m);
 }
