@@ -99,9 +99,14 @@ internal sealed class CampusFloorMesh
         return new Vector3(col,0,dz);
     }
 
-    // The local Z axis of each arm points away from the lengthwise corridor.
+    // The main corridor runs along Z only in the stem of the T plan. The
+    // cafeteria also spans both classroom rows, at the end of the V plan.
+    public static bool SideDoor(CampusRoom room) =>
+        (room.id.StartsWith("2-") && room.z < -4) || room.kind=="canteen";
+
     public static int DoorSide(CampusRoom room)
     {
+        if (SideDoor(room)) return room.x>0 ? -1 : 1;
         float offset = (Quaternion.Inverse(room.Rotation) * room.Position).z;
         return offset >= 0 ? -1 : 1;
     }
@@ -251,7 +256,7 @@ internal sealed class CampusFloorMesh
         float w=r.width,d=r.depth,back=d*.5f;
         float boardWidth=Mathf.Min(1.38f,w*.34f);
         // Keep the doorway and the center aisle open even when the rear wall faces the hall.
-        float bx=DoorSide(r)>0 ? w*.29f : 0;
+        float bx=!SideDoor(r) && DoorSide(r)>0 ? w*.29f : 0;
         float bz=back-.075f;
         Box(bx,1.025f,bz,boardWidth+.065f,.54f,.055f,"A18661");
         Box(bx,1.025f,bz-.034f,boardWidth,.49f,.026f,rec.interior>=2?"DEE5D8":"456761");
@@ -453,21 +458,29 @@ internal sealed class CampusFloorMesh
         float doorSide=r.kind=="lift"?1:DoorSide(r);
         string plaster=opened?"E6DDC5":"D2CBB9";
         string accent=r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
-        float gap=Mathf.Min(.91f,w*.49f),wing=(w-gap)*.5f;
-        if(doorSide < 0) Box(0,.83f,d*.5f,w,1.36f,.082f,plaster);
-        for(int i=-1;i<=1;i+=2){
-            float wx=i*(gap+wing)*.5f,dz=doorSide*d*.5f;
-            float height=doorSide>0?1.35f:.22f;
-            Box(wx,.15f+height*.5f,dz,wing,height,.08f,plaster);
-            Box(wx,.249f,dz-.04f,wing,.062f,.025f,opened?accent:"ADA792");
-            // Waist-height jambs make the doorway readable without obscuring its occupants.
-            Box(i*gap*.5f,.39f,dz,.085f,.48f,.13f,opened?"AB835B":"A5977F");
-        }
-        // Near wall is cut at skirting height, side walls just above the chair seats.
-        if(doorSide>0) Box(0,.235f,-d*.5f,w,.17f,.08f,plaster);
+        bool sideDoor=SideDoor(r);
+        float span=sideDoor?d:w;
+        float gap=Mathf.Min(.91f,span*.49f),wing=(span-gap)*.5f;
+        if(sideDoor || doorSide<0) Box(0,.83f,d*.5f,w,1.36f,.082f,plaster);
+        if(sideDoor || doorSide>0) Box(0,.235f,-d*.5f,w,.17f,.08f,plaster);
         for(int s=-1;s<=1;s+=2){
-            Box(s*w*.5f,.40f,0,.079f,.50f,d,plaster);
-            Box(s*w*.5f,.655f,0,.09f,.035f,d,"EDE2CB");
+            if(!sideDoor || s!=doorSide) {
+                Box(s*w*.5f,.40f,0,.079f,.50f,d,plaster);
+                Box(s*w*.5f,.655f,0,.09f,.035f,d,"EDE2CB");
+            }
+            float along=s*(gap+wing)*.5f;
+            if(sideDoor) {
+                float dx=doorSide*w*.5f;
+                Box(dx,.40f,along,.079f,.50f,wing,plaster);
+                Box(dx,.655f,along,.09f,.035f,wing,"EDE2CB");
+                Box(dx,.39f,s*gap*.5f,.13f,.48f,.085f,opened?"AB835B":"A5977F");
+            } else {
+                float dz=doorSide*d*.5f;
+                float height=doorSide>0?1.35f:.22f;
+                Box(along,.15f+height*.5f,dz,wing,height,.08f,plaster);
+                Box(along,.249f,dz-.04f,wing,.062f,.025f,opened?accent:"ADA792");
+                Box(s*gap*.5f,.39f,dz,.085f,.48f,.13f,opened?"AB835B":"A5977F");
+            }
         }
         float rear=d*.5f-.068f;
         if(r.kind=="class"){
@@ -476,10 +489,16 @@ internal sealed class CampusFloorMesh
                 Window(side*dx,rear,pane);
         }
         if(r.Accessible){
-            float signX=Mathf.Min(w*.42f,gap*.5f+.20f);
-            Box(signX,.34f,doorSide*d*.5f,.24f,.13f,.12f,opened?accent:"8B8979");
-            Box(signX,.34f,doorSide*(d*.5f+.073f),.13f,.019f,.015f,"E1DAC0");
-            Box(0,.17f,doorSide*(d*.5f-.025f),gap,.02f,.18f,opened?"B8A171":"A6A08E");
+            float sign=Mathf.Min(span*.42f,gap*.5f+.20f);
+            if(sideDoor){
+                Box(doorSide*w*.5f,.34f,sign,.12f,.13f,.24f,opened?accent:"8B8979");
+                Box(doorSide*(w*.5f+.073f),.34f,sign,.015f,.019f,.13f,"E1DAC0");
+                Box(doorSide*(w*.5f-.025f),.17f,0,.18f,.02f,gap,opened?"B8A171":"A6A08E");
+            } else {
+                Box(sign,.34f,doorSide*d*.5f,.24f,.13f,.12f,opened?accent:"8B8979");
+                Box(sign,.34f,doorSide*(d*.5f+.073f),.34f,.019f,.015f,"E1DAC0");
+                Box(0,.17f,doorSide*(d*.5f-.025f),gap,.02f,.18f,opened?"B8A171":"A6A08E");
+            }
         }
     }
 
