@@ -72,13 +72,14 @@ internal static class CampusStudios
     {
         int spot=Mathf.Clamp(index,0,7);
         float x=LoungeBay(plan,spot/2)+(spot%2==0?-.345f:.345f);
-        return new Vector3(x,.17f,spot<4?.34f:.19f);
+        // The sprites face into the aisle. Their projected knees sit just ahead of the deep sofa cushion.
+        return new Vector3(x,spot<4?.20f:.17f,spot<4?.045f:.19f);
     }
     public static Vector3 LoungeTurn(FloorPlan plan,int index){
         var point=LoungePlace(plan,index);point.z=-.21f;return point;
     }
     public static Vector3 LoungeApproach(FloorPlan plan,int index){
-        var point=LoungePlace(plan,index);point.z=.045f;return point;
+        var point=LoungePlace(plan,index);point.z=-.055f;point.y=.17f;return point;
     }
     public static Bounds LoungeBounds(FloorPlan plan,int seats)
     {
