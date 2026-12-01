@@ -5,8 +5,10 @@ internal sealed partial class AcademicState
 {
     internal const string SecondRoom="1-3-302";
     public static readonly int[] TimetableStarts={540,660,780,900,1020,1140};
-    public const int TimetableLessonMinutes=75;
-    public bool timetableEnabled;
+    public const int TimetableLessonMinutes=90;
+    public bool timetableEnabled,timetableEverStarted;
+    public string manualRoom;
+    public int manualStart,manualEnd;
     public int timetableStage,timetableRound,timetableStart,timetableLastIncome;
     public int timetableAttendanceA,timetableAttendanceB,timetableTeacherA,timetableTeacherB;
     public int timetableLunchSeats,timetableDinersMask,legacyRestMask;
@@ -37,6 +39,7 @@ internal sealed partial class AcademicState
     public string TimetableRequirement
     {
         get{
+            if(!timetableEnabled && !string.IsNullOrEmpty(manualRoom))return "Дождитесь звонка в "+SlotTime(manualEnd);
             if(Level<2)return "Достигните уровня университета 2";
             var a=Get(FirstRoom);var b=Get(SecondRoom);
             if(a==null || b==null)return "Откройте аудитории 1301 и 1302";
@@ -51,27 +54,43 @@ internal sealed partial class AcademicState
     public string TimetableSummary=>!timetableEnabled?"Две группы · 1301 и 1302":
         !TimetableRunning?TimetableRequirement:timetableStage==1?"Идут две пары":
         timetableStage==2?"Перемена · обед и отдых":CampusMinute<timetableStart?"Следующая пара в "+SlotTime(timetableStart):"Группы занимают места";
-    public string TimetableAction=>timetableEnabled?"Показать группы":"Зачислить группу 02";
+    public string TimetableAction=>timetableEnabled?"Показать группы":timetableEverStarted?"Возобновить расписание":"Зачислить группу 02";
     public static string SlotTime(int minutes)=>((minutes/60)%24).ToString("00")+":"+(minutes%60).ToString("00");
 
     internal static int SlotForArrival(int now)
     {
         int day=now/1440*1440;
         foreach(int slot in TimetableStarts)
-            if(now<=day+slot+TimetableLessonMinutes-12)return day+slot;
+            if(now<=day+slot)return day+slot;
         return day+1440+TimetableStarts[0];
     }
     public bool StartTimetable()
     {
         if(timetableEnabled || TimetableRequirement.Length!=0)return false;
-        timetableEnabled=true;timetableStage=0;timetableRound=0;
-        timetableStart=SlotForArrival(CampusMinute);attended=0;
+        timetableEnabled=timetableEverStarted=true;timetableStage=0;
+        timetableStart=SlotForArrival(CampusMinute+1);attended=0;
         Save();return true;
+    }
+    internal bool AcceptManualClass(RoomProgress room)
+    {
+        if(room==null || Teacher(room.instructor)==null || room.id!=assigned || timetableEnabled ||
+            !string.IsNullOrEmpty(manualRoom) || diningMask!=0 || legacyRestMask!=0)return false;
+        int now=(int)Math.Ceiling(CampusClock.CampusMinutes),day=now/1440;
+        manualStart=now%1440+TimetableLessonMinutes>22*60?(day+1)*1440+8*60:now;
+        manualRoom=room.id;manualEnd=manualStart+TimetableLessonMinutes;Save();return true;
+    }
+    internal void PauseGroups()
+    {
+        if(timetableStage==2)timetableRound++;
+        timetableEnabled=false;timetableEverStarted=true;timetableStage=0;
+        timetableLunchSeats=timetableDinersMask=0;attended=0;
+        if(Get(FirstRoom)?.instructor>=0)assigned=FirstRoom;
+        Save();
     }
     internal void StartScheduledClass()
     {
         if(timetableStage!=0 || !TimetableRunning || CampusMinute<timetableStart)return;
-        if(CampusMinute>=timetableStart+TimetableLessonMinutes){timetableStart=SlotForArrival(CampusMinute);Save();return;}
+        if(CampusMinute>timetableStart){timetableStart=SlotForArrival(CampusMinute+1);Save();return;}
         var a=TimetableClass(0);var b=TimetableClass(1);
         timetableTeacherA=a.instructor;timetableTeacherB=b.instructor;
         timetableAttendanceA=Math.Min(GroupSize,a.Seats);timetableAttendanceB=Math.Min(GroupSize,b.Seats);

@@ -193,7 +193,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         // A reassignment in the rectory also takes effect while looking at the pond or another floor.
         if(journey!=null){journey.Dispose();journey=null;nextAutoLesson=0;}
         var record=State.Get(State.assigned);
-        if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0 && State.legacyRestMask==0))return;
+        if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0 && State.legacyRestMask==0 && string.IsNullOrEmpty(State.manualRoom)))return;
         PrepareFloorResources();
         foreach(var floor in catalog.floors){
             var room=System.Array.Find(floor.rooms,r=>r.id==record.id);
@@ -207,6 +207,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(State.timetableEnabled){TickTimetableWorld();return;}
         ResumeUnattendedCampus();
+        if(lesson==null && !string.IsNullOrEmpty(State.manualRoom))lesson=State.Get(State.manualRoom);
         if(journey!=null){
             bool lunchWasOpen=journey.DiningActive;
             journey.Tick(Time.deltaTime);
@@ -215,8 +216,8 @@ public sealed partial class CampusFloors : MonoBehaviour
                 notice=journey.LastLunch;noticeUntil=Time.unscaledTime+4f;
             }
         }
-        if(lesson!=null && Time.unscaledTime>=reqHoldTill){
-            var finished=lesson;lesson=null;
+        if(lesson!=null && CampusClock.CampusMinutes>=State.manualEnd){
+            var finished=lesson;lesson=null;State.manualRoom="";
             notice=State.Teach(finished);
             if(journey!=null && journey.RoomId==finished.id)
                 journey.Dismiss(State.attended);
@@ -234,8 +235,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         }
         if(nextAutoLesson==0)nextAutoLesson=Time.unscaledTime+12;
         if(Time.unscaledTime<nextAutoLesson)return;
-        lesson=active;reqHoldTill=Time.unscaledTime+1.5f;nextAutoLesson=0;
-        if(IsInside && journey.OnPlan(plan))CampusSound.Play("bell");
+        BeginManualLesson(active);
     }
 
     void Update()

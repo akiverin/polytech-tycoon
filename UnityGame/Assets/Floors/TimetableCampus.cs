@@ -7,6 +7,23 @@ public sealed partial class CampusFloors
     readonly System.Collections.Generic.List<CampusActor> instructors=new();
     public string ScheduleCaption=>State.TimetableSummary;
     internal FloorPlan ViewedFloor=>plan;
+    public bool CanPauseTimetable=>State.timetableEnabled && State.timetableStage!=1 && State.diningMask==0;
+    public bool PauseTimetable()
+    {
+        if(!CanPauseTimetable)return false;
+        State.PauseGroups();
+        if(teachingGroups!=null)foreach(var cohort in teachingGroups)cohort.Dispose();
+        teachingGroups=null;nextAutoLesson=0;guidedBreak=false;
+        if(IsInside)Rebuild();
+        return true;
+    }
+    internal string ManualLessonCaption=>CampusClock.CampusMinutes<State.manualStart?"Начало в "+AcademicState.SlotTime(State.manualStart):"Пара до "+AcademicState.SlotTime(State.manualEnd);
+    void BeginManualLesson(RoomProgress room)
+    {
+        if(lesson!=null || journey==null || !journey.Settled || journey.RoomId!=room.id || !State.AcceptManualClass(room))return;
+        lesson=room;nextAutoLesson=0;
+        if(IsInside && journey.OnPlan(plan))CampusSound.Play("bell");
+    }
     public bool EnrolSecondGroup()
     {
         if(lesson!=null || !State.StartTimetable())return false;
@@ -56,7 +73,9 @@ public sealed partial class CampusFloors
     {
         SetUpTimetable();
         if(teachingGroups==null)return;
-        foreach(var cohort in teachingGroups)cohort.TickTimetable(Time.deltaTime);
+        // Routes play at campus-map scale. A thirty-minute recess is just under thirteen real seconds.
+        float delta=Time.deltaTime*(State.timetableStage==1?1f:2.9f);
+        foreach(var cohort in teachingGroups)cohort.TickTimetable(delta);
         bool ready=teachingGroups[0].AllAtDestination && teachingGroups[1].AllAtDestination;
         switch(State.timetableStage){
             case 0:
