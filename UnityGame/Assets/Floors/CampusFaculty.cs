@@ -6,18 +6,37 @@ internal sealed partial class AcademicState
 {
     public const string DegreesUrl="https://www.mcb.nsc.ru/sites/mcb.nsc.ru/files/fck/file/disunion/Postanovlenie_prav_RF_N842_24.09.2013.pdf";
     public const string TitlesUrl="https://minobrnauki.gov.ru/upload/2025/01/Положение%20о%20присвоении%20ученых%20званий.pdf";
-    static readonly string[] Degrees={"Кандидат педагогических наук","Кандидат технических наук","Без учёной степени","Доктор технических наук","Кандидат филологических наук","Кандидат искусствоведения","Кандидат архитектуры","Доктор технических наук"};
-    static readonly string[] Titles={"Без учёного звания","Доцент","Без учёного звания","Профессор","Доцент","Без учёного звания","Доцент","Профессор"};
+    enum DegreeRank { None, Candidate, Doctor }
+    enum TitleRank { None, Docent, Professor }
+    sealed class Dossier
+    {
+        public readonly DegreeRank degree;
+        public readonly TitleRank title;
+        public readonly string degreeText, position;
+        public Dossier(DegreeRank degree,string degreeText,TitleRank title,string position)
+        {this.degree=degree;this.degreeText=degreeText;this.title=title;this.position=position;}
+    }
+    static readonly Dossier[] Bios={
+        new(DegreeRank.Candidate,"Кандидат педагогических наук",TitleRank.None,"Старший преподаватель"),
+        new(DegreeRank.Candidate,"Кандидат технических наук",TitleRank.Docent,"Доцент"),
+        new(DegreeRank.None,"Без учёной степени",TitleRank.None,"Ассистент"),
+        new(DegreeRank.Doctor,"Доктор технических наук",TitleRank.Professor,"Профессор"),
+        new(DegreeRank.Candidate,"Кандидат филологических наук",TitleRank.Docent,"Доцент"),
+        new(DegreeRank.Candidate,"Кандидат искусствоведения",TitleRank.None,"Доцент"),
+        new(DegreeRank.Candidate,"Кандидат архитектуры",TitleRank.Docent,"Доцент"),
+        new(DegreeRank.Doctor,"Доктор технических наук",TitleRank.Docent,"Профессор")
+    };
     static readonly int[] Salaries={42000,54000,44000,78000,52000,62000,58000,86000};
     static readonly string[] Preferred={"Семинарная аудитория","Компьютерный класс","Студия дизайна","Инженерная лаборатория","Мастерская печати","Медиастудия","Студия дизайна","Инженерная лаборатория"};
     static readonly int[] ProfileRates={4500,6500,6000,9500,6500,7500,8500,11000};
     static Dictionary<string,string> profiles;
-    public static string Degree(int id)=>Degrees[id];
-    public static string AcademicTitle(int id)=>Titles[id];
+    public static string Degree(int id)=>Bios[id].degreeText;
+    public static string Position(int id)=>Bios[id].position;
+    public static string AcademicTitle(int id)=>Bios[id].title==TitleRank.Professor?"Профессор":Bios[id].title==TitleRank.Docent?"Доцент":"Без учёного звания";
     public static int DailySalary(int id)=>Salaries[id];
     public static string PreferredRoom(int id)=>Preferred[id];
     public static int ProfilePremium(int id)=>ProfileRates[id];
-    public static int Stars(TeacherProgress t)=>t==null?1:1+t.grade+(t.lessons>=6?1:0)+(t.lessons>=18?1:0);
+    public static int Stars(int faculty)=>1+(int)Bios[faculty].degree+(int)Bios[faculty].title;
     public static int PracticeBonus(TeacherProgress t)=>t==null?0:(t.lessons>=18?3500:t.lessons>=6?1500:0);
 
     public static string RoomProfile(string id)
