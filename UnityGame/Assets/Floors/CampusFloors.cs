@@ -146,7 +146,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         var bar=new Rect(10,12,w,dining?58:36);
         Plate(bar,Navy);
         if(dining){
-            Label(new Rect(bar.x+10,bar.y+3,w-94,17),"ПЕРЕМЕНА  /  СТОЛОВАЯ",10,true,false,new Color32(246,205,127,255));
+            Label(new Rect(bar.x+10,bar.y+3,w-94,17),journey.WatchingLounge?"ПЕРЕМЕНА  /  КОВОРКИНГ":"ПЕРЕМЕНА  /  СТОЛОВАЯ",10,true,false,new Color32(246,205,127,255));
             Label(new Rect(bar.x+10,bar.y+18,w-88,17),journey.DiningStatus,12,true,false,Cream);
             Label(new Rect(bar.x+10,bar.y+35,w-84,18),journey.DiningTakings,12,false,false,Cream);
             if(Button(new Rect(bar.xMax-77,bar.y+5,70,23),journey.FastLunch?"Скорость ×3":"Скорость ×1"))journey.Finish();
@@ -154,6 +154,7 @@ public sealed partial class CampusFloors : MonoBehaviour
                 chosen=chosen==journey.DiningHall?null:journey.DiningHall;
                 CampusSound.Play("tap");
             }
+            if(journey.CanWatchLounge && State.diningMask!=0 && Button(new Rect(bar.x,bar.yMax+3,122,23),journey.WatchingLounge?"К раздаче  ›":"В коворкинг  ›"))journey.SwitchBreakView();
             if(chosen==journey.DiningHall)DrawCard();
         }else{
             Label(new Rect(bar.x+10,bar.y+2,w-87,31),MotionStatus,12,true,false,Cream);
@@ -254,7 +255,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             if(Input.GetMouseButtonDown(0)){
                 press=Input.mousePosition;
                 float guiY=(Screen.height-press.y)/Mathf.Max(.1f,scale);
-                possibleTap=Input.touchCount<2 && guiY>76 &&
+                possibleTap=Input.touchCount<2 && guiY>(journey.DiningActive && journey.CanWatchLounge?99:76) &&
                     !(journey.DiningActive && chosen==journey.DiningHall && guiY>panelTop && press.x/Mathf.Max(.1f,scale)<panelWidth+14);
             }
             if(possibleTap && Input.GetMouseButtonUp(0)){
@@ -295,7 +296,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(CampusStudentCards.Opened || CampusAgenda.Blocked || CampusServices.Blocked || scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
-        if(y<55 || y>Height-47)return true;
+        if(y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
     }
 

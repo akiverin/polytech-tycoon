@@ -17,7 +17,17 @@ public sealed partial class CampusFloors
     {
         Enter(1);
         chosen=null;menu=Flyout.None;
-        world.Frame(new Vector3(-5.65f,.4f,-.35f),Mathf.Max(4.5f,5.25f/world.Cam.aspect),0,54);
+        if(State.timetableEnabled && State.timetableStage==2)FocusBreak(State.diningMask!=0);
+        else FrameClassrooms();
+    }
+    void FrameClassrooms()=>world.Frame(new Vector3(-5.65f,.4f,-.35f),Mathf.Max(4.5f,5.25f/world.Cam.aspect),0,54);
+    bool guidedBreak;
+    void FocusBreak(bool food)
+    {
+        if(!IsTeachingFloor)return;
+        var kitchen=System.Array.Find(plan.rooms,r=>r.kind=="canteen");
+        var target=food && kitchen!=null?kitchen.Position:Vector3.Lerp(CampusStudios.LoungePlace(plan,0),CampusStudios.LoungePlace(plan,7),.5f);
+        world.Frame(target+Vector3.up*.35f,Mathf.Max(4.25f,3.8f/world.Cam.aspect),0,51);guidedBreak=true;
     }
     bool IsTeachingFloor=>plan!=null && plan.building==1 && plan.level==3;
     CampusRoom ScheduledRoom(int group)=>System.Array.Find(teachingPlan.rooms,r=>r.Key==(State.TimetableGroupRoom(group)==1301?AcademicState.FirstRoom:AcademicState.SecondRoom));
@@ -56,13 +66,19 @@ public sealed partial class CampusFloors
                 if(CampusClock.CampusMinutes<State.timetableStart+AcademicState.TimetableLessonMinutes)return;
                 State.RingScheduledBell();
                 foreach(var cohort in teachingGroups)cohort.StartScheduledRest(false);
-                if(IsTeachingFloor)CampusSound.Play("bell");
+                if(IsTeachingFloor){
+                    CampusSound.Play("bell");
+                    if(chosen==null && menu==Flyout.None)FocusBreak(State.diningMask!=0);
+                }
                 break;
             case 2:
                 if(!ready || !State.AdvanceTimetable())return;
                 for(int i=0;i<teachingGroups.Length;i++)teachingGroups[i].ExchangeRooms(ScheduledRoom(i),State.TimetableClass(i));
-                if(IsTeachingFloor)CampusSound.Play("bell");
-                break;
+                if(IsTeachingFloor){
+                    CampusSound.Play("bell");
+                    if(guidedBreak && chosen==null && menu==Flyout.None)FrameClassrooms();
+                }
+                guidedBreak=false;break;
         }
     }
 
@@ -70,6 +86,11 @@ public sealed partial class CampusFloors
     internal void DrawTimetablePins()
     {
         if(!IsTeachingFloor || teachingGroups==null || chosen!=null || menu!=Flyout.None)return;
+        if(State.timetableStage==2){
+            float x=Width*.5f-102,y=Height-75;
+            if(Button(new Rect(x,y,86,24),"К раздаче",false,State.Get("1-3-service")!=null))FocusBreak(true);
+            if(Button(new Rect(x+91,y,113,24),"В коворкинг"))FocusBreak(false);
+        }
         Rect first=Rect.zero;
         for(int group=0;group<teachingGroups.Length;group++){
             if(!teachingGroups[group].MapPin(world.Cam,out var point,out string phrase))continue;

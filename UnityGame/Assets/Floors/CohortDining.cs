@@ -10,11 +10,15 @@ internal sealed partial class CohortJourney
     CampusRoom cafeteria;
     RoomProgress kitchen;
     int sitting,waiting,walkingIn,visitingMask,session;
-    bool fastLunch;
+    bool fastLunch,loungeCamera;
+    int loungeSeated;
+    public bool CanWatchLounge=>group<0 && state.legacyRestMask!=0;
+    public bool WatchingLounge=>loungeCamera;
+    public void SwitchBreakView(){if(visitingMask!=0)loungeCamera=!loungeCamera;}
     public bool DiningActive=>phase==Phase.Lunch;
     public bool FastLunch=>fastLunch;
     public CampusRoom DiningHall=>cafeteria;
-    public string DiningStatus=>(walkingIn>0?"В пути "+walkingIn+"   ·   ":"")+"Очередь "+waiting+"   ·   За столом "+sitting+" / "+kitchen.DiningSeats;
+    public string DiningStatus=>loungeCamera?"В коворкинге: "+loungeSeated+" студ.":(walkingIn>0?"В пути "+walkingIn+"   ·   ":"")+"Очередь "+waiting+"   ·   За столом "+sitting+" / "+kitchen.DiningSeats;
     public string DiningTakings=>state.diningServed+" порц.   +"+state.diningRevenue.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽";
     public string LastLunch {get; private set;}
 
@@ -25,7 +29,7 @@ internal sealed partial class CohortJourney
         if(kitchen==null)return false;
         session=state.diningSession;
         visitingMask=state.diningMask;
-        fastLunch=false;sitting=waiting=walkingIn=0;
+        fastLunch=false;loungeCamera=group<0 && visitingMask==0;loungeSeated=0;sitting=waiting=walkingIn=0;
         int first=0;
         int attendees=visitingMask | state.legacyRestMask;
         while(group<0 && first<students.Length && (attendees&(1<<first))==0)first++;
@@ -116,13 +120,14 @@ internal sealed partial class CohortJourney
     {
         bool tellerBusy=System.Array.IndexOf(lunchSteps,LunchStep.AtTill)>=0;
         int rank=0;bool finished=true;sitting=waiting=walkingIn=0;
-        Vector3 groupCenter=Vector3.zero;int groupCount=0;
+        Vector3 groupCenter=Vector3.zero,restCenter=Vector3.zero;int groupCount=0,restCount=0;loungeSeated=0;
         for(int i=0;i<students.Length;i++){
             var w=students[i];var task=lunchSteps[i];
             bool arrived=w.Step(dt,world.Cam,animation+i*.31f);
             if(task==LunchStep.Away){
                 if(group<0 && (state.legacyRestMask&(1<<i))!=0){
-                    finished=false;w.actor.Activity=arrived?"Работает в коворкинге":"Идёт в коворкинг";
+                    finished=false;restCenter+=w.Position;restCount++;if(arrived)loungeSeated++;
+                    w.actor.Activity=arrived?"Работает в коворкинге":"Идёт в коворкинг";
                     if(arrived && (lunchTimer[i]-=dt)<=0){
                         w.Route(w.Position,0,true,-1);FromLounge(w,loungeSlot[i]);
                         w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));lunchSteps[i]=LunchStep.Out;
@@ -176,7 +181,10 @@ internal sealed partial class CohortJourney
         if(presented && group<0 && !finished){
             var target=cafeteria.Position+Vector3.up*.36f;
             float size=3.90f;
-            if(walkingIn>0 && groupCount>0){target=Vector3.Lerp(groupCenter/groupCount,target,.4f);size=4.25f;}
+            if(loungeCamera){
+                target=CampusStudios.LoungePlace(plan,1)+Vector3.up*.40f;
+                if(restCount>0)target=restCenter/restCount+Vector3.up*.42f;
+            }else if(walkingIn>0 && groupCount>0){target=Vector3.Lerp(groupCenter/groupCount,target,.4f);size=4.25f;}
             Shot(Vector3.Lerp(focus,target,1-Mathf.Exp(-dt*2)),Mathf.Max(size,3.8f/world.Cam.aspect),0,51);
         }
         if(!finished)return;
