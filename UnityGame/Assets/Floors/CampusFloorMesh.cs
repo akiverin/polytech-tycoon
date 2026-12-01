@@ -4,12 +4,13 @@ using UnityEngine.Rendering;
 
 // Opaque faces, repeating point-sampled grain and an explicit four-tone lighting ramp.
 // One mesh per floor keeps the complete T-shaped plan inexpensive on WebGL.
-internal sealed class CampusFloorMesh
+internal sealed partial class CampusFloorMesh
 {
     readonly List<Vector3> vertices = new List<Vector3>();
     readonly List<Vector2> uv = new List<Vector2>();
     readonly List<Vector2> architectural = new();
     int wallIndex,roomIndex;
+    float luminous;
     readonly List<Color32> colors = new List<Color32>();
     readonly List<int> indices = new List<int>();
     static readonly Dictionary<string,Color> Palette = new Dictionary<string,Color>();
@@ -52,7 +53,7 @@ internal sealed class CampusFloorMesh
             var local=Quaternion.Inverse(section.Rotation)*((a+b+c+d)*.25f-section.Position);
             if(Mathf.Abs(local.z-section.depth*.5f)<.22f)cutIndex=wallIndex;
         }
-        for (int i=0;i<4;i++) {colors.Add(color);architectural.Add(new Vector2(cutIndex,0));}
+        for (int i=0;i<4;i++) {colors.Add(color);architectural.Add(new Vector2(cutIndex,luminous));}
         indices.Add(n); indices.Add(n+2); indices.Add(n+1); indices.Add(n); indices.Add(n+3); indices.Add(n+2);
     }
 
@@ -158,7 +159,7 @@ internal sealed class CampusFloorMesh
     }
 
     public static string RoomType(CampusRoom room, int floor) =>
-        room.kind == "class" ? Titles[(int)Specialty(room,floor)] : room.name;
+        CampusStudios.For(room.Key)?.Name ?? (room.kind == "class" ? Titles[(int)Specialty(room,floor)] : room.name);
 
     void Octagon(float x,float y,float z,float radius,float height,string tint)
     {
@@ -805,6 +806,8 @@ internal sealed class CampusFloorMesh
     {
         float w=r.width,d=r.depth;
         if(r.kind=="lift"){ Elevator(w,d,floor); return; }
+        var workshop=CampusStudios.For(r.Key);
+        if(workshop!=null && rec!=null){Workshop(r,workshop.Craft,rec);return;}
         if(rec==null){
             if (r.kind!="blank"){
                 float x=-w*.5f+.45f,z=d*.32f;
@@ -815,6 +818,7 @@ internal sealed class CampusFloorMesh
                     Box(x+.37f,.286f,z+.07f,.29f,.25f,.28f,"A99074");
                     Box(x+.37f,.422f,z+.07f,.075f,.018f,.28f,"D4C19B");
                     PackingStencil(r,floor);
+                    if(workshop!=null)WorkshopSign(r,workshop.Craft,false);
                 }
             }
             return;
@@ -973,6 +977,7 @@ internal sealed class CampusFloorMesh
             wallIndex=0;
             Fixtures(r,rec,plan.level);
         }
+        if(state.Available(plan) && (plan.building==2 || plan.level==3))Lounge(plan);
         var mesh=new Mesh {name="План "+plan.building+" / "+plan.level};
         if(vertices.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,architectural);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();

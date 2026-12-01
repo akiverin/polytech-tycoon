@@ -14,6 +14,7 @@ internal sealed class CampusFloorLife : MonoBehaviour
         foreach(var room in plan.rooms)
             if(room.kind=="canteen" && state.Get(room.Key)!=null)
                 CampusSprites.Cook(transform,room.Local(-1.99f,.17f,-1.44f));
+        if(state.timetableEnabled && plan.building==1 && plan.level==3)return;
         // Upper-year groups use the far half of the hall. Lunch traffic stays on the near half.
         // On the library floor both halls are reading rooms. Visitors use the central landing.
         if(plan.building==1 && plan.level==7)path=new[]{new Vector2(-1.6f,-.2f),new Vector2(.15f,.1f),new Vector2(1.7f,.1f)};
