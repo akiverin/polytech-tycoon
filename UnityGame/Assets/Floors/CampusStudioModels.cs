@@ -352,6 +352,8 @@ internal sealed partial class CampusFloorMesh
         Box(x,y+.17f,screen,.36f,.232f,.035f,"344E59");
         Signal(x,y+.173f,screen-side*.022f,.313f,.181f,.015f,"78AFA9",2);
         Box(x-.056f,y+.191f,screen-side*.034f,.121f,.031f,.011f,"BDCFB3");
+        Box(x,y+.168f,screen+side*.022f,.054f,.041f,.013f,"79928E");
+        for(int i=0;i<3;i++)Box(x-.052f+i*.052f,y+.084f,screen+side*.022f,.033f,.013f,.012f,"607776");
     }
 
     void LoungeSofa(float x,float z,int toward)
@@ -364,6 +366,8 @@ internal sealed partial class CampusFloorMesh
             Box(sx,.383f,z,.64f,.114f,.37f,"C18660");
             Box(sx,.441f,z-toward*.10f,.61f,.025f,.055f,"E0A577");
             Box(sx,.569f,z-toward*.206f,.65f,.315f,.144f,"A97354");
+            Box(sx,.699f,z-toward*.126f,.59f,.021f,.020f,"CE9268");
+            Box(sx,.535f,z-toward*.128f,.029f,.034f,.021f,"926346");
             Box(x+side*.724f,.432f,z,.103f,.338f,.50f,"63877E");
             Box(x+side*.724f,.617f,z,.115f,.051f,.52f,"BF9A6E");
         }
@@ -376,8 +380,8 @@ internal sealed partial class CampusFloorMesh
         section=new FloorFootprint {x=edge,z=0,width=3.54f,depth=5.70f};
         wallIndex=0;
         Box(1.75f,-.245f,0,3.54f,.45f,5.64f,"AB7D67");
-        Box(1.75f,.06f,0,3.54f,.19f,5.64f,"D1BD98");
-        Mat(1.75f,0,3.35f,5.46f,"B7C2AC");
+        Box(1.75f,.045f,0,3.54f,.18f,5.64f,"D1BD98");
+        Box(1.75f,.145f,0,3.35f,.008f,5.46f,"B7C2AC");
         // The second floor deck is stitched to the side of the main hall, without a threshold.
         for(int side=-1;side<=1;side+=2){
             Box(1.74f,.35f,side*2.79f,3.55f,.39f,.075f,"7D9988");

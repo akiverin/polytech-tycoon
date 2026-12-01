@@ -13,7 +13,15 @@ public sealed partial class CampusFloors
         float x=p.x/scale,y=(Screen.height-p.y)/scale;
         if(p.z<=0 || x<2 || x>Width-2 || y<74 || y>Height-64)return;
         Rect chip=new Rect(Mathf.Clamp(x-39,5,Width-83),y-10,78,20);
-        if(occupied.Exists(tag=>tag.Overlaps(chip)))chip.y-=21;
+        if(occupied.Exists(tag=>tag.Overlaps(chip))){
+            float original=chip.y;
+            // Each candidate is checked after clamping so labels near the right screen
+            // edge never land on room numbers, even on a narrow portrait viewport.
+            for(int i=1;i<=4;i++){
+                chip.y=original+((i+1)/2)*21*(i%2==1?1:-1);
+                if(chip.y>=57 && chip.yMax<Height-48 && !occupied.Exists(tag=>tag.Overlaps(chip)))break;
+            }
+        }
         if(chosen!=null && chip.x<panelWidth+12 && chip.yMax>panelTop)return;
         Fill(chip,Navy,5);
         var stripe=new Rect(chip.x+5,chip.y+5,2,10);
