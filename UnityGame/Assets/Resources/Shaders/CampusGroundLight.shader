@@ -16,8 +16,8 @@ Shader "Campus/Daylight on paving" {
 
    // Project an oblique rectangular prism. These are the three pairs of parallel
    // supporting edges of the ground footprint swept through the sun vector.
-   float building(float2 point,float2 center,float2 halfSize,float shear,float roof) {
-       float2 p=point-center;
+   float building(float2 groundPos,float2 center,float2 halfSize,float shear,float roof) {
+       float2 p=groundPos-center;
        float2 sweep=_Cast.xy*roof;
        p.y-=shear*p.x; sweep.y-=shear*sweep.x;
        p-=sweep*.5;

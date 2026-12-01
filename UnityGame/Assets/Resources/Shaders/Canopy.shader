@@ -6,6 +6,7 @@ Shader "Campus/Pixel Canopy" {
  #pragma vertex vert
  #pragma fragment frag
  #include "UnityCG.cginc"
+ #include "CampusLight.cginc"
  struct A { float4 anchor:POSITION;float2 uv:TEXCOORD0;float2 offset:TEXCOORD1;fixed4 color:COLOR;};
  struct V { float4 pos:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
  sampler2D _MainTex;float _CampusWind;
@@ -17,7 +18,7 @@ Shader "Campus/Pixel Canopy" {
    p+=right*(v.offset.x+sway)+up*v.offset.y;
    o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.uv=v.uv;o.color=v.color;return o;
  }
- fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;clip(c.a-.48);return c;}
+ fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;clip(c.a-.48);return fixed4(CampusGrade(c.rgb,0),c.a);}
  ENDCG
  }
  }

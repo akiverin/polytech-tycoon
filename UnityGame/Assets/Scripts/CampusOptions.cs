@@ -64,7 +64,7 @@ public sealed class CampusOptions : MonoBehaviour
         effects=PlayerPrefs.GetFloat(Key+"fx",.88f); sensitivity=PlayerPrefs.GetFloat(Key+"camera",1);
         magnify=PlayerPrefs.GetFloat(Key+"ui",1); muted=PlayerPrefs.GetInt(Key+"mute",0)!=0;
         labels=PlayerPrefs.GetInt(Key+"labels",1)!=0; wind=PlayerPrefs.GetInt(Key+"wind",1)!=0;
-        rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0; playlist=Mathf.Clamp(PlayerPrefs.GetInt(Key+"track",0),0,2);
+        rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0; playlist=Mathf.Clamp(PlayerPrefs.GetInt(Key+"track",0),0,CampusSound.Titles.Length-1);
         fps=Mathf.Clamp(PlayerPrefs.GetInt(Key+"fps",1),0,2);
     }
     void Apply()
@@ -156,7 +156,10 @@ public sealed class CampusOptions : MonoBehaviour
                 Slider(cw,43,"Общая громкость",ref master,0,1);Slider(cw,96,"Музыка",ref music,0,1);
                 Slider(cw,149,"Звуки кампуса",ref effects,0,1);
                 CampusUI.Label(new Rect(0,206,cw,23),"Мелодия",15,CampusUI.Ink,true);
-                playlist=Choice(cw,233,new[]{"По месту","Peaceful Ville","Forget Me Not"},playlist);
+                int count=CampusSound.Titles.Length;
+                if(CampusUI.Button(new Rect(0,231,38,34),"‹",CampusUI.Soft,CampusUI.Ink,21)){playlist=(playlist+count-1)%count;CampusSound.Play("tap");}
+                CampusUI.Label(new Rect(40,232,cw-80,32),CampusSound.Titles[playlist],14,CampusUI.Green,true,TextAnchor.MiddleCenter);
+                if(CampusUI.Button(new Rect(cw-38,231,38,34),"›",CampusUI.Soft,CampusUI.Ink,21)){playlist=(playlist+1)%count;CampusSound.Play("tap");}
             }else if(tab==1){
                 labels=Switch(cw,0,"Подписи на карте",labels);wind=Switch(cw,43,"Анимация листвы",wind);
                 CampusUI.Label(new Rect(0,93,cw,22),"Частота кадров",15,CampusUI.Ink,true);

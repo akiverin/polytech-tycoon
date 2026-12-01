@@ -134,3 +134,11 @@ PT Sans by ParaType, provided under the SIL Open Font License 1.1. The license a
 “Forget Me Not” by Kistol, looped version. CC0. https://opengameart.org/content/forget-me-not
 
 The interface, door, lift and class bell sound effects were synthesised for Polytech Tycoon.
+
+“Carefree”, “Bossa Antigua” and “Local Forecast – Elevator” by Kevin MacLeod (incompetech.com), licensed under Creative Commons Attribution 4.0 International. The game copies are level-normalised and encoded for Web playback.
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012
+https://creativecommons.org/licenses/by/4.0/
+
+The identity on the roof is the Moscow Polytechnic University Russian wordmark, reproduced from the university's official website. https://mospolytech.ru/ob-universitete/brandbook/

@@ -70,6 +70,11 @@ public sealed class CampusFloors : MonoBehaviour
         menu=Flyout.None;scroll=Vector2.zero;notice="";
         Rebuild();
         if(InTransit)return;
+        if(chosen!=null && world.Cam.aspect<.94f){
+            // A first-time phone player should see the classroom, its corridor and the first action together.
+            world.Frame(chosen.Position+new Vector3(1,.38f,-.5f),Mathf.Max(6.6f,3.8f/world.Cam.aspect),0,56);
+            return;
+        }
         float halfWidth=building==1?15.7f:18.3f;
         world.Frame(new Vector3(0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
     }

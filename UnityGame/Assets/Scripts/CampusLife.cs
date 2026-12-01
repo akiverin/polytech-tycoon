@@ -43,7 +43,7 @@ public sealed class CampusLife : MonoBehaviour
                 v.state=Activity.Sit;v.chair=i;occupied[i]=true;pos=benches[i];v.route=routes[0];v.step=1;
                 v.target=Nearest(v.route,pos);v.resume=v.route[v.target];v.timer=4+i*2.7f;
             }else if(i%6==0){v.state=Activity.Stand;v.timer=1+R()*3.5f;}
-            v.actor=CampusSprites.Student(transform,i%8,Point(pos,.11f),v.height);
+            v.actor=CampusSprites.Student(transform,i%CampusSprites.LookCount,Point(pos,.11f),v.height);
             var shadow=new GameObject("Тень");shadow.transform.SetParent(transform,false);shadow.layer=gameObject.layer;
             shadow.AddComponent<MeshFilter>().sharedMesh=shadowShape;
             shadow.AddComponent<MeshRenderer>().sharedMaterial=shadowInk;v.shadow=shadow.transform;
@@ -70,6 +70,7 @@ public sealed class CampusLife : MonoBehaviour
         var cam=CampusWorld.ActiveCamera;if(!cam)return;
         float dt=Mathf.Min(Time.deltaTime,.12f);
         foreach(var v in visitors){
+            v.actor.Activity=v.state==Activity.Sit?"Читаю на набережной":v.state==Activity.Stand?"Встречаю друзей":"Гуляю по кампусу";
             Vector2 pos=Ground(v.actor.transform.position);v.shadow.position=Point(pos,.145f);
             v.phase+=dt;int frame=(int)(v.phase*7.7f);
             if(v.state==Activity.Stand||v.state==Activity.Sit){

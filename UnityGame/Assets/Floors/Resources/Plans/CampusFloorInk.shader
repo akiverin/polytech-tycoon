@@ -12,6 +12,7 @@ Shader "Polytech/FloorInk"
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
+            #include "Assets/Resources/Shaders/CampusLight.cginc"
             struct App { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 architecture : TEXCOORD1; fixed4 color : COLOR; };
             struct Vary { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 wall : TEXCOORD1; fixed4 color : COLOR; };
             sampler2D _MainTex;
@@ -27,7 +28,7 @@ Shader "Polytech/FloorInk"
                     int index=clamp((int)(v.wall.x+.5)-1,0,63);
                     clip(_CampusWallHeights[index]-v.wall.y);
                 }
-                return fixed4(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
+                return fixed4(CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1),1);
             }
             ENDCG
         }

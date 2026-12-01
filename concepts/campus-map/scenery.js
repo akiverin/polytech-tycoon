@@ -56,8 +56,30 @@ function block(x,z,w,d,stories,a=0,paint='#d28971'){
   for(let k=0;k<Math.max(1,w/5);k++){const xx=-w*.32+k*2.7;b(xx,H+.45,-.4,1.3,.46,.95,'#b4b1a1');for(let l=0;l<5;l++)b(xx-.42+l*.20,H+.69,-.4,.09,.04,.62,'#71807a')}
   return H;
 }
-function bench(x,z,a=0){const b=local(x,z,a);for(const q of [-.6,.6])b(q,.23,0,.15,.4,.48,'#46574b');b(0,.45,0,1.62,.12,.51,'#ab7547','wood');b(0,.75,-.24,1.62,.28,.09,'#c78c54','wood')}
-function lamp(x,z){box(x,.09,z,.35,.17,.35,'#5b6356');box(x,1.13,z,.10,2.1,.10,'#3e504b');box(x,2.22,z,.34,.4,.34,'#f3d9a1');box(x,2.46,z,.46,.12,.46,'#3c514d')}
+function bench(x,z,a=0){
+  const b=local(x,z,a);
+  for(const q of [-.57,.57]){
+    b(q,.08,.01,.17,.12,.65,'#304443');
+    for(const dz of [-.20,.20]) b(q,.26,dz,.085,.38,.085,'#2e4646');
+    b(q,.42,.02,.14,.08,.64,'#46615a');
+    b(q,.67,-.29,.085,.50,.07,'#304443');
+  }
+  for(let i=0;i<5;i++)b(0,.475,-.21+i*.107,1.76,.075,.09,i%2?'#b67e49':'#cf975b','wood');
+  for(let i=0;i<3;i++)b(0,.64+i*.112,-.30,1.76,.091,.065,i%2?'#a56b44':'#c89055','wood');
+  for(const q of [-.79,.79]){
+    b(q,.57,.16,.055,.24,.055,'#384b47');b(q,.70,-.012,.07,.058,.45,'#475953');
+  }
+}
+function lamp(x,z){
+  const b=local(x,z,0);
+  b(0,.10,0,.36,.19,.36,'#65716a');b(0,.24,0,.24,.16,.24,'#354845');
+  b(0,.56,0,.17,.51,.17,'#273b3c');b(0,1.62,0,.088,1.70,.088,'#34494b');
+  b(0,1,0,.135,.06,.135,'#af9060');b(0,2.38,0,.20,.07,.20,'#a78857');
+  b(0,2.48,0,.36,.105,.36,'#344442');b(0,2.72,0,.31,.40,.31,'#ffdea0');
+  for(const dx of [-.175,.175])for(const dz of [-.175,.175])b(dx,2.72,dz,.035,.43,.035,'#344948');
+  b(0,2.96,0,.48,.08,.48,'#384749');b(0,3.04,0,.35,.08,.35,'#465754');
+  b(0,3.11,0,.21,.08,.21,'#53615a');b(0,3.21,0,.065,.17,.065,'#343c3c');
+}
 function bank(scene){
   pond(scene);
   const canPlant=landscape(scene,box,random);
@@ -133,6 +155,22 @@ function printSign(scene,text,x,y,z,width,height,angle=0,paint='#293e43',back=nu
   const label=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:t,transparent:true,side:T.DoubleSide,depthWrite:false}));
   label.position.set(x,y,z);label.rotation.y=angle;scene.add(label);
 }
+// The two-line Cyrillic lettering and dotted ring are the roof landmark visible from the pond.
+const polytechMark=new Image();
+polytechMark.src=new URL('./assets/roof-polytech.png',import.meta.url).href;
+await polytechMark.decode();
+function roofSign(scene,wing,x,y,z,width,height,angle){
+  const canvas=document.createElement('canvas');canvas.width=420;canvas.height=112;
+  const g=canvas.getContext('2d');
+  if(!wing){g.drawImage(polytechMark,0,0,canvas.width,canvas.height);}
+  else {
+    g.font='900 33px Arial';g.fillStyle='#19282a';g.textAlign='left';
+    g.fillText('ВЫСШАЯ ШКОЛА ПЕЧАТИ',6,49,406);g.fillText('И МЕДИАИНДУСТРИИ',6,91,406);
+  }
+  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;texture.magFilter=T.NearestFilter;
+  const sign=new T.Mesh(new T.PlaneGeometry(width,height),new T.MeshBasicMaterial({map:texture,transparent:true,side:T.DoubleSide,depthWrite:false}));
+  sign.position.set(x,y,z);sign.rotation.y=angle;scene.add(sign);
+}
 function facadeSkin(bays,wing,end=false){
   const c=document.createElement('canvas');c.width=bays*22+26;c.height=8*34+12;
   const g=c.getContext('2d'),w=c.width;
@@ -183,11 +221,15 @@ function university(scene){
     }
     at(-2,roofY+.26,-2.25,1.55,.50,.92,'#a8a99d');
     for(let i=0;i<7;i++)at(-2.61+i*.2,roofY+.52,-2.25,.09,.05,.7,'#68797a');
-    for(const u of [-2.4,-1.2,0,1.2,2.4])at(u,roofY+.62,-.48,.065,1.13,.07,'#536161');
-    at(0,roofY+.52,-.48,5.15,.048,.07,'#536161');
-    printSign(scene,wing?'ШКОЛА ПЕЧАТИ':'МОСКОВСКИЙ ПОЛИТЕХ',cx,roofY+.98,cz-.44,wing?4.7:5.1,.64,angle);
-    if(!wing){const ring=new T.Mesh(new T.TorusGeometry(.44,.108,5,24),new T.MeshLambertMaterial({color:'#526065'}));
-      ring.position.set(cx-3.1,roofY+.93,cz+.32);ring.rotation.y=angle;scene.add(ring)}
+    for(const u of [-3.1,-1.7,-.3,1.1,2.7]){at(u,roofY+.52,-.38,.054,1.02,.054,'#454e4b');at(u,roofY+.18,-.60,.12,.13,.50,'#656b62');}
+    at(-.20,roofY+.44,-.38,6.1,.035,.044,'#495651');
+    roofSign(scene,wing,cx,roofY+1.12,cz-.20,wing?6.0:7.0,wing?1.38:1.83,angle);
+    for(let f=0;f<8;f++){
+      const y=f*1.16+.14;
+      at(0,y,-.015,w,.065,.14,wing?'#b77567':'#e3ac87');
+      at(0,y+.023,.072,w,.027,.02,wing?'#e1ab8d':'#f5cb9a');
+    }
+
   }
   // The lift core has a landing and paired landing doors on all eight storeys.
   for(let f=0;f<8;f++){

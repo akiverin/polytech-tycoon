@@ -9,7 +9,7 @@ public static class CampusGround
     static Material Surface(Shader shader,Texture texture,bool transparent)
     {
         var m=new Material(shader);
-        if(texture!=null)m.mainTexture=texture;
+        if(texture!=null){m.mainTexture=texture;if(texture.height==284)m.SetFloat("_CampusFacade",1);}
         if(transparent){
             m.SetInt("_Src",(int)BlendMode.SrcAlpha);m.SetInt("_Dst",(int)BlendMode.OneMinusSrcAlpha);
             m.SetInt("_Write",0);m.renderQueue=2990;
