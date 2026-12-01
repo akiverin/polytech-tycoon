@@ -126,7 +126,7 @@
       "building": 1, "level": 7,
       "slabs": [{"x":-6.4744,"z":-2.6613,"width":14.08,"depth":7.9,"yaw":-22.3454}, {"x":7,"z":0,"width":14.08,"depth":7.9,"yaw":0}, {"x":0,"z":0,"width":2.25,"depth":7.9,"yaw":0}],
       "rooms": [
-        {"id":"1-7-lib","code":"lib","name":"Библиотека","kind":"library","x":-6.4744,"z":-2.6613,"width":13.65,"depth":7.36,"yaw":-22.3454},
+        {"id":"1-7-lib","code":"lib","name":"Библиотека","kind":"library","x":-7.0108,"z":-2.8818,"width":12.49,"depth":7.36,"yaw":-22.3454},
         {"id":"1-7-reading","shared":"1-7-lib","code":"reading","name":"Читальный зал","kind":"library","x":7.72,"z":0,"width":8.26,"depth":7.36,"yaw":0},
         {"id":"1-7-wc","code":"wc","name":"Санузел","kind":"wc","x":13,"z":2.13,"width":1.86,"depth":3,"yaw":0},
         {"id":"1-7-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.29,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},

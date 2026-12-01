@@ -67,6 +67,12 @@ internal sealed class CohortLift
             structure.Box(new Vector3(x,3.2f,.85f),new Vector3(.14f,6.75f,.2f),"9EB7B2");
             structure.Box(new Vector3(x+.08f,3.2f,.71f),new Vector3(.045f,6.7f,.08f),"D4CDB0");
         }
+        // An open landing runs in front of both cars at the entrance. Marks indicate where
+        // four passengers should wait for each door, without hiding them behind railings.
+        structure.Box(new Vector3(0,-.135f,-1.62f),new Vector3(3.38f,.17f,1.94f),"B9B2A0");
+        structure.Box(new Vector3(0,-.042f,-1.00f),new Vector3(3.37f,.018f,.11f),"DAB46A");
+        for(int row=0;row<2;row++)for(int col=0;col<2;col++)
+            structure.Box(new Vector3(col==0?-.57f:.57f,-.044f,-1.48f-row*.53f),new Vector3(.42f,.016f,.038f),"6D9088");
         for(int level=0;level<3;level++)
         {
             float y=level*Storey;
