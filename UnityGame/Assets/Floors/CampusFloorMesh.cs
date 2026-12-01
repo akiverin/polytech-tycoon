@@ -74,18 +74,35 @@ internal sealed class CampusFloorMesh
 
     void Chair(float x,float z,bool flip=false)
     {
-        Box(x,.32f,z,.30f,.09f,.30f,"657D75");
-        Box(x,.20f,z,.11f,.22f,.13f,"555B56");
-        Box(x,.48f,z+(flip?.13f:-.13f),.31f,.29f,.055f,"729188");
+        float rear=flip?.13f:-.13f;
+        Box(x,.305f,z,.30f,.065f,.29f,"49675E");
+        Box(x,.347f,z-.01f,.284f,.032f,.255f,"839586");
+        for (int side=-1;side<=1;side+=2){
+            float leg=x+side*.115f;
+            Box(leg,.23f,z-rear,.032f,.15f,.038f,"485553");
+            Box(leg,.367f,z+rear,.033f,.418f,.042f,"485553");
+            Box(leg,.242f,z,.038f,.032f,.248f,"5F7066");
+        }
+        Box(x,.52f,z+rear,.285f,.15f,.053f,"56766A");
+        Box(x,.59f,z+rear-.004f,.277f,.024f,.062f,"9AA993");
     }
 
     void Table(float x,float z,float w,float d)
     {
-        Box(x,.63f,z,w,.09f,d,"D8AE78");
-        for (int side=-1;side<=1;side+=2)
-            Box(x+side*(w*.5f-.09f),.38f,z,.075f,.46f,d*.68f,"5A6560");
+        Box(x,.626f,z,w,.071f,d,"946C49");
+        Box(x,.665f,z,w+.009f,.023f,d+.01f,"D5AD76");
+        Box(x,.562f,z,w-.126f,.065f,Mathf.Max(.12f,d-.11f),"887556");
+        for(int side=-1;side<=1;side+=2){
+            float leg=x+side*(w*.5f-.09f);
+            Box(leg,.383f,z,.056f,.409f,Mathf.Min(.125f,d*.4f),"53625A");
+            Box(leg,.186f,z,.068f,.047f,d*.83f,"465650");
+        }
     }
 
+    void Mat(float x,float z,float w,float d,string tint)
+    {
+        Box(x,.162f,z,w,.008f,d,tint);
+    }
     void Books(float x,float z,float w)
     {
         Box(x,.72f,z,w,1.08f,.31f,"987352");
@@ -95,8 +112,11 @@ internal sealed class CampusFloorMesh
             float y=.30f+row*.36f;
             Box(x,y,z-.09f,w+.045f,.055f,.44f,"DBB98B");
             int count=Mathf.Max(1,Mathf.FloorToInt(w/.16f));
-            for (int i=0;i<count;i++)
-                Box(x-w*.5f+.09f+i*.155f,y+.13f,z-.19f,.113f,.19f+.028f*((i+row)%3),.15f,cloth[(i+2*row)%cloth.Length]);
+            for (int i=0;i<count;i++){
+                float xx=x-w*.5f+.09f+i*.155f;
+                Box(xx,y+.13f,z-.19f,.113f,.19f+.028f*((i+row)%3),.15f,cloth[(i+2*row)%cloth.Length]);
+                if((i+row)%3==0)Box(xx,y+.169f,z-.268f,.071f,.020f,.012f,"D7BA83");
+            }
         }
     }
 
@@ -258,6 +278,103 @@ internal sealed class CampusFloorMesh
         if (tier==2) DeskLamp(x-.23f,.67f,z-.06f);
     }
 
+    void SubjectDesk(Studio subject,float x,float z,int upgrades)
+    {
+        const float top=.684f;
+        switch(subject){
+            case Studio.Seminar:
+                // Open atlas, binding, facing-page coastlines and a brass reading lamp.
+                Box(x,top,z,.279f,.022f,.177f,"665541");
+                for(int side=-1;side<=1;side+=2)
+                    Box(x+side*.065f,top+.018f,z,.128f,.017f,.16f,"E8DAB6");
+                Box(x-.062f,top+.03f,z+.015f,.074f,.013f,.047f,"719687");
+                Box(x+.05f,top+.031f,z-.035f,.055f,.012f,.064f,"7D9D89");
+                if(upgrades>0)DeskLamp(x+.21f,top,z+.04f);
+                break;
+            case Studio.Computing:
+                Monitor(x,top,z+.065f,true);
+                Box(x+.185f,top+.024f,z-.114f,.058f,.028f,.086f,"5A6867");
+                if(upgrades>0){
+                    Box(x+.194f,top+.095f,z+.11f,.062f,.068f,.094f,"425D62");
+                    Box(x+.194f,top+.14f,z+.11f,.042f,.025f,.061f,"AAC1B1");
+                }
+                break;
+            case Studio.Print:
+                Box(x,top+.035f,z,.275f,.044f,.2f,"E8D9B6");
+                for(int i=0;i<3;i++)Box(x-.08f+i*.077f,top+.066f,z,.062f,.017f,.14f,
+                    i==0?"459B9D":i==1?"BD6A70":"D29D4D");
+                if(upgrades>0){Box(x+.21f,top+.048f,z,.077f,.086f,.073f,"597F85");Box(x+.21f,top+.104f,z,.068f,.026f,.064f,"E6C795");}
+                break;
+            case Studio.Design:
+                Box(x,top+.02f,z,.257f,.022f,.197f,"AB8F65");
+                Box(x,top+.038f,z,.225f,.014f,.175f,"EADFC9");
+                Box(x-.035f,top+.05f,z,.091f,.016f,.085f,"CF7957");
+                Box(x+.058f,top+.05f,z+.033f,.072f,.016f,.05f,"629A95");
+                if(upgrades>0){
+                    Octagon(x+.19f,top+.048f,z+.045f,.055f,.092f,"83644F");
+                    for(int i=0;i<3;i++)Box(x+.157f+i*.024f,top+.123f+i*.011f,z+.045f,.014f,.119f,.014f,
+                        i==0?"D57C5E":i==1?"668C9D":"DDB879");
+                }
+                break;
+            case Studio.Broadcast:
+                Box(x,top+.021f,z,.278f,.035f,.188f,"405B60");
+                for(int j=0;j<4;j++){
+                    Box(x-.095f+j*.059f,top+.045f,z-.015f,.017f,.012f,.085f,"71918C");
+                    Box(x-.095f+j*.059f,top+.061f,z-.040f+(j%3)*.025f,.029f,.019f,.029f,j==3?"E2A56C":"D5DAC2");
+                }
+                if(upgrades>0){
+                    Octagon(x+.20f,top+.018f,z,.056f,.032f,"556362");
+                    Strut(new Vector3(x+.2f,top+.03f,z),new Vector3(x+.17f,top+.16f,z),.023f,"536367");
+                    Octagon(x+.16f,top+.185f,z,.038f,.084f,"344D56");
+                }
+                break;
+            case Studio.Engineering:
+                Box(x,top+.026f,z,.247f,.035f,.164f,"467767");
+                for(int j=0;j<3;j++){
+                    Box(x-.074f+j*.062f,top+.054f,z+.013f,.033f,.021f,.064f,"384F53");
+                    Box(x-.074f+j*.062f,top+.061f,z-.045f,.025f,.025f,.021f,j==2?"D88350":"C3B779");
+                }
+                if(upgrades>0){Box(x+.185f,top+.092f,z,.122f,.16f,.12f,"B79A67");Box(x+.185f,top+.126f,z-.066f,.077f,.055f,.014f,"8DBEB1");}
+                break;
+        }
+    }
+
+    void FacultyBoard(Studio studio,float x,float z,float width,int equipment)
+    {
+        string accent=Accents[(int)studio];
+        float margin=width*.34f;
+        if(studio==Studio.Design || studio==Studio.Print){
+            for(int i=0;i<3;i++){
+                float sx=x+(i-1)*width*.22f;
+                Box(sx,1.04f,z-.065f,width*.16f,.25f,.017f,"E6DDC5");
+                Box(sx,1.051f,z-.078f,width*.115f,.135f,.015f,i==0?"D88264":i==1?"71A39B":"E2BB73");
+            }
+        }else if(studio==Studio.Broadcast || studio==Studio.Engineering){
+            float old=.995f;
+            for(int i=0;i<8;i++){
+                float height=1.006f+.069f*Mathf.Sin(i*(studio==Studio.Broadcast?1.66f:.86f));
+                float sx=x-margin+i*width*.09f;
+                Strut(new Vector3(sx,old,z-.082f),new Vector3(sx+width*.09f,height,z-.082f),.017f,"E3BC75");
+                old=height;
+            }
+        }else{
+            for(int i=0;i<4;i++){
+                float xx=x+margin*.08f+i*width*.085f;
+                float yy=.98f+i*.045f+(i%2)*.031f;
+                Box(xx,yy,z-.07f,.041f,.041f,.023f,"D5B46C");
+                if(i>0)Strut(new Vector3(xx-width*.085f,yy-.045f+(i%2==0?.031f:-.031f),z-.07f),new Vector3(xx,yy,z-.07f),.013f,"ADC9BB");
+            }
+        }
+        if(equipment>0){
+            Box(x,1.32f,z-.014f,width+.085f,.059f,.083f,"485B5A");
+            Box(x,1.348f,z-.039f,width*.82f,.014f,.052f,"EBCC88");
+        }
+        if(equipment>1){
+            Box(x-margin,1.39f,z-.069f,.22f,.078f,.105f,"445C60");
+            Box(x-margin-.068f,1.39f,z-.13f,.043f,.043f,.019f,accent);
+        }
+    }
+
     void Classroom(CampusRoom r,RoomProgress rec,int floor)
     {
         var studio=Specialty(r,floor);
@@ -274,23 +391,31 @@ internal sealed class CampusFloorMesh
         Box(bx+boardWidth*.18f,1.02f,bz-.051f,.033f,.18f,.014f,chalk);
         Box(bx+boardWidth*.22f,.94f,bz-.051f,.17f,.02f,.014f,chalk);
         Box(bx,.75f,bz-.04f,boardWidth+.10f,.045f,.10f,"CDA676");
+        FacultyBoard(studio,bx,bz,boardWidth,rec.equipment);
         wallIndex=0;
         for (int i=0;i<rec.Seats;i+=2)
         {
             var a=Seat(r,i); var b=Seat(r,i+1);
             float dz=a.z+.34f*Mathf.Min(1,d/3);
             Table((a.x+b.x)*.5f,dz,Mathf.Min(1.07f,w*.38f),Mathf.Min(.42f,d*.14f));
+            Mat((a.x+b.x)*.5f+.026f,dz-.019f,Mathf.Min(1.11f,w*.4f),.51f,"AE9372");
             Chair(a.x,a.z); Chair(b.x,b.z);
-            if (studio==Studio.Computing){
-                Monitor(a.x,.681f,dz+.06f,true); Monitor(b.x,.681f,dz+.06f,false);
-            } else {
-                Box(a.x,.689f,dz,.22f,.023f,.16f,"F5E9D1");
-                Box(a.x,.705f,dz,.012f,.011f,.15f,"C1A985");
-                Box(b.x,.691f,dz,.18f,.026f,.14f,Accents[(int)studio]);
+            SubjectDesk(studio,a.x,dz,rec.equipment);
+            if(studio==Studio.Computing || studio==Studio.Broadcast)SubjectDesk(studio,b.x,dz,rec.equipment);
+            else{
+                Box(b.x,.689f,dz,.19f,.032f,.14f,Accents[(int)studio]);
+                Box(b.x+.006f,.711f,dz-.005f,.146f,.015f,.111f,"E3D8BA");
+                Box(b.x,.722f,dz+.032f,.134f,.014f,.039f,Accents[(int)studio]);
             }
         }
         // Installation alcove at the east corner; instructor uses the west side.
-        Equipment(studio, w*.5f-.46f,back-.32f,rec.interior);
+        Equipment(studio,w*.5f-.46f,back-.32f,rec.interior);
+        // Special equipment fits within the existing teaching alcove, outside its aisle.
+        if(rec.equipment>=2 && w>3.7f){
+            float sx=w*.5f-.365f,sz=back-1.10f;
+            Table(sx,sz,.54f,.392f);
+            SubjectDesk(studio,sx,sz,rec.equipment);
+        }
         if (rec.interior>=1){
             float x=-w*.5f+.19f;
             Octagon(x,.32f,back-.20f,.13f,.28f,"B17D58");
@@ -306,37 +431,116 @@ internal sealed class CampusFloorMesh
         }
     }
 
-    void Canteen(float w,float d,int tier)
+    // The animation and furnishings share these anchors. The centre line provides
+    // an unobstructed aisle from the doorway to the back pair of tables.
+    static readonly Vector2[] lunchLine={
+        new(-.33f,-2.24f),new(.22f,-2.24f),new(.77f,-2.24f),new(1.32f,-2.24f),
+        new(1.75f,-1.86f),new(1.75f,-1.32f),new(1.75f,-.78f),new(1.75f,-.24f)
+    };
+    public static Vector3 DiningTill(CampusRoom room,int counter=0) => room.Local(-.90f,.17f,-2.35f);
+    public static Vector3 DiningQueue(CampusRoom room,int rank)
     {
-        float x=-w*.33f;
-        Box(x,.48f,0,.68f,.65f,d*.68f,"729D89");
-        Box(x,.835f,0,.81f,.08f,d*.7f,"D5C9AE");
-        for (int n=-1;n<=1;n++)
-        {
-            float z=n*d*.23f;
-            Table(w*.16f,z,1.30f,.59f);
-            Chair(w*.16f-.28f,z-.47f); Chair(w*.16f+.28f,z+.47f,true);
-            Octagon(x,.91f,z,.18f,.058f,"AEBDB4");
-            Octagon(x,.95f,z,.139f,.037f,n==0?"CE9469":"BCC378");
-            if (tier>=1){
-                Box(w*.16f,.69f,z,.35f,.036f,.27f,"679387");
-                Octagon(w*.16f-.035f,.721f,z,.092f,.024f,"EEE4C8");
+        var p=lunchLine[Mathf.Clamp(rank,0,lunchLine.Length-1)];
+        return room.Local(p.x,.17f,p.y);
+    }
+    static Vector2 LunchSeat(int i)
+    {
+        int table=i/2;
+        float x=(table%2==0?-.94f:.94f)+(i%2==0?-.29f:.29f);
+        return new Vector2(x,table<2?2.32f:.85f);
+    }
+    public static Vector3 DiningSeat(CampusRoom room,int seat)
+    {
+        var p=LunchSeat(seat);
+        return room.Local(p.x,.17f,p.y);
+    }
+    public static Vector3 DiningSeatApproach(CampusRoom room,int seat)
+    {
+        var p=LunchSeat(seat);
+        return room.Local(p.x,.17f,p.y-.32f);
+    }
+
+    void ServingPot(float x,float z,bool second)
+    {
+        Octagon(x,.91f,z,.176f,.10f,"466563");
+        Octagon(x,.959f,z,.19f,.032f,"D4DECD");
+        Octagon(x,.976f,z,.15f,.019f,second?"79A973":"BF7634");
+        for (int i=0;i<4;i++){
+            float a=(i+.17f)*1.6f;
+            Box(x+.071f*Mathf.Cos(a),.988f,z+.067f*Mathf.Sin(a),.034f,.015f,.033f,second?"D5BC67":"E6AF60");
+        }
+        for(int side=-1;side<=1;side+=2)Box(x+side*.20f,.926f,z,.062f,.034f,.062f,"617C77");
+    }
+
+    void Canteen(CampusRoom r,RoomProgress rec)
+    {
+        float w=r.width,d=r.depth;
+        const float bar=-1.63f;
+        int menu=rec.menu,service=rec.service;
+        // A tiled counter island and hot pass. Its public edge is clear at x=-0.9.
+        Box(bar,.451f,-1.64f,.74f,.57f,2.77f,"487D73");
+        Box(bar,.795f,-1.64f,.84f,.12f,2.82f,"EEE1BD");
+        Box(bar+.377f,.46f,-1.64f,.018f,.35f,2.55f,"376961");
+        for(int i=0;i<10;i++)
+            Box(bar+.389f,.456f,-2.81f+i*.259f,.017f,.35f,.012f,"719181");
+        Box(bar+.397f,.626f,-1.64f,.022f,.027f,2.59f,"C5A361");
+        Box(bar+.397f,.276f,-1.64f,.024f,.044f,2.59f,"D5C39B");
+        Box(bar+.41f,.169f,-1.64f,.12f,.025f,2.85f,"998C76");
+        ServingPot(bar,-1.66f,false);
+        for(int i=0;i<3;i++) {
+            Octagon(bar,.87f+.022f*i,-2.06f,.135f,.026f,"D6D8BF");
+            Box(bar+.08f,.867f+i*.031f,-2.80f,.37f,.032f,.244f,"79988A");
+        }
+        Box(bar,.874f,-2.49f,.31f,.042f,.195f,"3A5454");
+        Strut(new Vector3(bar,.91f,-2.49f),new Vector3(bar-.02f,1.08f,-2.50f),.048f,"586E65");
+        Box(bar,1.105f,-2.50f,.29f,.18f,.064f,"304C50");
+        Box(bar+.01f,1.11f,-2.54f,.24f,.122f,.013f,"97C3A6");
+        // Even the first canteen has a hand-lettered day's menu with dish symbols.
+        float mz=d*.5f-.085f;
+        wallIndex=roomIndex;
+        Box(-.32f,1.23f,mz,1.28f,.47f,.083f,"8F6547");
+        Box(-.32f,1.23f,mz-.057f,1.17f,.38f,.024f,"345E56");
+        for(int i=0;i<3;i++){
+            float xx=-.69f+i*.35f;
+            Box(xx,1.20f,mz-.078f,.16f,.075f,.024f,i>menu?"678475":"EFD1A0");
+            Box(xx,1.26f,mz-.08f,.22f,.032f,.025f,i>menu?"678475":"E3B779");
+            Box(xx-.043f,1.325f,mz-.08f,.028f,.073f,.023f,i>menu?"678475":"E2CB9E");
+        }
+        wallIndex=0;
+        if(menu>0)ServingPot(bar,-1.16f,true);
+        if(menu>1){
+            Box(bar,.9f,-.62f,.47f,.072f,.30f,"D9B184");
+            for(int i=0;i<4;i++){
+                float xx=bar+(i%2-.5f)*.18f,zz=-.62f+(i/2-.5f)*.13f;
+                Octagon(xx,.97f,zz,.07f,.061f,"B26949");Octagon(xx,1.008f,zz,.062f,.027f,"EAC7A5");
             }
         }
-        if (tier>=1) {
-            for (int end=-1;end<=1;end+=2)
-                Box(x+.19f,1.02f,end*d*.22f,.035f,.35f,.035f,"6F817C");
-            Box(x+.17f,1.19f,0,.30f,.038f,d*.46f,"B4CCC2");
+        if(service>0){
+            for(int i=0;i<2;i++)Box(bar+.20f,1.033f,-1.94f+i*1.22f,.033f,.38f,.038f,"546E64");
+            Box(bar+.18f,1.23f,-1.33f,.28f,.045f,1.45f,"A5BEA7");
+            Box(bar+.319f,1.22f,-1.33f,.025f,.034f,1.47f,"CFB57E");
         }
-        if (tier>=2) {
-            float cz=-d*.26f;
-            Box(x,1f,cz,.47f,.24f,.32f,"7D6358");
-            Box(x,1.17f,cz-.04f,.47f,.10f,.40f,"C8BA9E");
-            Octagon(x,1.315f,cz,.115f,.17f,"637D78");
-            Octagon(x-.10f,.944f,cz-.15f,.058f,.10f,"E8DEBD");
-            Box(w*.36f,.56f,d*.4f,.60f,.80f,.37f,"87A69A");
-            Box(w*.36f,.66f,d*.4f-.195f,.49f,.31f,.035f,"B5CABB");
+        if(service>1){
+            Box(-1.73f,.56f,-3.29f,.59f,.74f,.39f,"8B5546");
+            Box(-1.73f,.96f,-3.29f,.59f,.073f,.43f,"D1AF87");
+            Box(-1.73f,1.065f,-3.29f,.317f,.15f,.25f,"3D625D");
+            Octagon(-1.73f,1.22f,-3.29f,.109f,.17f,"AD8051");
         }
+        for(int i=0;i<rec.DiningSeats;i+=2){
+            var left=LunchSeat(i);var right=LunchSeat(i+1);
+            float x=(left.x+right.x)*.5f,z=left.y+.35f;
+            Table(x,z,.99f,.49f);
+            Box(x,.687f,z,.16f,.020f,.32f,"8C4B3B");
+            Box(x,.74f,z+.07f,.095f,.084f,.09f,"98B3A1");
+            Box(x,.81f,z+.07f,.057f,.069f,.049f,"D5CCA9");
+            Chair(left.x,left.y);Chair(right.x,right.y);
+        }
+        for(int i=0;i<lunchLine.Length;i++){
+            var p=lunchLine[i];Mat(p.x,p.y,.17f,.035f,"B79564");
+        }
+        // Floor inlay divides the serving lane from the sunlit lunch tables.
+        Mat(0,.27f,w-.23f,.025f,"6C9181");
+        Mat(0,.33f,w-.23f,.014f,"DFBD87");
     }
 
     void Washroom(float w,float d,int tier)
@@ -390,25 +594,46 @@ internal sealed class CampusFloorMesh
         }
     }
 
-    void Library(CampusRoom r,int tier)
+    void Library(CampusRoom r,RoomProgress rec)
     {
         float w=r.width,d=r.depth;
-        bool reading=r.code=="reading";
-        int rows=reading?1:2;
-        for(int bank=-1;bank<=1;bank++) {
-            float x=bank*w*.31f;
-            for(int j=0;j<rows;j++) Books(x,(j+.18f)*d*.30f,w*.20f);
-            float z=-d*.28f;
-            Table(x,z,1.85f,.65f);
-            Chair(x-.45f,z-.5f); Chair(x+.45f,z-.5f);
-            Box(x+.39f,.704f,z,.28f,.065f,.19f,"8B7663");
-            if(tier>=1) DeskLamp(x-.12f,.68f,z);
-            if(tier>=2 && (bank==0 || reading)) Monitor(x+.39f,.68f,z+.08f,true);
+        bool digital=r.x<0; // Wing at the pond-side chevron's left end.
+        if(digital){
+            for(int row=0;row<2;row++)for(int col=0;col<2;col++){
+                float x=(col-.5f)*w*.40f,z=(row==0?-1:1)*d*.26f;
+                float desk=Mathf.Min(2.40f,w*.28f);
+                Table(x,z,desk,.69f);
+                for(int seat=-1;seat<=1;seat+=2){
+                    float sx=x+seat*desk*.245f;
+                    Chair(sx,z-.52f);Monitor(sx,.68f,z+.04f,true);
+                    if(rec.equipment>0)Box(sx+.24f,.72f,z,.092f,.063f,.11f,"52666A");
+                }
+                if(rec.interior>0)DeskLamp(x,.68f,z+.12f);
+            }
+            if(rec.equipment>1)Equipment(Studio.Computing,-w*.43f,d*.38f,0);
+            wallIndex=roomIndex;
+            for(int i=-1;i<=1;i++)Window(i*w*.27f,d*.5f-.069f,1.58f);
+            wallIndex=0;
+            Mat(0,0,w*.78f,.21f,"89A89B");
+            return;
         }
-        if(tier>=1 && reading) Books(w*.34f,d*.33f,w*.16f);
-        if(tier>=2 && !reading) Books(-w*.41f,-d*.05f,w*.10f);
+        // Banks run on either side of a through-aisle. Keep a low foreground profile.
+        for(int i=0;i<3;i++)for(int j=0;j<2;j++){
+            float x=(i-1)*w*.26f,z=(j==0?.23f:-.22f)*d;
+            float span=w*.18f;
+            Books(x,z,span);
+            for(int s=-1;s<=1;s+=2)Box(x+s*(span*.5f-.042f),.72f,z-.05f,.075f,1.12f,.39f,"785839");
+            Box(x,1.274f,z-.02f,span+.11f,.058f,.43f,"BC8959");
+            Box(x,1.309f,z,span*.21f,.035f,.09f,"C7A261");
+        }
+        if(rec.interior>0){
+            Table(-w*.36f,-d*.40f,1.14f,.48f);DeskLamp(-w*.36f,.68f,-d*.40f);
+        }
+        if(rec.equipment>0){
+            Table(w*.34f,-d*.41f,1.1f,.45f);Monitor(w*.34f,.68f,-d*.41f,true);
+        }
+        Mat(0,0,w*.81f,.45f,"8CA393");Mat(0,.205f,w*.81f,.027f,"CFAD76");
     }
-
     void Elevator(float w,float d,int level)
     {
         float z=-d*.12f;
@@ -425,6 +650,28 @@ internal sealed class CampusFloorMesh
         for (int i=0;i<level;i++)
             Box((i%4-1.5f)*.055f,1.37f-i/4*.056f,z-.346f,.034f,.037f,.014f,"EACE8B");
         Box(0,.77f,z-.37f,w*.68f,.05f,.07f,"C4C8B5");
+    }
+
+    void ServiceImprovements(CampusRoom r,RoomProgress rec)
+    {
+        if(rec.equipment==0)return;
+        float w=r.width,d=r.depth;
+        if(r.kind=="wc"){
+            // Wall-mounted fittings leave the turning space in front of the basins open.
+            float x=w*.445f,z=-d*.24f;
+            Box(x,.86f,z-.21f,.09f,.225f,.173f,"6C968D");
+            Box(x-.05f,.812f,z-.21f,.025f,.055f,.095f,"D3D7C5");
+            if(rec.equipment>=2){
+                Box(x,.93f,z+.26f,.12f,.29f,.22f,"C6D9CB");
+                Box(x-.073f,.818f,z+.26f,.024f,.070f,.15f,"607F79");
+            }
+        }else if(r.kind=="cloak"){
+            float x=-w*.32f,z=-d*.39f;
+            Box(x,.52f,z,.51f,.68f,.36f,"836647");
+            Box(x,.891f,z,.566f,.063f,.42f,"C9A975");
+            Box(x,.985f,z,.21f,.129f,.16f,"4C6565");
+            if(rec.equipment>=2)Monitor(x,.922f,z,true);
+        }
     }
 
     void Fixtures(CampusRoom r,RoomProgress rec,int floor)
@@ -446,11 +693,12 @@ internal sealed class CampusFloorMesh
         }
         switch(r.kind){
             case "class": Classroom(r,rec,floor); break;
-            case "library": Library(r,rec.interior); break;
-            case "canteen": Canteen(w,d,rec.interior); break;
+            case "library": Library(r,rec); break;
+            case "canteen": Canteen(r,rec); break;
             case "wc": Washroom(w,d,rec.interior); break;
             case "cloak": Cloakroom(w,d,rec.interior); break;
         }
+        ServiceImprovements(r,rec);
     }
 
     void Window(float x,float z,float width)
@@ -466,7 +714,7 @@ internal sealed class CampusFloorMesh
     {
         float w=r.width,d=r.depth;
         float doorSide=r.kind=="lift"?1:DoorSide(r);
-        string plaster=opened?"E6DDC5":"D2CBB9";
+        string plaster=opened?"E7D7B5":"C8C5B7";
         string accent=r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
         bool sideDoor=SideDoor(r);
         float span=sideDoor?d:w;
@@ -494,6 +742,11 @@ internal sealed class CampusFloorMesh
         }
         float rear=d*.5f-.068f;
         if(r.kind=="class"){
+            // A two-tone chair rail gives each department its own colour at eye level.
+            if(!sideDoor && doorSide<0 && opened){
+                Box(0,.60f,rear+.047f,w-.10f,.55f,.041f,accent);
+                Box(0,.882f,rear+.034f,w-.09f,.033f,.066f,"C8B283");
+            }
             float pane=Mathf.Min(.65f,w*.14f),dx=w*.39f;
             for(int side=-1;side<=1;side+=2)
                 Window(side*dx,rear,pane);
@@ -517,8 +770,8 @@ internal sealed class CampusFloorMesh
         float w=r.width,d=r.depth;
         bool tile=r.kind=="wc" || r.kind=="canteen" || r.kind=="lift" ||
             (r.kind=="class" && Specialty(r,floor)==Studio.Engineering);
-        string surface=opened?(tile?"C1C8B5":tier>0?"DAB88F":"D4B899"):"C6C1AE";
-        string seam=opened?(tile?"ACB7A8":"C5A687"):"B9B49F";
+        string surface=opened?(tile?"BDCCBB":tier>0?"DAB589":"D6B38C"):"C5C3B5";
+        string seam=opened?(tile?"A0B2A4":"C19D75"):"B9B9AB";
         Box(0,.139f,0,w-.12f,.03f,d-.12f,surface);
         for (float z=-d*.5f+.64f;z<d*.5f-.15f;z+=.67f)
             Box(0,.156f,z,w-.19f,.006f,.018f,seam);
