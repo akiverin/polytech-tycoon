@@ -1,16 +1,16 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-internal sealed class CohortJourney
+internal sealed partial class CohortJourney
 {
-    enum Phase { Entrance, Boarding, Ascent, ToClass, Leaving, Filling, Ready }
+    enum Phase { Entrance, Boarding, Ascent, ToClass, Leaving, Filling, Lunch, Ready }
     sealed class Walker
     {
         public CampusActor actor;
         public readonly List<Vector3> path = new List<Vector3>(10);
         public int next, finalPose;
         public float delay;
-        public bool visible;
+        public bool visible, carrying;
         public Vector3 Position => actor.transform.position;
         public void Route(Vector3 origin,float wait,bool show=true,int pose=4)
         {
@@ -39,12 +39,12 @@ internal sealed class CohortJourney
             if(next>=path.Count)
             {
                 if(finalPose<0){visible=false;actor.gameObject.SetActive(false);}
-                else actor.SetPose(finalPose,(int)(animation*(finalPose==5?1.4f:2f)));
+                else actor.SetPose(finalPose,(int)(animation*(finalPose==5 || finalPose==6?1.4f:2f)));
                 return true;
             }
             float side=Vector3.Dot(camera.transform.right,delta),along=Vector3.Dot(camera.transform.forward,delta);
             int row=Mathf.Abs(side)>Mathf.Abs(along)?(side>=0?3:1):(along>=0?2:0);
-            actor.SetPose(row,(int)(animation*8.2f));
+            actor.SetPose(carrying?7:row,(int)(animation*8.2f),carrying && side<0);
             return false;
         }
     }
@@ -55,10 +55,12 @@ internal sealed class CohortJourney
     readonly Transform root;
     readonly Walker[] students=new Walker[AcademicState.GroupSize];
     readonly FloorPlan plan;
-    readonly CampusRoom room, lift;
+    readonly CampusRoom room;
+    readonly CampusRoom[] lifts;
+    readonly AcademicState state;
     readonly int doorSide;
     readonly bool stem;
-    CohortLift cab;
+    readonly CohortLift[] cabs=new CohortLift[2];
     Phase phase;
     Vector3 focus;
     float elapsed, animation;
@@ -77,6 +79,7 @@ internal sealed class CohortJourney
                 case Phase.Boarding:return "Посадка в лифт";
                 case Phase.Ascent:return "Лифт · этаж "+(1+Mathf.RoundToInt(2*RideHeight()/(2*CohortLift.Storey)));
                 case Phase.ToClass:return "Группа идёт в аудиторию "+room.code;
+                case Phase.Lunch:return DiningStatus;
                 case Phase.Leaving:return "Занятие окончено";
                 case Phase.Filling:return "Студенты занимают места";
                 default: return SeatCount+" за партами · "+(students.Length-attended-SeatCount)+" у двери";
@@ -86,16 +89,17 @@ internal sealed class CohortJourney
     int SeatCount => Mathf.Min(students.Length-attended,seats);
 
     public CohortJourney(CampusWorld world, Material material, FloorPlan plan, CampusRoom room,
-                         RoomProgress progress,int attended,bool firstArrival,bool follow)
+                         RoomProgress progress,AcademicState state,bool firstArrival,bool follow)
     {
         this.world=world; this.material=material; this.plan=plan; this.room=room;
-        this.attended=attended; seats=progress.Seats; presented=follow;
-        lift=System.Array.Find(plan.rooms,r=>r.kind=="lift");
+        this.state=state;this.attended=state.attended; seats=progress.Seats; presented=follow;
+        lifts=System.Array.FindAll(plan.rooms,r=>r.kind=="lift");
         doorSide=CampusFloorMesh.DoorSide(room);
         stem=plan.building==2 && room.z < -4;
         root=new GameObject("Группа 01 · "+room.code).transform;
         for(int i=0;i<students.Length;i++)
             students[i]=new Walker{actor=CampusSprites.Student(root,i,Vector3.zero,1.08f)};
+        if(state.diningMask!=0 && BeginLunch(true))return;
         if(firstArrival)Entrance();
         else if(follow)WalkFromLift();
         else Settle();
@@ -118,9 +122,14 @@ internal sealed class CohortJourney
     }
     public void Dispose()
     {
-        if(cab!=null)cab.Dispose();
+        ReleaseCars();
         root.gameObject.SetActive(false);
         Object.Destroy(root.gameObject);
+    }
+
+    void ReleaseCars()
+    {
+        for(int i=0;i<cabs.Length;i++)if(cabs[i]!=null){cabs[i].Dispose();cabs[i]=null;}
     }
 
     void Entrance()
@@ -142,15 +151,14 @@ internal sealed class CohortJourney
 
     static Vector3 CabPlace(int i)
     {
-        return CohortLift.Origin+new Vector3((i%4-1.5f)*.64f,.085f,i/4==0?.33f:-.31f);
+        return CohortLift.Origin+new Vector3((i/4==0?-1.03f:1.03f)+(i%2==0?-.32f:.32f),.085f,i%4<2?.36f:-.28f);
     }
 
     void Board()
     {
         Change(Phase.Boarding); Layers(0);
         if(presented)world.ShowExterior(false);
-        cab=new CohortLift(root,material);
-        cab.Pose(0,1);
+        for(int i=0;i<cabs.Length;i++){cabs[i]=new CohortLift(root,material,i);cabs[i].Pose(0,1);}
         Shot(CohortLift.Origin+new Vector3(-.5f,1.58f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
         CampusSound.Play("door");
         for(int i=0;i<students.Length;i++)
@@ -158,8 +166,7 @@ internal sealed class CohortJourney
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.04f;
             int order=Mathf.Max(0,i-attended);
             var place=CabPlace(order);
-            w.Route(CohortLift.Origin+new Vector3(-3.55f+(order%2)*.55f,.08f,-.78f-(order/2)*.4f),order*.16f,i>=attended);
-            w.path.Add(CohortLift.Origin+new Vector3(-1.65f,.08f,-.72f));
+            w.Route(CohortLift.Origin+new Vector3(place.x-CohortLift.Origin.x,.08f,-2.20f-(order%4/2)*.60f),(order%4)*.26f,i>=attended);
             w.path.Add(new Vector3(place.x,place.y,CohortLift.Origin.z-.78f));
             w.path.Add(place);
         }
@@ -170,7 +177,7 @@ internal sealed class CohortJourney
     {
         float height=RideHeight();
         float open=elapsed<.5f?1-Mathf.Clamp01(elapsed/.42f):Mathf.Clamp01((elapsed-2.95f)/.42f);
-        cab.Pose(height,open);
+        foreach(var cab in cabs)cab.Pose(height,open);
         for(int i=attended;i<students.Length;i++)
         {
             var w=students[i];w.actor.transform.position=CabPlace(i-attended)+Vector3.up*height;
@@ -179,8 +186,8 @@ internal sealed class CohortJourney
         Shot(CohortLift.Origin+new Vector3(-.47f,1.5f+height*.86f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
     }
 
-    Vector3 LiftThreshold=>lift==null?new Vector3(0,Ground,0):lift.Local(0,Ground,.31f);
-    Vector3 HallAtLift=>new Vector3(LiftThreshold.x,Ground,0);
+    Vector3 LiftDoor(int index)=>lifts[Mathf.Min(index/4,lifts.Length-1)].Local(0,Ground,.31f);
+    Vector3 LiftHall(int index)=>new Vector3(LiftDoor(index).x,Ground,0);
     Vector3 AtDoor(float x,float distance,float y=Ground)
     {
         if(stem)return room.Local(doorSide*(room.width*.5f+distance),y,x);
@@ -217,18 +224,19 @@ internal sealed class CohortJourney
     void WalkFromLift()
     {
         Change(Phase.ToClass); Layers(0);
-        if(cab!=null) { cab.Dispose(); cab=null; }
+        ReleaseCars();
         if(presented)world.ShowExterior(false);
-        var origin=LiftThreshold;
-        Shot(origin+Vector3.up*.48f,Mathf.Max(3.1f,3.45f/world.Cam.aspect),0,49);
+        var bankCenter=(LiftDoor(0)+LiftDoor(7))*.5f;
+        Shot(bankCenter+Vector3.up*.48f,Mathf.Max(3.1f,3.45f/world.Cam.aspect),0,49);
         for(int i=0;i<students.Length;i++)
         {
             var w=students[i];w.actor.transform.localScale=Vector3.one*1.08f;
-            w.Route(origin,Mathf.Max(0,i-attended)*.26f,i>=attended);
+            int order=Mathf.Max(0,i-attended);
+            w.Route(LiftDoor(order),(order%4)*.24f+(order/4)*.10f,i>=attended);
             if(i<attended)continue;
             // Hide each sprite behind the lift threshold until their turn to step out.
-            w.actor.gameObject.SetActive(i==attended);
-            w.path.Add(HallAtLift);
+            w.actor.gameObject.SetActive(i>=attended && order%4==0);
+            w.path.Add(LiftHall(order));
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
             if(i-attended<SeatCount)w.path.Add(HallAtDoor);
             ToDestination(w,i);
@@ -238,18 +246,19 @@ internal sealed class CohortJourney
     void Settle()
     {
         Change(Phase.Ready); Layers(0);
-        if(cab!=null) { cab.Dispose(); cab=null; }
+        ReleaseCars();
         for(int i=0;i<students.Length;i++)
         {
             int position=i-attended;bool seated=position>=0 && position<SeatCount;
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.08f;
-            w.Route(position<0?LiftThreshold:seated?Seat(position,.17f):Queue(position-SeatCount),
+            w.Route(position<0?LiftDoor(i):seated?Seat(position,.17f):Queue(position-SeatCount),
                     0,position>=0,seated?5:4);
             w.Step(0,world.Cam,animation+i);
         }
     }
     public void Finish()
     {
+        if(DiningActive){fastLunch=!fastLunch;return;}
         Settle();
         if(presented) { world.ShowExterior(false); ClassroomShot(); }
     }
@@ -275,6 +284,7 @@ internal sealed class CohortJourney
 
     public void Dismiss(int nextAttended)
     {
+        if(state.diningMask!=0 && BeginLunch(false))return;
         int before=attended, leaving=SeatCount;
         Change(Phase.Leaving);
         for(int i=before;i<before+leaving;i++)
@@ -284,7 +294,7 @@ internal sealed class CohortJourney
             if(stem)w.path.Add(room.Local(0,Ground,0));
             w.path.Add(AtDoor(0,-.13f));w.path.Add(HallAtDoor);
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
-            w.path.Add(HallAtLift);w.path.Add(LiftThreshold);
+            w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));
         }
         attended=nextAttended;
         if(attended>0)
@@ -328,6 +338,9 @@ internal sealed class CohortJourney
     public bool Tick(float dt)
     {
         animation+=dt; elapsed+=dt;
+        if(DiningActive){TickLunch(Mathf.Min(dt*(fastLunch?3:1),.3f));return false;}
+        string activity=phase==Phase.Ascent || phase==Phase.Boarding ? "Едет на лифте" : phase==Phase.Entrance ? "Идёт на первую пару" : "Идёт по коридору";
+        foreach(var w in students)w.actor.Activity=phase==Phase.Ready && w.next>=w.path.Count ? (w.finalPose==5?"На занятии":"Ждёт у аудитории") : activity;
         if(phase==Phase.Ascent)
         {
             Ride();

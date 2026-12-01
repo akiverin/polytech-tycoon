@@ -22,6 +22,7 @@ public sealed class CampusFloors : MonoBehaviour
     bool possibleTap, seenFirstArrival;
     string notice="";
     RoomProgress lesson;
+    float nextAutoLesson;
     GUIStyle text, bold;
     static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
@@ -46,12 +47,17 @@ public sealed class CampusFloors : MonoBehaviour
     float Height => Screen.height / scale;
     static string Money(long n) => n.ToString("N0",Russian);
 
-    public void Enter(int building)
+    void PrepareFloorResources()
     {
-        if(building!=1 && building!=2) return;
         if(!world)world=GetComponent<CampusWorld>();
         if(catalog==null)catalog=JsonUtility.FromJson<CampusPlans>(Resources.Load<TextAsset>("Plans/CampusFloors").text);
         if(!material)material=CampusFloorMesh.CreateMaterial();
+    }
+
+    public void Enter(int building)
+    {
+        if(building!=1 && building!=2)return;
+        PrepareFloorResources();
         world.ShowExterior(false);
         SetFloor(building,3);
     }
@@ -90,6 +96,7 @@ public sealed class CampusFloors : MonoBehaviour
         geometry=stage.AddComponent<MeshFilter>();
         geometry.sharedMesh=new CampusFloorMesh().Build(plan,State,chosen);
         stage.AddComponent<MeshRenderer>().sharedMaterial=material;
+        stage.AddComponent<CampusFloorLife>().Populate(plan,State);
         var classroom=System.Array.Find(plan.rooms,r=>r.Key==State.assigned && r.kind=="class");
         if(journey!=null)journey.Show(journey.OnPlan(plan));
         foreach(var room in plan.rooms)
@@ -99,6 +106,7 @@ public sealed class CampusFloors : MonoBehaviour
             if(record==null || record.instructor<0)continue;
             var teacher=CampusSprites.Student(stage.transform,record.instructor+6,
                 room.Local(-room.width*.34f,.17f,room.depth*.35f),1.08f);
+            teacher.IsStudent=false;
             teacher.name=AcademicState.Faculty[record.instructor];
             teacher.SetPose(4,0);
             if(room==classroom)instructor=teacher;
@@ -112,7 +120,7 @@ public sealed class CampusFloors : MonoBehaviour
             if(first)seenFirstArrival=true;
             bool cinematic=journey!=null || first;
             if(journey!=null)journey.Dispose();
-            journey=new CohortJourney(world,material,plan,classroom,progress,State.attended,first,cinematic);
+            journey=new CohortJourney(world,material,plan,classroom,progress,State,first,cinematic);
             journey.Show(true);
             if(cinematic){chosen=classroom;menu=Flyout.None;possibleTap=false;}
         }
@@ -121,14 +129,25 @@ public sealed class CampusFloors : MonoBehaviour
 
     void DrawJourneyGUI()
     {
-        float w=Mathf.Min(Width-64,328);
-        var bar=new Rect((Width-44-w)*.5f,14,w,36);
+        bool dining=journey.DiningActive;
+        float w=Mathf.Max(205,Mathf.Min(Width-67,dining?395:328));
+        var bar=new Rect(10,12,w,dining?58:36);
         Plate(bar,Navy);
-        Label(new Rect(bar.x+10,bar.y+2,w-87,31),MotionStatus,12,true,false,Cream);
-        if(Button(new Rect(bar.xMax-77,bar.y+5,71,26),"Пропустить"))
-        {
-            journey.Finish();
-            possibleTap=false;
+        if(dining){
+            Label(new Rect(bar.x+10,bar.y+3,w-94,17),"ПЕРЕМЕНА  /  СТОЛОВАЯ",10,true,false,new Color32(246,205,127,255));
+            Label(new Rect(bar.x+10,bar.y+18,w-88,17),journey.DiningStatus,12,true,false,Cream);
+            Label(new Rect(bar.x+10,bar.y+35,w-84,18),journey.DiningTakings,12,false,false,Cream);
+            if(Button(new Rect(bar.xMax-77,bar.y+5,70,23),journey.FastLunch?"Скорость ×3":"Скорость ×1"))journey.Finish();
+            if(Button(new Rect(bar.xMax-77,bar.y+31,70,22),"Столовая")){
+                chosen=chosen==journey.DiningHall?null:journey.DiningHall;
+                CampusSound.Play("tap");
+            }
+            if(chosen==journey.DiningHall)DrawCard();
+        }else{
+            Label(new Rect(bar.x+10,bar.y+2,w-87,31),MotionStatus,12,true,false,Cream);
+            if(Button(new Rect(bar.xMax-77,bar.y+5,71,26),"Пропустить")){
+                journey.Finish();possibleTap=false;
+            }
         }
     }
 
@@ -152,30 +171,77 @@ public sealed class CampusFloors : MonoBehaviour
         if(material){Destroy(material.mainTexture);Destroy(material);}
     }
 
+    void ResumeUnattendedCampus()
+    {
+        if(journey!=null || string.IsNullOrEmpty(State.assigned))return;
+        var record=State.Get(State.assigned);
+        if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0))return;
+        PrepareFloorResources();
+        foreach(var floor in catalog.floors){
+            var room=System.Array.Find(floor.rooms,r=>r.id==record.id);
+            if(room==null)continue;
+            journey=new CohortJourney(world,material,floor,room,record,State,false,false);
+            journey.Show(false);break;
+        }
+    }
+
+    void TickAcademicDay()
+    {
+        ResumeUnattendedCampus();
+        if(journey!=null){
+            bool lunchWasOpen=journey.DiningActive;
+            journey.Tick(Time.deltaTime);
+            if(lunchWasOpen && !journey.DiningActive && IsInside && journey.OnPlan(plan)){
+                chosen=System.Array.Find(plan.rooms,r=>r.Key==journey.RoomId);
+                notice=journey.LastLunch;noticeUntil=Time.unscaledTime+4f;
+            }
+        }
+        if(lesson!=null && Time.unscaledTime>=reqHoldTill){
+            var finished=lesson;lesson=null;
+            notice=State.Teach(finished);
+            if(journey!=null && journey.RoomId==finished.id)
+                journey.Dismiss(State.attended);
+            if(IsInside && journey!=null && journey.OnPlan(plan))CampusSound.Play("bell");
+            if(plan!=null && plan.building==1 && plan.level==3 && State.Get("1-3-service")==null)
+                notice+="   ·   Откройте столовую к перемене";
+            noticeUntil=Time.unscaledTime+4.5f;
+            if(IsInside)Rebuild();
+            nextAutoLesson=Time.unscaledTime+12;
+        }
+        if(lesson!=null || journey==null || !journey.Settled)return;
+        var active=State.Get(journey.RoomId);
+        if(active==null || active.id!=State.assigned || !State.CanAutoTeach(active)){
+            nextAutoLesson=0;return;
+        }
+        if(nextAutoLesson==0)nextAutoLesson=Time.unscaledTime+12;
+        if(Time.unscaledTime<nextAutoLesson)return;
+        lesson=active;reqHoldTill=Time.unscaledTime+1.5f;nextAutoLesson=0;
+        if(IsInside && journey.OnPlan(plan))CampusSound.Play("bell");
+    }
+
     void Update()
     {
-        if(CampusOptions.Blocked){possibleTap=false;return;}
+        if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
         if(RankingVisible){
             possibleTap=false;
             if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
             return;
         }
-        if(journey!=null)journey.Tick(Time.deltaTime);
-        if(lesson!=null && Time.unscaledTime>=reqHoldTill)
-        {
-            var finished=lesson;lesson=null;
-            notice=State.Teach(finished);
-            if(journey!=null && journey.RoomId==finished.id)
-                journey.Dismiss(State.attended);
-            CampusSound.Play("bell");
-            noticeUntil=Time.unscaledTime+3.4f;
-            if(IsInside)Rebuild();
-        }
+        TickAcademicDay();
         if(!IsInside)return;
         if(instructor)instructor.SetPose(4,(int)(Time.time*1.65f));
         if(InTransit)
         {
-            possibleTap=false;
+            if(Input.GetMouseButtonDown(0)){
+                press=Input.mousePosition;
+                float guiY=(Screen.height-press.y)/Mathf.Max(.1f,scale);
+                possibleTap=Input.touchCount<2 && guiY>76 &&
+                    !(journey.DiningActive && chosen==journey.DiningHall && guiY>panelTop && press.x/Mathf.Max(.1f,scale)<panelWidth+14);
+            }
+            if(possibleTap && Input.GetMouseButtonUp(0)){
+                possibleTap=false;Vector2 end=Input.mousePosition;
+                if((end-press).sqrMagnitude<100*scale*scale)CampusStudentCards.TryPick(world.Cam,end);
+            }
             if(Input.GetKeyDown(KeyCode.Escape))journey.Finish();
             return;
         }
@@ -193,7 +259,7 @@ public sealed class CampusFloors : MonoBehaviour
         if((cursor-press).sqrMagnitude>100*scale*scale)possibleTap=false;
         if(!possibleTap||!Input.GetMouseButtonUp(0))return;
         possibleTap=false;
-        if(AboveControls(cursor))return;
+        if(AboveControls(cursor) || CampusStudentCards.TryPick(world.Cam,cursor))return;
         var ray=world.Cam.ScreenPointToRay(cursor);
         if(!new Plane(Vector3.up,-.17f).Raycast(ray,out var distance))return;
         var hit=ray.GetPoint(distance);
@@ -208,7 +274,7 @@ public sealed class CampusFloors : MonoBehaviour
 
     public bool AboveControls(Vector2 pos)
     {
-        if(scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
+        if(CampusStudentCards.Opened || scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
         if(y<55 || y>Height-47)return true;
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;

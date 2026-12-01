@@ -54,11 +54,12 @@ internal sealed class CohortLift
         }
     }
 
-    internal CohortLift(Transform parent, Material material)
+    internal CohortLift(Transform parent, Material material,int bank)
     {
         shaft = new GameObject("Лифт · разрез");
         shaft.transform.SetParent(parent,false);
-        shaft.transform.position = Origin;
+        shaft.transform.position = Origin + Vector3.right * (bank==0?-1.03f:1.03f);
+        shaft.transform.localScale = new Vector3(.61f,1,1);
         var structure = new Panels();
         structure.Box(new Vector3(0,3.15f,1.05f),new Vector3(3.35f,6.65f,.2f),"586E71");
         foreach(float x in new[]{-1.6f,1.6f})
@@ -69,6 +70,7 @@ internal sealed class CohortLift
         for(int level=0;level<3;level++)
         {
             float y=level*Storey;
+            if(bank==0){
             structure.Box(new Vector3(-2.87f,y-.11f,-.2f),new Vector3(2.6f,.2f,2.25f),"B9AE98");
             structure.Box(new Vector3(-2.89f,y+.77f,.81f),new Vector3(2.57f,1.55f,.15f),"D9C9A8");
             structure.Box(new Vector3(-2.8f,y+.66f,.69f),new Vector3(2.58f,.12f,.1f),"7A9991");
@@ -78,6 +80,7 @@ internal sealed class CohortLift
             for(int j=0;j<15;j++)
                 if(digits[level][j]=='1')
                     structure.Box(new Vector3(-2.12f+j%3*.065f,y+1.265f-j/3*.067f,.60f),new Vector3(.059f,.059f,.035f),"F4D084");
+            }
         }
         structure.Build(shaft.transform,"Направляющие и этажные площадки",material,meshes);
         var cabin = new Panels();
@@ -88,6 +91,8 @@ internal sealed class CohortLift
         cabin.Box(new Vector3(0,1.59f,-.62f),new Vector3(1.7f,.045f,.055f),"F9DB91");
         foreach(float x in new[]{-1.49f,1.49f})
             cabin.Box(new Vector3(x,.79f,.24f),new Vector3(.09f,1.55f,1.05f),"738B85");
+        // Amber/teal four-place identifier, visible at the boarding platform.
+        for(int i=0;i<4;i++)cabin.Box(new Vector3(-.29f+i*.192f,1.71f,-.66f),new Vector3(.115f,.060f,.04f),bank==0?"F6CC77":"80DFCF");
         car = cabin.Build(shaft.transform,"Кабина",material,meshes);
         var door=new Panels();
         foreach(float edge in new[]{-.47f,.47f})
