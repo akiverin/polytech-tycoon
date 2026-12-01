@@ -27,13 +27,25 @@ public static class CampusSprites
 public sealed class CampusActor : MonoBehaviour
 {
     SpriteRenderer display;
+    static Material pixelInk;
     int look;
-    internal void Init(int style){display=GetComponent<SpriteRenderer>();look=style;SetPose(4,0);}
+    internal void Init(int style){
+        display=GetComponent<SpriteRenderer>();
+        if(!pixelInk)pixelInk=new Material(Resources.Load<Shader>("Shaders/StudentPixel"));
+        display.sharedMaterial=pixelInk;
+        display.spriteSortPoint=SpriteSortPoint.Pivot;
+        look=style;SetPose(4,0);
+    }
     public void SetPose(int row,int frame,bool flip=false){
         display.sprite=CampusSprites.Frame(look,row,frame);
         display.flipX=flip;
     }
     void LateUpdate(){
-        if(CampusWorld.ActiveCamera)transform.rotation=CampusWorld.ActiveCamera.transform.rotation;
+        var cam=CampusWorld.ActiveCamera;
+        if(!cam)return;
+        // An upright sprite writes the depth of its head and feet separately.
+        transform.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
+        var size=transform.localScale.x;
+        transform.localScale=new Vector3(size,size/Mathf.Max(.53f,cam.transform.up.y),size);
     }
 }

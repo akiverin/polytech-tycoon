@@ -10,11 +10,10 @@ public sealed class CampusWorld : MonoBehaviour
     Vector3 focus;
     float yaw,pitch;
     Vector2 press,previous;
-    bool dragging,rotating,multi,help,allowPick;
+    bool dragging,rotating,multi,allowPick;
     int previousTouches, firstFinger, secondFinger;
     Vector2 lastA,lastB;
-    GUIStyle text,small,button;
-    static readonly Color paper=new Color32(255,244,218,255),ink=new Color32(43,65,57,255);
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot(){
         if(!FindFirstObjectByType<CampusWorld>())new GameObject("Polytech Tycoon").AddComponent<CampusWorld>();
@@ -24,6 +23,9 @@ public sealed class CampusWorld : MonoBehaviour
         Typeface=Resources.Load<Font>("Fonts/PTSans-Regular");
         Application.targetFrameRate=45;QualitySettings.vSyncCount=0;QualitySettings.antiAliasing=0;
         var view=new GameObject("Камера кампуса");Cam=view.AddComponent<Camera>();view.tag="MainCamera";ActiveCamera=Cam;
+        view.AddComponent<AudioListener>();
+        gameObject.AddComponent<CampusOptions>();
+        gameObject.AddComponent<CampusSound>();
         Cam.orthographic=true;Cam.nearClipPlane=.1f;Cam.farClipPlane=350;Cam.clearFlags=CameraClearFlags.SolidColor;
         Cam.allowHDR=false;Cam.allowMSAA=false;Cam.transparencySortMode=TransparencySortMode.Orthographic;
         exterior=new GameObject("Осенний кампус").transform;CampusGround.Build(exterior);
@@ -43,7 +45,7 @@ public sealed class CampusWorld : MonoBehaviour
     public void ShowExterior(bool visible)
     {
         // The walking schedule keeps running while the player inspects a classroom.
-        Cam.cullingMask=visible?(1<<8):1;help=false;
+        Cam.cullingMask=visible?(1<<8):1;CampusSound.SetLocation(!visible);
         Cam.backgroundColor=visible?new Color32(179,188,153,255):new Color32(224,215,193,255);
         if(visible)Home();
     }
@@ -62,15 +64,18 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void Anchor(Vector2 before,Vector2 after,float zoom,float turn){
         var at=Ground(before);Cam.orthographicSize=Mathf.Clamp(Cam.orthographicSize*zoom,2.3f,Mathf.Max(67,48/Cam.aspect));
-        yaw+=turn;ApplyCamera();focus+=at-Ground(after);
+        if(CampusOptions.Rotate)yaw+=turn*CampusOptions.Sensitivity;ApplyCamera();focus+=at-Ground(after);
         focus.x=Mathf.Clamp(focus.x,-55,55);focus.z=Mathf.Clamp(focus.z,-50,60);ApplyCamera();
     }
-    bool Hud(Vector2 p)=>p.y<65 || p.y>Screen.height-60 || help;
+    bool Hud(Vector2 p){
+        float s=CampusOptions.InterfaceScale;
+        return p.y<63*s || p.y>Screen.height-63*s || (floors.IsInside && floors.AboveControls(p));
+    }
     void Begin(Vector2 p){press=previous=p;dragging=false;allowPick=!Hud(p);}
     void Drag(Vector2 p){
-        if(!allowPick && !floors.IsInside)return;
-        if((p-press).sqrMagnitude>20)dragging=true;
-        if(dragging){if(rotating)Anchor(previous,previous,1,(previous.x-p.x)*.32f);else Anchor(previous,p,1,0);}
+        if(!allowPick)return;
+        if((p-press).sqrMagnitude>20*CampusOptions.PixelRatio*CampusOptions.PixelRatio)dragging=true;
+        if(dragging){if(rotating)Anchor(previous,previous,1,(previous.x-p.x)*.32f/CampusOptions.PixelRatio);else Anchor(previous,previous+(p-previous)*CampusOptions.Sensitivity,1,0);}
         previous=p;
     }
     void End(Vector2 p){
@@ -79,6 +84,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void Update(){
         int n=Input.touchCount;
+        if(!floors || CampusOptions.Blocked || floors.RankingVisible || floors.InTransit){allowPick=false;previousTouches=n;return;}
         if(n>=2){
             var a=Input.GetTouch(0);var b=Input.GetTouch(1);
             if(a.fingerId>b.fingerId){var temp=a;a=b;b=temp;}
@@ -105,47 +111,44 @@ public sealed class CampusWorld : MonoBehaviour
             if(Input.GetMouseButton(0)||Input.GetMouseButton(1))Drag(p);
             if(Input.GetMouseButtonUp(0))End(p);
             float wheel=Input.mouseScrollDelta.y;
-            if(Mathf.Abs(wheel)>.001f)Anchor(p,p,Mathf.Exp(-Mathf.Clamp(wheel,-4,4)*.13f),0);
+            if(Mathf.Abs(wheel)>.001f)Anchor(p,p,Mathf.Exp(-Mathf.Clamp(wheel,-4,4)*.13f*CampusOptions.Sensitivity),0);
         }
         previousTouches=n;
-        if(!floors.IsInside && Input.GetKeyDown(KeyCode.Escape)){if(help)help=false;else Home();}
+        if(!floors.IsInside && Input.GetKeyDown(KeyCode.Escape))Home();
     }
-    static void Plate(Rect r,Color color){
-        var prev=GUI.color;GUI.color=ink;GUI.DrawTexture(new Rect(r.x+1,r.y+2,r.width,r.height),Texture2D.whiteTexture);
-        GUI.DrawTexture(r,Texture2D.whiteTexture);GUI.color=color;GUI.DrawTexture(new Rect(r.x+1,r.y+1,r.width-2,r.height-2),Texture2D.whiteTexture);GUI.color=prev;
-    }
-    bool Button(Rect r,string caption){
-        Plate(r,paper);return GUI.Button(r,caption,button);
-    }
-    void Pin(Vector3 loc,string caption,int id,float width){
-        var p=Cam.WorldToScreenPoint(loc);if(p.z<0||p.y<58||p.y>Screen.height-58)return;
-        if(Button(new Rect(p.x-width/2,Screen.height-p.y-19,width,21),caption))floors.Enter(id);
-    }
-    void OnGUI(){
-        if(!floors||floors.IsInside)return;
-        if(text==null){
-            text=new GUIStyle(GUI.skin.label){font=Typeface,fontStyle=FontStyle.Bold,fontSize=14,padding=new RectOffset(0,0,0,0)};
-            text.normal.textColor=ink;
-            small=new GUIStyle(text){fontStyle=FontStyle.Normal,fontSize=11};
-            button=new GUIStyle(small){alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold};
+    void Pin(Vector3 position,string caption,int id,float width,float scale)
+    {
+        var p=Cam.WorldToScreenPoint(position)/scale;
+        float y=Screen.height/scale-p.y;
+        if(p.z<=0 || y<68 || y>Screen.height/scale-65)return;
+        var r=new Rect(p.x-width/2,y-22,width,26);
+        if(CampusUI.Button(r,caption,id==1?CampusUI.Green:CampusUI.Ink,CampusUI.Cream,13)){
+            CampusSound.Play("tap");floors.Enter(id);
         }
-        var w=Screen.width;var h=Screen.height;
-        Plate(new Rect(12,12,151,43),paper);GUI.Label(new Rect(22,16,136,18),"Polytech Tycoon",text);
-        GUI.Label(new Rect(22,35,138,16),floors.Role,small);
-        Plate(new Rect(w-105,12,93,30),paper);
-        GUI.Label(new Rect(w-99,13,81,27),floors.Balance.ToString("N0")+" ₽",button);
-        if(Cam.orthographicSize>7.5f){
-            Pin(new Vector3(-.6f,9.85f,4),"Корпус I",1,65);
-            Pin(new Vector3(-2,5.1f,20),"Корпус II",2,69);
+    }
+    void OnGUI()
+    {
+        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked)return;
+        float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
+        var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
+        float brand=w<480?153:188;
+        CampusUI.Fill(new Rect(11,11,brand,46),CampusUI.Ink,9);
+        CampusUI.Fill(new Rect(11,18,3,31),CampusUI.Gold,1);
+        CampusUI.Label(new Rect(22,12,brand-16,23),"Polytech Tycoon",17,CampusUI.Cream,true);
+        CampusUI.Label(new Rect(22,35,brand-16,15),floors.Role,11,CampusUI.Soft);
+        var funds=new Rect(w-177,11,122,36);
+        CampusUI.Fill(funds,CampusUI.Cream,9);
+        CampusUI.Label(funds,floors.Treasury.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽",15,CampusUI.Ink,true,TextAnchor.MiddleCenter);
+        if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
+            Pin(new Vector3(-.6f,9.85f,4),"I  ·  Корпус",1,88,s);
+            Pin(new Vector3(-2,5.1f,20),"II  ·  Корпус",2,92,s);
         }
-        if(Button(new Rect(12,h-44,103,30),"Набережная"))Waterfront();
-        if(Button(new Rect(122,h-44,70,30),"Кампус"))Home();
-        if(Button(new Rect(w-47,h-44,32,30),"?"))help=!help;
-        if(help){
-            var r=new Rect(w-249,h-138,234,84);Plate(r,paper);
-            GUI.Label(new Rect(r.x+9,r.y+6,219,39),"Перетаскивание — обзор. Щипок или колесо — масштаб. Два пальца или Shift — поворот.",small);
-            if(Button(new Rect(r.x+8,r.y+48,115,26),"Авторы графики") && !string.IsNullOrEmpty(Application.absoluteURL))
-                Application.OpenURL(new System.Uri(new System.Uri(Application.absoluteURL),"ArtCredits.txt").ToString());
-        }
+        float bw=Mathf.Min(440,w-22),bx=(w-bw)/2,by=h-51;
+        CampusUI.Fill(new Rect(bx,by,bw,40),CampusUI.Ink,11);
+        float first=bw*.24f,second=bw*.33f;
+        if(CampusUI.Button(new Rect(bx+4,by+4,first-5,32),"Кампус",CampusUI.Green,CampusUI.Cream,13)){Home();CampusSound.Play("tap");}
+        if(CampusUI.Button(new Rect(bx+first,by+4,second,32),"Набережная",CampusUI.Ink,CampusUI.Cream,13)){Waterfront();CampusSound.Play("tap");}
+        if(CampusUI.Button(new Rect(bx+first+second,by+4,bw-first-second-4,32),"Ур. "+floors.UniversityLevel+"   ·   Топ "+floors.UniversityRank,CampusUI.Ink,CampusUI.Gold,13))floors.ToggleRanking();
+        GUI.matrix=previousMatrix;
     }
 }

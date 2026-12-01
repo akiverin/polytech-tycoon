@@ -8,14 +8,27 @@ Shader "Polytech/FloorInk"
         {
             Cull Off
             CGPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #include "UnityCG.cginc"
-            struct App { float4 vertex : POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
-            struct Vary { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
+            struct App { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 architecture : TEXCOORD1; fixed4 color : COLOR; };
+            struct Vary { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float2 wall : TEXCOORD1; fixed4 color : COLOR; };
             sampler2D _MainTex;
-            Vary vert(App v) { Vary o; o.pos=UnityObjectToClipPos(v.vertex); o.uv=v.uv; o.color=v.color; return o; }
-            fixed4 frag(Vary v) : SV_Target { return fixed4(v.color.rgb * tex2D(_MainTex, v.uv).rgb,1); }
+            float _CampusWallHeights[64];
+            int _CampusCutaways;
+            Vary vert(App v) {
+                Vary o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;o.color=v.color;
+                o.wall=float2(v.architecture.x,mul(unity_ObjectToWorld,v.vertex).y);
+                return o;
+            }
+            fixed4 frag(Vary v) : SV_Target {
+                if(_CampusCutaways!=0 && v.wall.x>.5){
+                    int index=clamp((int)(v.wall.x+.5)-1,0,63);
+                    clip(_CampusWallHeights[index]-v.wall.y);
+                }
+                return fixed4(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
+            }
             ENDCG
         }
     }

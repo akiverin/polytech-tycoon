@@ -8,6 +8,8 @@ internal sealed class CampusFloorMesh
 {
     readonly List<Vector3> vertices = new List<Vector3>();
     readonly List<Vector2> uv = new List<Vector2>();
+    readonly List<Vector2> architectural = new();
+    int wallIndex,roomIndex;
     readonly List<Color32> colors = new List<Color32>();
     readonly List<int> indices = new List<int>();
     static readonly Dictionary<string,Color> Palette = new Dictionary<string,Color>();
@@ -44,7 +46,13 @@ internal sealed class CampusFloorMesh
         int n=vertices.Count;
         vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
         uv.Add(Vector2.zero); uv.Add(new Vector2(w,0)); uv.Add(new Vector2(w,h)); uv.Add(new Vector2(0,h));
-        for (int i=0;i<4;i++) colors.Add(color);
+        // The room's tall wall, including its window frame, is lowered as one piece.
+        int cutIndex=0;
+        if(wallIndex>0){
+            var local=Quaternion.Inverse(section.Rotation)*((a+b+c+d)*.25f-section.Position);
+            if(Mathf.Abs(local.z-section.depth*.5f)<.22f)cutIndex=wallIndex;
+        }
+        for (int i=0;i<4;i++) {colors.Add(color);architectural.Add(new Vector2(cutIndex,0));}
         indices.Add(n); indices.Add(n+2); indices.Add(n+1); indices.Add(n); indices.Add(n+3); indices.Add(n+2);
     }
 
@@ -258,6 +266,7 @@ internal sealed class CampusFloorMesh
         // Keep the doorway and the center aisle open even when the rear wall faces the hall.
         float bx=!SideDoor(r) && DoorSide(r)>0 ? w*.29f : 0;
         float bz=back-.075f;
+        wallIndex=roomIndex;
         Box(bx,1.025f,bz,boardWidth+.065f,.54f,.055f,"A18661");
         Box(bx,1.025f,bz-.034f,boardWidth,.49f,.026f,rec.interior>=2?"DEE5D8":"456761");
         string chalk=rec.interior>=2?"738E89":"D0D9BE";
@@ -265,6 +274,7 @@ internal sealed class CampusFloorMesh
         Box(bx+boardWidth*.18f,1.02f,bz-.051f,.033f,.18f,.014f,chalk);
         Box(bx+boardWidth*.22f,.94f,bz-.051f,.17f,.02f,.014f,chalk);
         Box(bx,.75f,bz-.04f,boardWidth+.10f,.045f,.10f,"CDA676");
+        wallIndex=0;
         for (int i=0;i<rec.Seats;i+=2)
         {
             var a=Seat(r,i); var b=Seat(r,i+1);
@@ -529,18 +539,21 @@ internal sealed class CampusFloorMesh
             Box(0,-.25f,0,s.width,.44f,s.depth,"A77560");
             Box(0,-.015f,0,s.width-.04f,.09f,s.depth-.04f,"DBC8A3");
         }
-        foreach(var r in plan.rooms){
+        for(int i=0;i<plan.rooms.Length;i++){
+            var r=plan.rooms[i];
             section=r;
             var rec=state.Get(r.Key);
             bool opened=rec!=null || r.kind=="lift";
             Box(0,.082f,0,r.width,.091f,r.depth,r==selected?"D99842":"AC997F");
             Flooring(r,opened,rec==null?0:rec.interior,plan.level);
+            roomIndex=wallIndex=i+1;
             Walls(r,opened,plan.level);
+            wallIndex=0;
             Fixtures(r,rec,plan.level);
         }
         var mesh=new Mesh {name="План "+plan.building+" / "+plan.level};
         if(vertices.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
-        mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();
+        mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,architectural);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();
         return mesh;
     }
 }

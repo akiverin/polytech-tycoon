@@ -126,3 +126,11 @@ The four original Polytech Tycoon student illustrations in concepts/campus-map/a
 ## Interface typeface
 
 PT Sans by ParaType, provided under the SIL Open Font License 1.1. The license accompanies the font in Assets/Resources/Fonts/OFL.txt and the web build in FontLicense.txt. [PT Sans source](https://github.com/google/fonts/tree/main/ofl/ptsans)
+
+## Music and campus sounds
+
+“Peacefull Ville” by Bobjt, 2023 version. CC0. https://opengameart.org/content/peacefull-ville
+
+“Forget Me Not” by Kistol, looped version. CC0. https://opengameart.org/content/forget-me-not
+
+The interface, door, lift and class bell sound effects were synthesised for Polytech Tycoon.

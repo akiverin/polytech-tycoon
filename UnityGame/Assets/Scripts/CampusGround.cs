@@ -46,6 +46,7 @@ public static class CampusGround
             AddMesh(parent,m.name,m,Surface(shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear));
         }
         AddPark(parent,shader);
+        CampusWayfinding.Build(parent,shader);
     }
     [System.Serializable] class Plant {public float x,y,h;public int k;public bool flip;}
     [System.Serializable] class Grove {public Plant[] plants;}

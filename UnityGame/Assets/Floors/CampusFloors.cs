@@ -23,9 +23,6 @@ public sealed class CampusFloors : MonoBehaviour
     string notice="";
     RoomProgress lesson;
     GUIStyle text, bold;
-    readonly Color paper=new Color32(255,244,218,255), ink=new Color32(46,66,59,255),
-        edge=new Color32(106,111,85,255), muted=new Color32(114,112,89,255),
-        active=new Color32(52,88,72,255), straw=new Color32(243,212,141,255);
     static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
     public bool IsInside => plan!=null;
@@ -124,10 +121,10 @@ public sealed class CampusFloors : MonoBehaviour
 
     void DrawJourneyGUI()
     {
-        float w=Mathf.Min(Width-24,328);
-        var bar=new Rect((Width-w)*.5f,14,w,36);
-        Plate(bar,paper);
-        Label(new Rect(bar.x+10,bar.y+2,w-87,31),MotionStatus,12,true);
+        float w=Mathf.Min(Width-64,328);
+        var bar=new Rect((Width-44-w)*.5f,14,w,36);
+        Plate(bar,Navy);
+        Label(new Rect(bar.x+10,bar.y+2,w-87,31),MotionStatus,12,true,false,Cream);
         if(Button(new Rect(bar.xMax-77,bar.y+5,71,26),"Пропустить"))
         {
             journey.Finish();
@@ -142,6 +139,12 @@ public sealed class CampusFloors : MonoBehaviour
         world.Frame(room.Position+Vector3.up*.42f,Mathf.Max(4.0f,Mathf.Min(9.4f,(room.width*.5f+2.5f)/world.Cam.aspect)),0,51);
     }
 
+    void LateUpdate()
+    {
+        if(journey!=null && journey.OnPlan(plan))journey.ShowSightlines(world.Cam);
+        else Shader.SetGlobalInt("_CampusCutaways",0);
+    }
+
     void OnDestroy()
     {
         if(journey!=null)journey.Dispose();
@@ -151,7 +154,12 @@ public sealed class CampusFloors : MonoBehaviour
 
     void Update()
     {
-        if(CampusOptions.Blocked || RankingVisible){possibleTap=false;return;}
+        if(CampusOptions.Blocked){possibleTap=false;return;}
+        if(RankingVisible){
+            possibleTap=false;
+            if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
+            return;
+        }
         if(journey!=null)journey.Tick(Time.deltaTime);
         if(lesson!=null && Time.unscaledTime>=reqHoldTill)
         {
@@ -227,7 +235,7 @@ public sealed class CampusFloors : MonoBehaviour
     void Skin()
     {
         if(text!=null)return;
-        text=new GUIStyle(GUI.skin.label) {font=CampusWorld.Typeface,alignment=TextAnchor.MiddleLeft,
+        text=new GUIStyle(GUI.skin.label) {font=CampusWorld.Typeface,alignment=TextAnchor.MiddleLeft,wordWrap=false,
             clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
         bold=new GUIStyle(text) {fontStyle=FontStyle.Bold};
     }
@@ -389,7 +397,7 @@ public sealed class CampusFloors : MonoBehaviour
             status=r.kind=="wc"?"Требуется строительство":"Помещение закрыто";
             detail=cost<0?"Сначала откройте аудиторию 1301":r.Key==AcademicState.FirstRoom?"Группа 01  ·  8 студентов  ·  Е. Волкова":"В бюджете "+Money(Balance)+" ₽";
         }else if(classroom){
-            status=rec.Seats+" мест   ·   Интерьер "+(rec.interior+1)+"/3   ·   "+(rec.instructor<0?"Нет преподавателя":AcademicState.Faculty[rec.instructor]);
+            status="Места  "+rec.Seats+"     ·     Интерьер  "+(rec.interior+1)+" / 3";
             detail=!string.IsNullOrEmpty(MotionStatus) && rec.id==State.assigned?MotionStatus:"За ближайшую пару   +"+Price(State.NextPayout(rec));
         }else{
             status="Уровень оснащения "+(rec.interior+1)+" / 3";
@@ -400,7 +408,7 @@ public sealed class CampusFloors : MonoBehaviour
         y=panel.y+81;
         if(rec==null){
             if(cost>=0 && Button(new Rect(x,y,w,27),(r.kind=="wc"?"Построить":"Открыть")+"  ·  "+Price(cost),true,State.money>=cost && !InTransit))
-            {if(State.Open(plan,r)){CampusSound.Play("buy");Rebuild();}}
+            {if(State.Open(plan,r)){CampusSound.Play("buy");Select(r);}}
             return;
         }
         bool manage=allowed && lesson==null && !InTransit;

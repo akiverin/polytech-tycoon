@@ -209,7 +209,7 @@ internal sealed class CohortJourney
             if(stem)w.path.Add(room.Local(0,Ground,0));
             w.path.Add(BehindChair(position,true));w.path.Add(BehindChair(position,false));
             w.path.Add(Seat(position,Ground));
-            w.path.Add(Seat(position,.32f)); w.finalPose=5;
+            w.path.Add(Seat(position,.17f)); w.finalPose=5;
         }
         else w.path.Add(Queue(position-SeatCount));
     }
@@ -243,7 +243,7 @@ internal sealed class CohortJourney
         {
             int position=i-attended;bool seated=position>=0 && position<SeatCount;
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.08f;
-            w.Route(position<0?LiftThreshold:seated?Seat(position,.32f):Queue(position-SeatCount),
+            w.Route(position<0?LiftThreshold:seated?Seat(position,.17f):Queue(position-SeatCount),
                     0,position>=0,seated?5:4);
             w.Step(0,world.Cam,animation+i);
         }
@@ -256,6 +256,7 @@ internal sealed class CohortJourney
     void ClassroomShot()
     {
         var center=Vector3.Lerp(room.Position,AtDoor(.6f,.37f),.30f)+Vector3.up*.45f;
+        center+=new Vector3(world.Cam.aspect>1?-.82f:0,0,-.32f);
         Shot(center,Mathf.Max(3.65f,3.65f/world.Cam.aspect),0,51);
     }
 
@@ -295,6 +296,33 @@ internal sealed class CohortJourney
                 ToDestination(w,i);
             }
         }
+    }
+
+    // One threshold per room keeps the whole obstructing wall and its trim together.
+    readonly float[] wallHeights=new float[64];
+    public void ShowSightlines(Camera camera)
+    {
+        Vector3 towardCamera=-camera.transform.forward;
+        for(int i=0;i<plan.rooms.Length && i<wallHeights.Length;i++){
+            var r=plan.rooms[i];
+            var inverse=Quaternion.Inverse(r.Rotation);
+            var ray=inverse*towardCamera;
+            bool blocked=false;
+            if(Mathf.Abs(ray.z)>.02f){
+                foreach(var student in students){
+                    if(!student.visible || !student.actor.gameObject.activeInHierarchy || student.actor.gameObject.layer!=0)continue;
+                    var foot=inverse*(student.Position-r.Position);
+                    float t=(r.depth*.5f-foot.z)/ray.z;
+                    if(t>0 && foot.y+ray.y*t<1.58f && Mathf.Abs(foot.x+ray.x*t)<r.width*.5f+.18f){
+                        blocked=true;break;
+                    }
+                }
+            }
+            if(wallHeights[i]==0)wallHeights[i]=1.7f;
+            wallHeights[i]=Mathf.MoveTowards(wallHeights[i],blocked?.38f:1.7f,Time.unscaledDeltaTime*8);
+        }
+        Shader.SetGlobalFloatArray("_CampusWallHeights",wallHeights);
+        Shader.SetGlobalInt("_CampusCutaways",1);
     }
 
     public bool Tick(float dt)
