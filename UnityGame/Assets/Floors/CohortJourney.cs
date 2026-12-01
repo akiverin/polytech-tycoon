@@ -1,0 +1,328 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+internal sealed class CohortJourney
+{
+    enum Phase { Entrance, Boarding, Ascent, ToClass, Leaving, Filling, Ready }
+    sealed class Walker
+    {
+        public CampusActor actor;
+        public readonly List<Vector3> path = new List<Vector3>(10);
+        public int next, finalPose;
+        public float delay;
+        public bool visible;
+        public Vector3 Position => actor.transform.position;
+        public void Route(Vector3 origin,float wait,bool show=true,int pose=4)
+        {
+            actor.transform.position=origin; visible=show;
+            actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;
+        }
+        public bool Step(float dt,Camera camera,float animation)
+        {
+            if(!visible)return true;
+            if(delay>0){delay-=dt;actor.SetPose(4,(int)(animation*1.6f));return false;}
+            Vector3 delta=Vector3.zero;
+            float travel=dt*3.1f;
+            while(next<path.Count)
+            {
+                var old=Position; var target=path[next];
+                var remaining=target-old; float distance=remaining.magnitude;
+                if(distance>travel)
+                {
+                    if(travel>0) delta=remaining;
+                    actor.transform.position=Vector3.MoveTowards(old,target,travel);
+                    break;
+                }
+                if(distance>.0001f)delta=remaining;
+                actor.transform.position=target; travel-=distance; next++;
+            }
+            if(next>=path.Count)
+            {
+                if(finalPose<0){visible=false;actor.gameObject.SetActive(false);}
+                else actor.SetPose(finalPose,(int)(animation*(finalPose==5?1.4f:2f)));
+                return true;
+            }
+            float side=Vector3.Dot(camera.transform.right,delta),along=Vector3.Dot(camera.transform.forward,delta);
+            int row=Mathf.Abs(side)>Mathf.Abs(along)?(side>=0?3:1):(along>=0?2:0);
+            actor.SetPose(row,(int)(animation*8.2f));
+            return false;
+        }
+    }
+
+    const float Ground=.17f;
+    readonly CampusWorld world;
+    readonly Material material;
+    readonly Transform root;
+    readonly Walker[] students=new Walker[AcademicState.GroupSize];
+    readonly FloorPlan plan;
+    readonly CampusRoom room, lift;
+    readonly int doorSide;
+    readonly bool stem;
+    CohortLift cab;
+    Phase phase;
+    Vector3 focus;
+    float elapsed, animation;
+    int attended, seats;
+    bool presented;
+    public string RoomId => room.Key;
+    public bool Settled => phase==Phase.Ready;
+    public bool OnPlan(FloorPlan other) => other==plan;
+    public string Status
+    {
+        get
+        {
+            switch(phase)
+            {
+                case Phase.Entrance:return "Группа 01 входит в корпус";
+                case Phase.Boarding:return "Посадка в лифт";
+                case Phase.Ascent:return "Лифт · этаж "+(1+Mathf.RoundToInt(2*RideHeight()/(2*CohortLift.Storey)));
+                case Phase.ToClass:return "Группа идёт в аудиторию "+room.code;
+                case Phase.Leaving:return "Занятие окончено";
+                case Phase.Filling:return "Студенты занимают места";
+                default: return SeatCount+" за партами · "+(students.Length-attended-SeatCount)+" у двери";
+            }
+        }
+    }
+    int SeatCount => Mathf.Min(students.Length-attended,seats);
+
+    public CohortJourney(CampusWorld world, Material material, FloorPlan plan, CampusRoom room,
+                         RoomProgress progress,int attended,bool firstArrival,bool follow)
+    {
+        this.world=world; this.material=material; this.plan=plan; this.room=room;
+        this.attended=attended; seats=progress.Seats; presented=follow;
+        lift=System.Array.Find(plan.rooms,r=>r.kind=="lift");
+        doorSide=CampusFloorMesh.DoorSide(room);
+        stem=plan.building==2 && room.z < -4;
+        root=new GameObject("Группа 01 · "+room.code).transform;
+        for(int i=0;i<students.Length;i++)
+            students[i]=new Walker{actor=CampusSprites.Student(root,i,Vector3.zero,1.08f)};
+        if(firstArrival)Entrance();
+        else if(follow)WalkFromLift();
+        else Settle();
+    }
+
+    void Change(Phase next){phase=next;elapsed=0;}
+    void Shot(Vector3 target,float size,float yaw,float pitch)
+    {
+        focus=target;
+        if(presented)world.Frame(target,size,yaw,pitch);
+    }
+    void Layers(int layer)
+    {
+        foreach(var student in students)student.actor.gameObject.layer=layer;
+    }
+    public void Show(bool value)
+    {
+        presented=value;
+        root.gameObject.SetActive(value);
+    }
+    public void Dispose()
+    {
+        if(cab!=null)cab.Dispose();
+        root.gameObject.SetActive(false);
+        Object.Destroy(root.gameObject);
+    }
+
+    void Entrance()
+    {
+        Change(Phase.Entrance); Layers(8);
+        if(presented) world.ShowExterior(true);
+        Shot(new Vector3(-1.5f,1.05f,-.2f),Mathf.Max(3.55f,4.4f/world.Cam.aspect),13,24);
+        for(int i=0;i<students.Length;i++)
+        {
+            float lane=i%2==0?-.44f:.35f;
+            var w=students[i]; w.actor.transform.localScale=Vector3.one*1.48f;
+            w.Route(new Vector3(-2.2f+lane,.13f,-3.3f-(i/2)*.62f),i*.19f,true,-1);
+            w.path.Add(new Vector3(-.72f+lane,.16f,-.1f));
+            w.path.Add(new Vector3(-.72f+lane,.48f,.94f));
+            w.path.Add(new Vector3(-.72f+lane,.54f,1.99f));
+        }
+    }
+
+    static Vector3 CabPlace(int i)
+    {
+        return CohortLift.Origin+new Vector3((i%4-1.5f)*.64f,.085f,i/4==0?.33f:-.31f);
+    }
+
+    void Board()
+    {
+        Change(Phase.Boarding); Layers(0);
+        if(presented)world.ShowExterior(false);
+        cab=new CohortLift(root,material);
+        cab.Pose(0,1);
+        Shot(CohortLift.Origin+new Vector3(-.5f,1.58f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
+        CampusSound.Play("door");
+        for(int i=0;i<students.Length;i++)
+        {
+            var w=students[i]; w.actor.transform.localScale=Vector3.one*1.04f;
+            var place=CabPlace(i);
+            w.Route(CohortLift.Origin+new Vector3(-3.55f+(i%2)*.55f,.08f,-.78f-(i/2)*.4f),i*.16f);
+            w.path.Add(CohortLift.Origin+new Vector3(-1.65f,.08f,-.72f));
+            w.path.Add(new Vector3(place.x,place.y,CohortLift.Origin.z-.78f));
+            w.path.Add(place);
+        }
+    }
+
+    float RideHeight()=>Mathf.SmoothStep(0,2*CohortLift.Storey,Mathf.InverseLerp(.42f,2.95f,elapsed));
+    void Ride()
+    {
+        float height=RideHeight();
+        float open=elapsed<.5f?1-Mathf.Clamp01(elapsed/.42f):Mathf.Clamp01((elapsed-2.95f)/.42f);
+        cab.Pose(height,open);
+        for(int i=0;i<students.Length;i++)
+        {
+            var w=students[i];w.actor.transform.position=CabPlace(i)+Vector3.up*height;
+            w.actor.SetPose(4,(int)(animation*1.7f+i));
+        }
+        Shot(CohortLift.Origin+new Vector3(-.47f,1.5f+height*.86f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
+    }
+
+    Vector3 LiftThreshold=>lift==null?new Vector3(0,Ground,0):lift.Local(0,Ground,.31f);
+    Vector3 HallAtLift=>new Vector3(LiftThreshold.x,Ground,0);
+    Vector3 AtDoor(float x,float distance,float y=Ground)
+    {
+        if(stem)return room.Local(doorSide*(room.width*.5f+distance),y,x);
+        return room.Local(x,y,doorSide*(room.depth*.5f+distance));
+    }
+    Vector3 HallAtDoor=>stem?new Vector3(0,Ground,room.z):AtDoor(0,.63f);
+    Vector3 Queue(int index)=>AtDoor((index+.55f)*.52f,.37f+(index%2)*.08f);
+    Vector3 Seat(int i,float y)
+    {
+        var local=CampusFloorMesh.Seat(room,i);
+        return room.Local(local.x,y,local.z);
+    }
+    Vector3 Aisle(int i)
+    {
+        var local=CampusFloorMesh.Seat(room,i);
+        return stem?room.Local(local.x,Ground,0):room.Local(0,Ground,local.z);
+    }
+
+    void ToDestination(Walker w,int i)
+    {
+        int position=i-attended;
+        if(position<SeatCount)
+        {
+            w.path.Add(AtDoor(0,.13f)); w.path.Add(AtDoor(0,-.18f));
+            w.path.Add(Aisle(position)); w.path.Add(Seat(position,Ground));
+            w.path.Add(Seat(position,.32f)); w.finalPose=5;
+        }
+        else w.path.Add(Queue(position-SeatCount));
+    }
+
+    void WalkFromLift()
+    {
+        Change(Phase.ToClass); Layers(0);
+        if(cab!=null) { cab.Dispose(); cab=null; }
+        if(presented)world.ShowExterior(false);
+        var origin=LiftThreshold;
+        Shot(origin+Vector3.up*.48f,Mathf.Max(3.1f,3.45f/world.Cam.aspect),0,49);
+        for(int i=0;i<students.Length;i++)
+        {
+            var w=students[i];w.actor.transform.localScale=Vector3.one*1.08f;
+            w.Route(origin,i*.26f,i>=attended);
+            if(i<attended)continue;
+            // Hide each sprite behind the lift threshold until their turn to step out.
+            w.actor.gameObject.SetActive(i==attended);
+            w.path.Add(HallAtLift);
+            if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
+            w.path.Add(HallAtDoor); ToDestination(w,i);
+        }
+    }
+
+    void Settle()
+    {
+        Change(Phase.Ready); Layers(0);
+        if(cab!=null) { cab.Dispose(); cab=null; }
+        for(int i=0;i<students.Length;i++)
+        {
+            int position=i-attended;bool seated=position>=0 && position<SeatCount;
+            var w=students[i]; w.actor.transform.localScale=Vector3.one*1.08f;
+            w.Route(position<0?LiftThreshold:seated?Seat(position,.32f):Queue(position-SeatCount),
+                    0,position>=0,seated?5:4);
+            w.Step(0,world.Cam,animation+i);
+        }
+    }
+    public void Finish()
+    {
+        Settle();
+        if(presented) { world.ShowExterior(false); ClassroomShot(); }
+    }
+    void ClassroomShot()
+    {
+        var center=Vector3.Lerp(room.Position,AtDoor(.6f,.37f),.30f)+Vector3.up*.45f;
+        Shot(center,Mathf.Max(3.65f,3.65f/world.Cam.aspect),0,51);
+    }
+
+    public void Capacity(int newSeats)
+    {
+        if(newSeats==seats)return;
+        int previous=SeatCount;seats=newSeats;
+        if(phase!=Phase.Ready||previous==SeatCount)return;
+        Change(Phase.Filling);
+        for(int i=attended+previous;i<students.Length;i++)
+        {
+            var w=students[i];w.Route(w.Position,.12f*(i-attended-previous));
+            ToDestination(w,i);
+        }
+    }
+
+    public void Dismiss(int nextAttended)
+    {
+        int before=attended, leaving=SeatCount;
+        Change(Phase.Leaving);
+        for(int i=before;i<before+leaving;i++)
+        {
+            var w=students[i];w.Route(w.Position,(i-before)*.14f,true,-1);
+            w.path.Add(Aisle(i-before));w.path.Add(AtDoor(0,-.13f));w.path.Add(HallAtDoor);
+            if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
+            w.path.Add(HallAtLift);w.path.Add(LiftThreshold);
+        }
+        attended=nextAttended;
+    }
+
+    void FillAfterLesson()
+    {
+        if(attended==0){WalkFromLift();return;}
+        Change(Phase.Filling);
+        for(int i=attended;i<students.Length;i++)
+        {
+            var w=students[i];w.Route(w.Position,(i-attended)*.16f);
+            ToDestination(w,i);
+        }
+    }
+
+    public bool Tick(float dt)
+    {
+        animation+=dt; elapsed+=dt;
+        if(phase==Phase.Ascent)
+        {
+            Ride();
+            if(elapsed>=3.55f){CampusSound.Play("elevator");WalkFromLift();}
+            return false;
+        }
+        bool done=true;
+        Vector3 groupCenter=Vector3.zero;int groupCount=0;
+        for(int i=0;i<students.Length;i++)
+        {
+            var w=students[i];
+            if(phase==Phase.ToClass && w.visible && w.delay<=0 && !w.actor.gameObject.activeSelf)
+                w.actor.gameObject.SetActive(true);
+            done &= w.Step(dt,world.Cam,animation+i*.31f);
+            if(w.visible && w.actor.gameObject.activeSelf){groupCenter+=w.Position;groupCount++;}
+        }
+        if(phase==Phase.ToClass && presented && groupCount>0)
+        {
+            var target=groupCenter/groupCount+Vector3.up*.5f;
+            Shot(Vector3.Lerp(focus,target,1-Mathf.Exp(-dt*5)),Mathf.Max(3.5f,3.8f/world.Cam.aspect),0,48);
+        }
+        if(!done)return false;
+        switch(phase)
+        {
+            case Phase.Entrance:Board();break;
+            case Phase.Boarding:Change(Phase.Ascent);CampusSound.Play("elevator");break;
+            case Phase.Leaving:FillAfterLesson();break;
+            case Phase.ToClass:case Phase.Filling:Finish();return true;
+        }
+        return false;
+    }
+}

@@ -6,14 +6,14 @@ public sealed class CampusFloors : MonoBehaviour
 {
     enum Flyout { None, Floors, Rooms }
     readonly List<Rect> occupied = new List<Rect>();
-    readonly List<CampusActor> people = new List<CampusActor>();
-    readonly List<int> poses = new List<int>();
+    CohortJourney journey;
+    CampusActor instructor;
     AcademicState state;
     CampusPlans catalog;
     FloorPlan plan;
     CampusRoom chosen;
     CampusWorld world;
-    GameObject stage, crowd;
+    GameObject stage;
     MeshFilter geometry;
     Material material;
     Flyout menu;
@@ -29,12 +29,25 @@ public sealed class CampusFloors : MonoBehaviour
     static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
     public bool IsInside => plan!=null;
-    public int Balance => State.money;
+    public long Balance => State.money;
+    public bool InTransit => journey!=null && journey.OnPlan(plan) && !journey.Settled;
+    bool JourneyCinematic => InTransit;
+    string MotionStatus => journey==null ? "Ожидает назначения" : journey.Status;
+    bool IsReadyFor(RoomProgress record) => record!=null && record.instructor>=0 &&
+        journey!=null && journey.RoomId==record.id && journey.Settled && journey.OnPlan(plan);
+
+    void SendGroup(RoomProgress record)
+    {
+        if(record==null || record.instructor<0 || lesson!=null || InTransit)return;
+        State.Assign(record,record.instructor);
+        Rebuild();
+    }
+
     public string Role => State.Role;
     AcademicState State => state ?? (state=AcademicState.Load());
     float Width => Screen.width / scale;
     float Height => Screen.height / scale;
-    static string Money(int n) => n.ToString("N0",Russian);
+    static string Money(long n) => n.ToString("N0",Russian);
 
     public void Enter(int building)
     {
@@ -49,10 +62,11 @@ public sealed class CampusFloors : MonoBehaviour
     void SetFloor(int building,int level)
     {
         plan=System.Array.Find(catalog.floors,p=>p.building==building && p.level==level);
-        chosen=building==1 && level==3 && State.Get(AcademicState.FirstRoom)==null
+        chosen=building==1 && level==3 && (State.Get(AcademicState.FirstRoom)==null || string.IsNullOrEmpty(State.assigned))
             ? System.Array.Find(plan.rooms,r=>r.id==AcademicState.FirstRoom) : null;
         menu=Flyout.None;scroll=Vector2.zero;notice="";
         Rebuild();
+        if(InTransit)return;
         float halfWidth=building==1?15.7f:18.3f;
         world.Frame(new Vector3(0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
     }
@@ -60,6 +74,7 @@ public sealed class CampusFloors : MonoBehaviour
     public void Exit()
     {
         if(!IsInside)return;
+        if(journey!=null)journey.Show(false);
         DropStage();plan=null;chosen=null;menu=Flyout.None;possibleTap=false;
         world.ShowExterior(true);
     }
@@ -68,7 +83,7 @@ public sealed class CampusFloors : MonoBehaviour
     {
         if(stage) { stage.SetActive(false);Destroy(stage); }
         if(geometry && geometry.sharedMesh)Destroy(geometry.sharedMesh);
-        people.Clear();poses.Clear();
+        instructor=null;
     }
 
     void Rebuild()
@@ -78,33 +93,45 @@ public sealed class CampusFloors : MonoBehaviour
         geometry=stage.AddComponent<MeshFilter>();
         geometry.sharedMesh=new CampusFloorMesh().Build(plan,State,chosen);
         stage.AddComponent<MeshRenderer>().sharedMaterial=material;
-        crowd=new GameObject("Группа 01");crowd.transform.SetParent(stage.transform,false);
-        var classroom=System.Array.Find(plan.rooms,r=>r.id==State.assigned && r.kind=="class");
-        var office=classroom==null?null:State.Get(classroom.Key);
-        bool awaitFirstClass=string.IsNullOrEmpty(State.assigned) && plan.building==1 && plan.level==3;
-        if(office==null && !awaitFirstClass)return;
-        int available=AcademicState.GroupSize-State.attended;
-        int seated=office==null?0:Mathf.Min(available,office.Seats);
-        for(int i=0;i<available;i++)
+        var classroom=System.Array.Find(plan.rooms,r=>r.Key==State.assigned && r.kind=="class");
+        if(journey!=null)journey.Show(journey.OnPlan(plan));
+        foreach(var room in plan.rooms)
         {
-            if(i<seated)
-            {
-                var chair=CampusFloorMesh.Seat(classroom,i);
-                AddPerson(i,classroom.Local(chair.x,.34f,chair.z),5);
-            }
-            else
-            {
-                AddPerson(i,new Vector3(1.0f+(i-seated)*.74f,.065f,((i&1)==0?.12f:-.12f)),4);
-            }
+            if(room.kind!="class")continue;
+            var record=State.Get(room.Key);
+            if(record==null || record.instructor<0)continue;
+            var teacher=CampusSprites.Student(stage.transform,record.instructor+6,
+                room.Local(-room.width*.34f,.17f,room.depth*.35f),1.08f);
+            teacher.name=AcademicState.Faculty[record.instructor];
+            teacher.SetPose(4,0);
+            if(room==classroom)instructor=teacher;
         }
-        AddPerson(office==null?6:office.instructor+6,office==null?new Vector3(.35f,.065f,0):
-            classroom.Local(-classroom.width*.34f,.17f,classroom.depth*.35f),4);
+        if(classroom==null)return;
+        var progress=State.Get(classroom.Key);
+        if(progress==null || progress.instructor<0)return;
+        if(journey==null || journey.RoomId!=classroom.Key)
+        {
+            bool first=classroom.Key==AcademicState.FirstRoom && State.lessons==0;
+            bool cinematic=journey!=null || first;
+            if(journey!=null)journey.Dispose();
+            journey=new CohortJourney(world,material,plan,classroom,progress,State.attended,first,cinematic);
+            journey.Show(true);
+            if(cinematic){chosen=classroom;menu=Flyout.None;possibleTap=false;}
+        }
+        else journey.Capacity(progress.Seats);
     }
 
-    void AddPerson(int look,Vector3 position,int pose)
+    void DrawJourneyGUI()
     {
-        var actor=CampusSprites.Student(crowd.transform,look,position,pose==5?.89f:1.04f);
-        actor.SetPose(pose,0);people.Add(actor);poses.Add(pose);
+        float w=Mathf.Min(Width-24,328);
+        var bar=new Rect((Width-w)*.5f,14,w,36);
+        Plate(bar,paper);
+        Label(new Rect(bar.x+10,bar.y+2,w-87,31),MotionStatus,12,true);
+        if(Button(new Rect(bar.xMax-77,bar.y+5,71,26),"Пропустить"))
+        {
+            journey.Finish();
+            possibleTap=false;
+        }
     }
 
     void Select(CampusRoom room)
@@ -116,20 +143,33 @@ public sealed class CampusFloors : MonoBehaviour
 
     void OnDestroy()
     {
+        if(journey!=null)journey.Dispose();
         DropStage();
         if(material){Destroy(material.mainTexture);Destroy(material);}
     }
 
     void Update()
     {
+        if(CampusOptions.Blocked || RankingVisible){possibleTap=false;return;}
+        if(journey!=null)journey.Tick(Time.deltaTime);
         if(lesson!=null && Time.unscaledTime>=reqHoldTill)
         {
-            notice=State.Teach(lesson);lesson=null;
+            var finished=lesson;lesson=null;
+            notice=State.Teach(finished);
+            if(journey!=null && journey.RoomId==finished.id)
+                journey.Dismiss(State.attended);
+            CampusSound.Play("bell");
             noticeUntil=Time.unscaledTime+3.4f;
             if(IsInside)Rebuild();
         }
         if(!IsInside)return;
-        for(int i=0;i<people.Count;i++)people[i].SetPose(poses[i],(int)(Time.time*2.7f+i*.71f)%4);
+        if(instructor)instructor.SetPose(4,(int)(Time.time*1.65f));
+        if(InTransit)
+        {
+            possibleTap=false;
+            if(Input.GetKeyDown(KeyCode.Escape))journey.Finish();
+            return;
+        }
         if(Input.GetKeyDown(KeyCode.Escape))
         {
             if(menu!=Flyout.None)menu=Flyout.None;
@@ -157,9 +197,9 @@ public sealed class CampusFloors : MonoBehaviour
         }
     }
 
-    bool AboveControls(Vector2 pos)
+    public bool AboveControls(Vector2 pos)
     {
-        if(scale<=0)return true;
+        if(scale<=0 || menu!=Flyout.None || JourneyCinematic || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
         if(y<55 || y>Height-47)return true;
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
