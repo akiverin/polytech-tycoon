@@ -1,15 +1,11 @@
-# Scope — the contract in numbers
-
-What "the game is done" means for this project. The scale is agreed in phase 1,
-the numbers are refined in phase 8. Lines are never deleted — they are ticked or marked
-`BLOCKED: <why>`. Counted by `scope.py`.
-
-Line syntax:
-
-    - [ ] <name>: <N> <unit> — count: <command that prints a number>
+# Scope — Polytech Tycoon
 
 ## Reference inventory
-<what the reference game has: levels, enemies, weapons, tracks, hours>
+Два мобильных концепта — общий вид корпуса с прудом и этаж с карточкой комнаты.
 
 ## Contract
-- [ ] <content unit>: <N> <pcs> — count: <command>
+Объём первого игрового дня для проверки замысла.
+- [ ] Один учебный день и один поток из восьми студентов.
+- [ ] Один игровой этаж, одна открытая аудитория на четыре места и одна комната для расширения.
+- [ ] Два решения по бюджету — купить парты или сохранить доход на открытие комнаты.
+- [ ] Один итог дня — все восемь студентов прошли занятие.

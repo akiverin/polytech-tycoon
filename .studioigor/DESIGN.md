@@ -8,11 +8,19 @@ for the vertical slice; full — later. Before a mechanic — research research/
 | id | mechanic | tier | pillar | status | scene | notes |
 |---|---|---|---|---|---|---|
 
+| M01 | Приход группы, очередь и рассадка | mvp | Видимая очередь | idea | — | Один студент занимает одно место. |
+| M02 | Проведение пары и оплата | mvp | Доход за занятие | idea | — | Один студент оплачивается один раз за завершённое занятие. |
+| M03 | Покупка мест и открытие комнаты | mvp | Свободный темп | idea | — | Цена и прирост вместимости видны до покупки. |
+
 ## Game designer ideas
 <!-- references/gamedesigner.md. Statuses: proposed → approved → M## | rejected (why) | deferred.
 Do not propose rejected ideas again. Do not implement unapproved ones. -->
 | id | idea | why it's fun | cost S/M/L | point (phase) | status |
 |---|---|---|---|---|---|
+
+| I01 | Примерка парты | До покупки видны студенты, которым хватит новых мест. | S | 1 | proposed |
+| I02 | Пленэр у пруда | Пара в аудитории и менее доходная практика у воды идут одновременно. | M | 1 | proposed |
+| I03 | Аудитория-трансформер | Выбор между большой лекцией и небольшим доходным практикумом. | M | 1 | proposed |
 
 ## Content
 <!-- phase 8 (references/production.md): one line per unit. Statuses: sketch → blockout → art → final. -->
@@ -20,15 +28,15 @@ Do not propose rejected ideas again. Do not implement unapproved ones. -->
 |---|---|---|---|---|---|---|
 
 ## Progression and meta
-- 
+- Первый поток завершён, когда все восемь студентов прошли занятие.
 
 ## Economy
 <!-- resource: sources → sinks, rate (a guess is fine) -->
-- 
 
 ## Difficulty
-- philosophy: 
-- axes: 
+- Очередь переносится на следующую пару. В первом дне нет таймера и банкротства.
+
+Доход за пару = число прошедших занятие × тариф. Игрок тратит монеты на места или вторую комнату. Значения для баланса будут проверены в игре.
 
 ## Mechanic specs
 <!-- ### M01 — Name
@@ -38,3 +46,4 @@ acceptance criteria · "feel" (targets) · research: research/mech-M01.md -->
 ## Changelog
 | date | what | why |
 |---|---|---|
+| 2026-12-01 | Приняты правила первого потока. | Ответы пользователя на карточку дня. |

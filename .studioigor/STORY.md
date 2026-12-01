@@ -1,22 +1,11 @@
 # Story — Polytech Tycoon
 
-<!-- Filled in if the game has a story (references/narrative.md). If there is no story —
-one line "No story: <why>" and that's it. Brief, in bullet points. -->
-
 ## Logline
-- 
-
-## World
-- 
-
-## Characters
-| character | role | what they want | trait/voice |
-|---|---|---|---|
+В первый учебный день в корпус у пруда приходят восемь студентов. Игрок должен дать каждому место на занятии.
 
 ## Arc (key beats)
-| # | beat | where in the game | how it's delivered (cutscene / dialogue / gameplay / environment) |
-|---|---|---|---|
+1. Дверь открывается. Четверо садятся, остальные остаются у аудитории.
+2. Игрок видит свободную комнату, цену парт и остаток денег. Он решает, как принять остальных.
+3. После пары преподаватель отпускает группу, кампус получает доход. День завершается, когда отучились все восемь.
 
-## Cutscenes
-| id | scene | length | status (idea/storyboard/blockout/final) |
-|---|---|---|---|
+События происходят на игровом этаже. Отдельная сюжетная кампания остаётся открытым вопросом.
