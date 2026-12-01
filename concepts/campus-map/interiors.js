@@ -1,6 +1,8 @@
 import * as T from './assets/three.module.min.js';
 import {box,slab,finish,printSign} from './scenery.js';
-import {floorRooms,seats} from './management.js';
+import {seats} from './management.js';
+
+import {floorLayout} from './plans.js';
 
 const walnut='#976947', steel='#596c69', green='#627c67';
 function table(x,z,w,d,y=.64){
@@ -51,8 +53,8 @@ function furnishings(r,record){
     box(x-1.46,.54,z,.55,.86,4.6,'#62918d');for(let i=0;i<5;i++)box(x-1.46,1,z-1.72+i*.85,.35,.07,.58,i%2?'#cfa770':'#d4cbb2');
     box(x+.87,.91,back,.76,1.60,.55,'#afc2b9');plant(x+1.32,z+2.94);
   }else if(kind==='library'){
-    for(const xx of [-6.7,-3.6,.25,3.8])for(const zz of [-2.4,.15])books(xx,zz,2.4);
-    for(const xx of [-6,-1.7,2.7]){table(xx,2.44,2.35,.8);chair(xx-.62,1.85);chair(xx+.62,1.85)}plant(x+w/2-.6,z+3);
+    for(const xx of [-w*.32,0,w*.32])for(const zz of [-2.4,.15])books(xx,zz,2.4);
+    for(const xx of [-w*.28,w*.17]){table(xx,2.44,2.35,.8);chair(xx-.62,1.85);chair(xx+.62,1.85)}plant(x+w/2-.6,z+3);
   }else if(kind==='wc'){
     for(const q of [-.48,.46]){box(x+q,.36,z-.42,.46,.31,.59,'#e5e6d7');box(x+q,.68,z-.68,.41,.42,.18,'#f1ecde')}
     box(x,.91,z+.6,1.55,.18,.38,'#b7d2ca');box(x,.57,z-.50,.08,1.04,1.3,'#9baba0');
@@ -62,14 +64,18 @@ function furnishings(r,record){
   else {table(x,z,1.9,1.0);books(x,back,2);plant(x+1,z+2)}
 }
 export function floorModel(wing,floor,state,selected){
-  const g=new T.Group(),rooms=floorRooms(wing,floor);
-  box(0,-.17,0,20.8,.42,7.85,'#a16d59');slab(0,0,20.55,7.62,'#d0bfa1',.07,'pave');
+  const g=new T.Group(),{rooms,slabs}=floorLayout(wing,floor);
+  for(const [u,v,w,d,a] of slabs){
+    const base=new T.Group();base.rotation.y=a;
+    box(u,-.19,v,w,.40,d,'#a16d59');slab(u,v,w-.05,d-.05,'#d0bfa1',.07,'pave');finish(base);g.add(base);
+  }
   for(const r of rooms){
-    const {x,z,width:w,depth:d}=r,rec=state.rooms[r.id],lift=r.kind==='lift',highlight=r.id===selected;
+    const cell=new T.Group();cell.position.set(r.x,0,r.z);cell.rotation.y=r.angle;g.add(cell);
+    const {width:w,depth:d}=r,x=0,z=0,rec=state.rooms[r.shared||r.id],lift=r.kind==='lift',highlight=r.id===selected;
     const floorColor=lift?'#8aaba4':rec?['#d0aa81','#c89e72','#d5b68f'][rec.interior]: '#b8af98';
     slab(x,z,w,d,highlight?'#efc465':'#a79478',.13);slab(x,z,w-.14,d-.14,floorColor,.19,'pave');
     const wall=lift?'#74938e':rec?'#e7d0ac':'#c3b9a2';
-    if(r.kind==='class' && z>0){
+    if(r.kind==='class' && r.z>0){
       const door=.65;box(x-door/2,.82,z-d/2,w-door,1.29,.12,wall);
       box(x+w/2-door/2,1.39,z-d/2,door,.15,.13,'#a18260');
       if(!rec)box(x+w/2-door/2,.79,z-d/2,door-.05,1.08,.085,'#96816a');
@@ -87,17 +93,23 @@ export function floorModel(wing,floor,state,selected){
     box(lampX,1.25,z-d/2+.17,.24,.065,.035,rec?'#ffe9a8':'#ded6b7');
     box(x-w/2,.53,z,.10,.79,d,'#d0ba9b');box(x+w/2,.53,z,.10,.79,d,'#d0ba9b');
     if(lift){box(x,1,z-.65,1.52,1.55,.67,steel);for(const off of [-.30,.30])box(x+off,.94,z-.28,.57,1.2,.06,'#b3c5bf');box(x+.83,1,z-.46,.14,.21,.08,'#e4ad55')}
-    else if(rec)furnishings(r,rec);
+    else if(rec){
+      finish(cell);
+      const furniture=new T.Group();cell.add(furniture);
+      const normalized=r.kind==='class';
+      if(normalized)furniture.scale.set(Math.min(1,w/3.45),1,Math.min(1,d/2.85));
+      furnishings({...r,x:0,z:0,width:normalized?3.45:w,depth:normalized?2.85:d},rec);finish(furniture);
+    }
     else{
       // Closed rooms have a tagged crate and wrapped fittings; their contents appear on opening.
       box(x-w*.26,.48,z-.55,.66,.53,.52,'#b49371','wood');box(x-w*.26,.76,z-.55,.12,.02,.53,'#e3cf9f');
       if(d>5){box(x+.68,.57,z+.6,.86,.75,.73,'#acae9f');box(x+.68,.96,z+.6,.13,.025,.75,'#d7c6a1')}
     }
     const label=r.kind==='class'?r.code:({lift:'ЛИФТ',wc:'WC',library:'БИБЛИОТЕКА',canteen:'СТОЛОВАЯ',cloak:'ГАРДЕРОБ',staff:'ПРЕПОД.',server:'АППАРАТНАЯ'}[r.kind]);
-    printSign(g,label,x,1.02,z-d/2+.075,r.kind==='class'?.79:Math.min(w-.2,2.5),.30,0,'#fff0cb',rec||lift?'#3f6b61':'#666b5e');
+    if(label)printSign(cell,r.shared?'ЧИТАЛЬНЫЙ ЗАЛ':label,x,1.02,z-d/2+.075,r.kind==='class'?.79:Math.min(w-.2,2.5),.30,0,'#fff0cb',rec||lift?'#3f6b61':'#666b5e');
+    finish(cell);
   }
-  for(let i=0;i<15;i++)slab(-9.2+i*1.3,0,.68,.08,'#b4aa8d',.13);
-  finish(g);return g;
+  return g;
 }
 export function disposeFloor(group){
   group.traverse(o=>{if(o.isInstancedMesh)o.dispose();else if(o.isMesh){o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}});
