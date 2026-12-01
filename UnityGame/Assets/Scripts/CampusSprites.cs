@@ -22,7 +22,22 @@ public static class CampusSprites
         var actor=obj.AddComponent<CampusActor>();actor.Init(look);
         return actor;
     }
-    public static Sprite Frame(int look,int row,int frame)=>frames[look,Mathf.Clamp(row,0,PoseCount-1),frame&3];
+    static Sprite[] cookFrames;
+    public static void Cook(Transform parent,Vector3 position)
+    {
+        if(cookFrames==null){
+            var sheet=Resources.Load<Texture2D>("CampusArt/canteen-cook");
+            int width=sheet.width/4;
+            cookFrames=new Sprite[4];
+            for(int i=0;i<4;i++)cookFrames[i]=Sprite.Create(sheet,new Rect(i*width,0,width,sheet.height),
+                new Vector2(.5f,0),sheet.height,0,SpriteMeshType.FullRect);
+        }
+        var obj=new GameObject("Повар на раздаче") { layer=parent.gameObject.layer };
+        obj.transform.SetParent(parent,false);obj.transform.position=position;
+        obj.transform.localScale=Vector3.one*1.03f;
+        var actor=obj.AddComponent<CampusActor>();actor.IsStudent=false;actor.Init(LookCount);
+    }
+    public static Sprite Frame(int look,int row,int frame)=>look==LookCount?cookFrames[frame&3]:frames[look,Mathf.Clamp(row,0,PoseCount-1),frame&3];
 }
 
 [RequireComponent(typeof(SpriteRenderer))]
@@ -46,6 +61,7 @@ public sealed class CampusActor : MonoBehaviour
         display.flipX=flip;
     }
     void LateUpdate(){
+        if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;
         if(!cam)return;
         // An upright sprite writes the depth of its head and feet separately.

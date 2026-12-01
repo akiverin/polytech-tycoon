@@ -392,6 +392,16 @@ internal sealed class CampusFloorMesh
         Box(bx+boardWidth*.22f,.94f,bz-.051f,.17f,.02f,.014f,chalk);
         Box(bx,.75f,bz-.04f,boardWidth+.10f,.045f,.10f,"CDA676");
         FacultyBoard(studio,bx,bz,boardWidth,rec.equipment);
+        if(studio==Studio.Seminar && w>=3.9f && DoorSide(r)<0){
+            float chart=w*.26f;
+            Box(chart,1.10f,bz,.39f,.48f,.039f,"99754C");
+            Box(chart,1.10f,bz-.024f,.35f,.44f,.020f,"EFDDB4");
+            Box(chart,1.24f,bz-.041f,.28f,.043f,.014f,"A96548");
+            Box(chart-.052f,1.13f,bz-.041f,.09f,.088f,.014f,"83A99C");
+            Box(chart+.003f,1.09f,bz-.041f,.077f,.095f,.014f,"78988E");
+            Box(chart+.067f,1.15f,bz-.041f,.055f,.063f,.014f,"BDAB70");
+            Box(chart, .98f,bz-.041f,.22f,.021f,.014f,"B7A58B");
+        }
         wallIndex=0;
         for (int i=0;i<rec.Seats;i+=2)
         {
@@ -435,7 +445,7 @@ internal sealed class CampusFloorMesh
     // an unobstructed aisle from the doorway to the back pair of tables.
     static readonly Vector2[] lunchLine={
         new(-.33f,-2.24f),new(.22f,-2.24f),new(.77f,-2.24f),new(1.32f,-2.24f),
-        new(1.75f,-1.86f),new(1.75f,-1.32f),new(1.75f,-.78f),new(1.75f,-.24f)
+        new(1.66f,-1.60f),new(1.12f,-1.03f),new(.48f,-1.03f),new(-.16f,-1.03f)
     };
     public static Vector3 DiningTill(CampusRoom room,int counter=0) => room.Local(-.90f,.17f,-2.35f);
     public static Vector3 DiningQueue(CampusRoom room,int rank)
@@ -472,21 +482,75 @@ internal sealed class CampusFloorMesh
         for(int side=-1;side<=1;side+=2)Box(x+side*.20f,.926f,z,.062f,.034f,.062f,"617C77");
     }
 
+    void CanteenWall(float w,float d)
+    {
+        float rear=d*.5f-.085f;
+        wallIndex=roomIndex;
+        Box(0,.486f,rear+.035f,w-.10f,.63f,.05f,"67998A");
+        Box(0,.825f,rear+.023f,w-.10f,.055f,.066f,"EBBA75");
+        for (int i=0;i<13;i++)
+            Box(-w*.45f+i*w*.075f,.49f,rear+.001f,.014f,.57f,.017f,"85AC98");
+        for (int side=-1;side<=1;side+=2)
+            Window(side*w*.345f,rear,1.08f);
+
+        // A low patterned tile dado wraps the dining wall below the cutaway.
+        wallIndex=0;
+        float edge=-w*.5f+.052f;
+        Box(edge,.398f,0,.063f,.39f,d-.12f,"648E80");
+        Box(edge+.01f,.596f,0,.073f,.041f,d-.14f,"D5B879");
+        for(int i=0;i<22;i++)
+            Box(edge+.039f,.40f,-d*.47f+i*d*.045f,.017f,.35f,.021f,"8AAE98");
+
+        // A self-supporting illustrated board stands just behind the chef's station.
+        float z=.17f;
+        Box(edge+.11f,.88f,z,.075f,1.34f,.78f,"836849");
+        Box(edge+.153f,1.11f,z,.02f,.65f,.67f,"325952");
+        for(int row=0;row<3;row++){
+            float y=1.28f-.17f*row;
+            Box(edge+.17f,y,z+.17f,.025f,.072f,.12f,row==0?"E9A962":row==1?"D38363":"8AB2A2");
+            Box(edge+.17f,y,z-.076f,.025f,.029f,.228f,"DDD0AD");
+            Box(edge+.17f,y-.047f,z-.102f,.025f,.014f,.15f,"ACC2AA");
+        }
+        // Tray return stays outside the doorway, within arm's reach of the final route point.
+        float x=1.85f;
+        Box(x,.426f,.73f,.41f,.49f,.31f,"526D64");
+        Box(x,.69f,.73f,.46f,.052f,.365f,"D2BC8E");
+        for(int i=0;i<4;i++){
+            Box(x,.73f+i*.022f,.73f,.31f,.021f,.23f,"5C8279");
+            Box(x,.743f+i*.022f,.618f,.30f,.012f,.02f,"B2C7AA");
+        }
+        for(int end=-1;end<=1;end+=2){
+            Box(end*(w*.5f-.19f),.168f,1.90f,.14f,.014f,2.94f,"D1BD91");
+            for(int j=0;j<7;j++)
+                Box(end*(w*.5f-.19f),.178f,.57f+j*.415f,.089f,.012f,.093f,j%2==0?"74998A":"F0D8A5");
+        }
+    }
+
     void Canteen(CampusRoom r,RoomProgress rec)
     {
         float w=r.width,d=r.depth;
-        const float bar=-1.63f;
+        const float bar=-1.49f;
         int menu=rec.menu,service=rec.service;
+        CanteenWall(w,d);
         // A tiled counter island and hot pass. Its public edge is clear at x=-0.9.
-        Box(bar,.451f,-1.64f,.74f,.57f,2.77f,"487D73");
-        Box(bar,.795f,-1.64f,.84f,.12f,2.82f,"EEE1BD");
-        Box(bar+.377f,.46f,-1.64f,.018f,.35f,2.55f,"376961");
+        Box(bar,.451f,-1.64f,.56f,.57f,2.77f,"487D73");
+        Box(bar,.795f,-1.64f,.64f,.12f,2.82f,"EEE1BD");
+        Box(bar+.287f,.46f,-1.64f,.018f,.35f,2.55f,"376961");
         for(int i=0;i<10;i++)
-            Box(bar+.389f,.456f,-2.81f+i*.259f,.017f,.35f,.012f,"719181");
-        Box(bar+.397f,.626f,-1.64f,.022f,.027f,2.59f,"C5A361");
-        Box(bar+.397f,.276f,-1.64f,.024f,.044f,2.59f,"D5C39B");
-        Box(bar+.41f,.169f,-1.64f,.12f,.025f,2.85f,"998C76");
+            Box(bar+.299f,.456f,-2.81f+i*.259f,.017f,.35f,.012f,"719181");
+        Box(bar+.307f,.626f,-1.64f,.022f,.027f,2.59f,"C5A361");
+        Box(bar+.307f,.276f,-1.64f,.024f,.044f,2.59f,"D5C39B");
+        Box(bar+.32f,.169f,-1.64f,.12f,.025f,2.85f,"998C76");
         ServingPot(bar,-1.66f,false);
+        for(int i=0;i<3;i++){
+            Box(bar-.10f,.91f,-.63f+i*.11f,.13f,.106f,.075f,"B47755");
+            Box(bar-.092f,.977f,-.63f+i*.11f,.11f,.04f,.068f,"E8CCA0");
+        }
+        for(int i=0;i<=menu;i++){
+            float at=-1.60f+.49f*i;
+            Box(bar+.21f,.904f,at,.10f,.091f,.135f,"8D734E");
+            Box(bar+.261f,.926f,at,.014f,.048f,.104f,"F5E5C0");
+        }
         for(int i=0;i<3;i++) {
             Octagon(bar,.87f+.022f*i,-2.06f,.135f,.026f,"D6D8BF");
             Box(bar+.08f,.867f+i*.031f,-2.80f,.37f,.032f,.244f,"79988A");
@@ -518,7 +582,7 @@ internal sealed class CampusFloorMesh
         if(service>0){
             for(int i=0;i<2;i++)Box(bar+.20f,1.033f,-1.94f+i*1.22f,.033f,.38f,.038f,"546E64");
             Box(bar+.18f,1.23f,-1.33f,.28f,.045f,1.45f,"A5BEA7");
-            Box(bar+.319f,1.22f,-1.33f,.025f,.034f,1.47f,"CFB57E");
+            Box(bar+.269f,1.22f,-1.33f,.025f,.034f,1.47f,"CFB57E");
         }
         if(service>1){
             Box(-1.73f,.56f,-3.29f,.59f,.74f,.39f,"8B5546");
@@ -530,7 +594,11 @@ internal sealed class CampusFloorMesh
             var left=LunchSeat(i);var right=LunchSeat(i+1);
             float x=(left.x+right.x)*.5f,z=left.y+.35f;
             Table(x,z,.99f,.49f);
-            Box(x,.687f,z,.16f,.020f,.32f,"8C4B3B");
+            Box(x,.687f,z,.17f,.020f,.44f,"A05742");
+            for(int j=0;j<4;j++)Box(x,.702f,z-.15f+j*.095f,.164f,.012f,.018f,"DEC28E");
+            Octagon(x-.34f,.731f,z+.14f,.065f,.106f,"B77852");
+            Octagon(x-.34f,.806f,z+.14f,.06f,.06f,"658B61");
+            Octagon(x-.367f,.85f,z+.14f,.035f,.055f,"8BAB6E");
             Box(x,.74f,z+.07f,.095f,.084f,.09f,"98B3A1");
             Box(x,.81f,z+.07f,.057f,.069f,.049f,"D5CCA9");
             Chair(left.x,left.y);Chair(right.x,right.y);
