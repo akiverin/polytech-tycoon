@@ -100,7 +100,7 @@ internal sealed class CampusFloorMesh
     }
 
     // The local Z axis of each arm points away from the lengthwise corridor.
-    public static float DoorSide(CampusRoom room)
+    public static int DoorSide(CampusRoom room)
     {
         float offset = (Quaternion.Inverse(room.Rotation) * room.Position).z;
         return offset >= 0 ? -1 : 1;
