@@ -337,13 +337,20 @@ internal sealed partial class CohortJourney
         Shader.SetGlobalInt("_CampusCutaways",1);
     }
 
+    internal static bool WallBetween(CampusRoom room,Quaternion inverse,Vector3 ray,Vector3 point)
+    {
+        if(Mathf.Abs(ray.z)<.02f)return false;
+        var local=inverse*(point-room.Position);
+        float distance=(room.depth*.5f-local.z)/ray.z;
+        return distance>0 && local.y+ray.y*distance<1.58f &&
+            Mathf.Abs(local.x+ray.x*distance)<room.width*.5f+.18f;
+    }
+
     bool BlocksWall(CampusRoom r,Quaternion inverse,Vector3 ray)
     {
         foreach(var student in students){
             if(!student.visible || !student.actor.gameObject.activeInHierarchy || student.actor.gameObject.layer!=0)continue;
-            var foot=inverse*(student.Position-r.Position);
-            float t=(r.depth*.5f-foot.z)/ray.z;
-            if(t>0 && foot.y+ray.y*t<1.58f && Mathf.Abs(foot.x+ray.x*t)<r.width*.5f+.18f)return true;
+            if(WallBetween(r,inverse,ray,student.Position))return true;
         }
         return false;
     }

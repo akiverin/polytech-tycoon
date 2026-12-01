@@ -22,6 +22,22 @@ public sealed partial class CampusFloors
             Mathf.Max(3.35f,half/world.Cam.aspect),-13,46);
     }
 
+    readonly float[] loungeWalls=new float[64];
+    void ShowLoungeSightlines()
+    {
+        int seats=State.LoungeSeats(plan);
+        for(int i=0;i<plan.rooms.Length && i<loungeWalls.Length;i++){
+            var room=plan.rooms[i];var inverse=Quaternion.Inverse(room.Rotation);
+            var ray=inverse*(-world.Cam.transform.forward);
+            bool blocks=false;
+            for(int j=0;j<seats && !blocks;j++)
+                blocks=CohortJourney.WallBetween(room,inverse,ray,CampusStudios.LoungePlace(plan,j));
+            loungeWalls[i]=blocks?.27f:1.7f;
+        }
+        Shader.SetGlobalFloatArray("_CampusWallHeights",loungeWalls);
+        Shader.SetGlobalInt("_CampusCutaways",1);
+    }
+
     bool PickLounge(Vector3 hit)
     {
         if(!HasCorridor || hit.z<.02f || hit.z>.63f)return false;

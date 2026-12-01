@@ -174,7 +174,8 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void LateUpdate()
     {
-        if(IsTeachingFloor && teachingGroups!=null)teachingGroups[0].ShowSightlines(world.Cam,teachingGroups[1]);
+        if(IsInside && loungeCard)ShowLoungeSightlines();
+        else if(IsTeachingFloor && teachingGroups!=null)teachingGroups[0].ShowSightlines(world.Cam,teachingGroups[1]);
         else if(journey!=null && journey.OnPlan(plan))journey.ShowSightlines(world.Cam);
         else Shader.SetGlobalInt("_CampusCutaways",0);
     }
