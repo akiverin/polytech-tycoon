@@ -261,6 +261,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public string AssignmentHold(RoomProgress target,int instructor)
     {
+        if(!string.IsNullOrEmpty(manualRoom))return "Назначение доступно после звонка в "+SlotTime(manualEnd);
         if(diningMask!=0 || legacyRestMask!=0)return "Дождитесь окончания перемены";
         if(!timetableEnabled)return "";
         var current=rooms.Find(r=>r.instructor==instructor);
