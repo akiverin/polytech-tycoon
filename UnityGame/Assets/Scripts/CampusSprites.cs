@@ -2,16 +2,18 @@ using UnityEngine;
 
 public static class CampusSprites
 {
-    static readonly Sprite[,,] frames = new Sprite[8,6,4];
+    public const int LookCount = 16;
+    const int PoseCount = 8;
+    static readonly Sprite[,,] frames = new Sprite[LookCount,PoseCount,4];
     public static CampusActor Student(Transform parent,int look,Vector3 position,float height)
     {
-        look=Mathf.Abs(look)%8;
+        look=Mathf.Abs(look)%LookCount;
         if(!frames[look,0,0]){
             var sheet=Resources.Load<Texture2D>("CampusArt/student-"+look);
             if(!sheet)throw new System.InvalidOperationException("Missing student sheet "+look);
-            int w=sheet.width/4,h=sheet.height/6;
-            for(int row=0;row<6;row++)for(int col=0;col<4;col++){
-                var rect=new Rect(col*w,(5-row)*h,w,h);
+            int w=sheet.width/4,h=sheet.height/PoseCount;
+            for(int row=0;row<PoseCount;row++)for(int col=0;col<4;col++){
+                var rect=new Rect(col*w,(PoseCount-1-row)*h,w,h);
                 frames[look,row,col]=Sprite.Create(sheet,rect,new Vector2(.5f,0),h,0,SpriteMeshType.FullRect);
             }
         }
@@ -20,7 +22,7 @@ public static class CampusSprites
         var actor=obj.AddComponent<CampusActor>();actor.Init(look);
         return actor;
     }
-    public static Sprite Frame(int look,int row,int frame)=>frames[look,Mathf.Clamp(row,0,5),frame&3];
+    public static Sprite Frame(int look,int row,int frame)=>frames[look,Mathf.Clamp(row,0,PoseCount-1),frame&3];
 }
 
 [RequireComponent(typeof(SpriteRenderer))]
@@ -29,6 +31,9 @@ public sealed class CampusActor : MonoBehaviour
     SpriteRenderer display;
     static Material pixelInk;
     int look;
+    public int Look => look;
+    public bool IsStudent {get;set;} = true;
+    public string Activity {get;set;}
     internal void Init(int style){
         display=GetComponent<SpriteRenderer>();
         if(!pixelInk)pixelInk=new Material(Resources.Load<Shader>("Shaders/StudentPixel"));
