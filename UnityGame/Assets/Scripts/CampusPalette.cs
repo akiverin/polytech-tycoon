@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-internal enum CampusIcon { College, Sail, Staff, Guide, Calendar, Broom, Wallet, Sun, Room, Floors, Seats, Paint, Lab }
+internal enum CampusIcon { College, Sail, Staff, Guide, Calendar, Broom, Wallet, Sun, Room, Floors, Seats, Paint, Lab, Tree, Ball, Fish }
 
 internal static class CampusPalette
 {
@@ -20,7 +20,10 @@ internal static class CampusPalette
         "....1..../..11111../111111111/..11111../....1..../11.....11/..11111../....1..../.........",
         ".111...../.1......./.1...111./.1...1.../.111.1.../.111.111./.1.1.111./.1.1.1.1./.....1.1.",
         ".111111../.1....1../.111111../......1../...1111../...1...../..111..../..111..../..111....",
-        "...111.../...1.1.../...1.1.../..11.11../..1...1../.1111111./.1..1..1./.1111111./........."
+        "...111.../...1.1.../...1.1.../..11.11../..1...1../.1111111./.1..1..1./.1111111./.........",
+        "....1..../...111.../..11111../.1111111./..11111../...111.../....1..../....1..../...111...",
+        "...111.../..1...1../.11...11./1..111..1/1..111..1/1.1...1.1/.11...11./..1...1../...111...",
+        "........./........./..111..../.11.11..1/111111111/.11111..1/..111..../........./........."
     };
     static readonly Dictionary<CampusIcon,Texture2D> cache=new();
     public static void Icon(Rect r,CampusIcon key,Color color){

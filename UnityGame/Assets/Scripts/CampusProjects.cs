@@ -10,8 +10,8 @@ internal sealed class CampusProjects : MonoBehaviour
     static readonly CultureInfo Russian=CultureInfo.GetCultureInfo("ru-RU");
     static readonly string[] Tabs={"Парк","Спорт","Рыбалка","Яхты","Полигон"};
     static readonly string[] Titles={"Прогулочный парк","Спортплощадка","Рыболовный клуб","Яхт-клуб","Испытательный полигон"};
-    static readonly Color32[] Accents={CampusPalette.Mint,CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Sun};
-    static readonly CampusIcon[] Icons={CampusIcon.Sun,CampusIcon.Room,CampusIcon.Sail,CampusIcon.Sail,CampusIcon.Lab};
+    static readonly Color32[] Accents={CampusPalette.Mint,CampusPalette.Peach,new Color32(137,214,255,255),CampusPalette.Violet,CampusPalette.Sun};
+    static readonly CampusIcon[] Icons={CampusIcon.Tree,CampusIcon.Ball,CampusIcon.Fish,CampusIcon.Sail,CampusIcon.Lab};
     static readonly string[][] Upgrades={
         new[]{"Дорожки и первые скамейки","Читальная беседка и места для отдыха","Клумбы и новые посетители","В парке открыты все зоны отдыха"},
         new[]{"Разметка, покрытие и ворота","Тренажёры и тренировочный инвентарь","Трибуна, табло и освещение","Площадка готова к соревнованиям"},
@@ -313,8 +313,8 @@ internal sealed class CampusProjects : MonoBehaviour
         CampusUI.Label(new Rect(13,titleY+48,width-26,20),info,width<330?11:12,CampusPalette.Teal,true);
         if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-80,width-18,32));
         else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0 && height>=245){
-            string status=CampusClock.Raining?"Дождь · занятия прерваны":
-                !LeisureOutside()?"Занятия на площадке возобновятся на перемене":"Открыто для студентов";
+            string status=CampusClock.Raining?"Дождь · клуб временно закрыт":
+                LeisureOutside()?"Открыто для студентов":"Студенты придут на перемене";
             CampusUI.Label(new Rect(13,titleY+70,width-26,17),status,12,CampusPalette.Quiet);
         }
         int cost=state.VenueCost(selection);
