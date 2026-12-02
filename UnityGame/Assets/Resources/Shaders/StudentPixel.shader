@@ -3,6 +3,7 @@ Shader "Campus/Student Pixels" {
  SubShader {
  Tags { "Queue"="AlphaTest" "RenderType"="TransparentCutout" "CanUseSpriteAtlas"="True" }
  Pass {
+ Name "PIXELS"
  Cull Off ZWrite On
  CGPROGRAM
  #pragma vertex vert

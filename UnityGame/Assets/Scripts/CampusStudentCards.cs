@@ -5,6 +5,8 @@ public sealed class CampusStudentCards : MonoBehaviour
     static CampusStudentCards instance;
     CampusActor selected;
     bool observing;
+    Material focusMaterial, previousMaterial;
+    SpriteRenderer focusedRenderer;
     internal static CampusActor Observed=>instance && instance.observing?instance.selected:null;
     CampusFloors floors;
     int closedFrame=-1;
@@ -43,9 +45,19 @@ public sealed class CampusStudentCards : MonoBehaviour
     internal static void Observe(CampusActor person)
     {
         if(!instance || !person)return;
+        instance.ClearHighlight();
         instance.selected=person;instance.observing=true;
+        if(!instance.focusMaterial)instance.focusMaterial=new Material(Resources.Load<Shader>("Shaders/ObservedPerson"));
+        instance.focusedRenderer=person.GetComponent<SpriteRenderer>();
+        instance.previousMaterial=instance.focusedRenderer.sharedMaterial;
+        instance.focusedRenderer.sharedMaterial=instance.focusMaterial;
     }
-    void Close(){selected=null;observing=false;closedFrame=Time.frameCount;}
+    void ClearHighlight(){
+        if(focusedRenderer)focusedRenderer.sharedMaterial=previousMaterial;
+        focusedRenderer=null;previousMaterial=null;
+    }
+    void Close(){ClearHighlight();selected=null;observing=false;closedFrame=Time.frameCount;}
+    void OnDestroy(){ClearHighlight();if(focusMaterial)Destroy(focusMaterial);if(instance==this)instance=null;}
     void Update(){if(selected && Input.GetKeyDown(KeyCode.Escape))Close();}
     void LateUpdate(){
         if(!Observed)return;

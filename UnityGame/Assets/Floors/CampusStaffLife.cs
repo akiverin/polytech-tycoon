@@ -115,7 +115,9 @@ public sealed partial class CampusFloors
             lunch.Add(FloorPoint(teachingFloor,kitchen.Local(kitchen.width*.5f+.15f,.17f,0)));
             lunch.Add(FloorPoint(teachingFloor,kitchen.Local(kitchen.width*.5f-.27f,.17f,0)));
             // Staff take a standing lunch by the windows; student tables stay available to the queue.
-            lunch.Add(FloorPoint(teachingFloor,kitchen.Local(id<4?1.88f:1.55f,.17f,.54f+(id%4)*.76f+(id/4)*.32f)));
+            float aisle=id<4?1.62f:-1.62f;
+            lunch.Add(FloorPoint(teachingFloor,kitchen.Local(aisle,.17f,0)));
+            lunch.Add(FloorPoint(teachingFloor,kitchen.Local(aisle,.17f,1.42f+(id%4)*.61f)));
         }else lunch=promenade;
         var starts=AcademicState.TimetableStarts;
         for(int i=0;i<starts.Length;i++){
@@ -216,7 +218,7 @@ public sealed partial class CampusFloors
             if(chosen!=null){chosen=null;Rebuild();}
         }
         world.Frame(actor.transform.position+Vector3.up*.62f,actor.Building==0?4.6f:3.35f,
-            actor.Building==0?18:-8,actor.Building==0?37:49);
+            actor.Building==0?42:-8,49);
     }
 
     bool StaffSightlines(CampusActor person)

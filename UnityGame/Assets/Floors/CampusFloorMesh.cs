@@ -656,6 +656,17 @@ internal sealed partial class CampusFloorMesh
         for(int i=0;i<lunchLine.Length;i++){
             var p=lunchLine[i];Mat(p.x,p.y,.17f,.035f,"B79564");
         }
+        // Narrow standing counters keep staff lunch places separate from the students' table queue.
+        for(int side=-1;side<=1;side+=2){
+            float x=side*1.98f;
+            Box(x,.86f,2.38f,.26f,.078f,2.43f,"BC8961");
+            Box(x,.903f,2.38f,.28f,.024f,2.47f,"E7BE81");
+            for(int j=0;j<4;j++){
+                float z=1.42f+j*.61f;
+                Box(x,.933f,z,.13f,.032f,.13f,"4C817F");
+                Octagon(x,.987f,z,.051f,.10f,j%2==0?"E2BC73":"E19C7A");
+            }
+        }
         // Floor inlay divides the serving lane from the sunlit lunch tables.
         Mat(0,.27f,w-.23f,.025f,"6C9181");
         Mat(0,.33f,w-.23f,.014f,"DFBD87");
