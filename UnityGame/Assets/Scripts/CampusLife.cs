@@ -320,7 +320,7 @@ public sealed class CampusLife : MonoBehaviour
             visitor.chair=-1;
             visitor.blocked=0;
             visitor.activity=Activity.JoiningPath;
-            return false;
+            return true;
         }
         if((visitor.position-seat).sqrMagnitude<.002f){visitor.activity=Activity.Bench;visitor.pause=7f;}
         return true;

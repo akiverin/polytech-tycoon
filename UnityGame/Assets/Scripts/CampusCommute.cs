@@ -57,6 +57,11 @@ internal sealed class CampusCommute : MonoBehaviour
                 bool morning=minute<entry;
                 int bell=AcademicState.GroupEndMinute(group);
                 float leave=bell+4.4f+person*.53f;
+                if(!morning && minute<leave){
+                    if(i<16 && minute<560)state.CreditTransit(1<<i,true);
+                    if(rider.gameObject.activeSelf)rider.gameObject.SetActive(false);
+                    continue;
+                }
                 if(!eveningPlanned[i] && minute>=bell){
                     eveningPlanned[i]=true;
                     if((person+group*3+day)%5==0)
@@ -176,7 +181,7 @@ internal sealed class CampusCommute : MonoBehaviour
     {
         if(!CampusTraffic.Runs(tier,line))return false;
         var walk=new WalkToStop(false,line,person,leave);
-        return walk.doorTime<Mathf.Min(walk.platform+34f,1315f);
+        return walk.doorTime<Mathf.Min(walk.platform+44f,1315f);
     }
 
     internal static bool TryLateArrival(AcademicState game,int profile,out int minutes,out Vector3 location)
@@ -211,9 +216,11 @@ internal sealed class CampusCommute : MonoBehaviour
     {
         int sequence=EmployeeQueue(actor.Job,person);
         int tier=instance?instance.state.TransitToday:0;
-        bool morning=Minute<EmployeeEntry(sequence);
-        bool route=!morning && AvailableEveningRide(tier,cohort,sequence,EveningWalk);
-        if(!Sample(cohort,sequence,EmployeeEntry(sequence),route,CampusRide.OnFoot,EveningWalk,
+        float entry=EmployeeEntry(sequence);
+        bool morning=Minute<entry;
+        bool route=morning?StaffMorningRide(tier,actor.Job,cohort,person,entry,ref cohort,ref sequence):
+            AvailableEveningRide(tier,cohort,sequence,EveningWalk);
+        if(!Sample(cohort,sequence,entry,route,CampusRide.OnFoot,EveningWalk,
                    out var spot,out string detail,out bool waiting,out aboard,out _)){
             if(Minute<EveningWalk)return false;
             aboard=true;detail="Ушёл домой";
@@ -225,6 +232,17 @@ internal sealed class CampusCommute : MonoBehaviour
         if(actor.Job==CampusJob.Cleaner){actor.transform.position=spot;actor.Activity=detail;}
         else Step(actor,spot,detail,cam,!waiting && !aboard);
         FitDoorway(actor,spot.y);
+        return true;
+    }
+
+    static bool StaffMorningRide(int tier,CampusJob job,int originalLine,int person,float entry,ref int line,ref int sequence)
+    {
+        bool faculty=job==CampusJob.Faculty && originalLine==2 && person==0;
+        bool cleaner=job==CampusJob.Cleaner && originalLine==1 && person==3;
+        if((!faculty && !cleaner) || !CampusTraffic.Runs(tier,0))return false;
+        int seat=faculty?6:7;
+        if(new WalkToStop(true,0,seat,0).exitCrossing+11f>entry)return false;
+        line=0;sequence=seat;
         return true;
     }
 
@@ -254,7 +272,8 @@ internal sealed class CampusCommute : MonoBehaviour
 
         internal WalkToStop(bool morning,int cohort,int person,float departure)
         {
-            float shift=Mathf.Clamp(person,0,6)*Stagger;
+            int rank=Mathf.Clamp(person,0,morning?7:6);
+            float shift=rank*Stagger;
             curb=CampusTraffic.StopPoint(morning,cohort);
             island=CampusTraffic.CrossingPoint(morning,cohort);
             sidewalk=CampusTraffic.PathPoint(CampusTraffic.Crosswalk);
@@ -265,7 +284,7 @@ internal sealed class CampusCommute : MonoBehaviour
             // The after-class walk connects to the same live platform timetable as the vehicles.
             leave=morning?morningArrival+1.42f+shift:departure+shift*.70f;
             reachCrossing=morning?leave+BoardMinutes+approachMinutes:leave+16.4f;
-            float mergeDelay=Mathf.Clamp(person,0,6)*.55f+(cohort%2)*.24f;
+            float mergeDelay=rank*.55f+(cohort%2)*.24f;
             float joinCrossing=reachCrossing+.58f;
             enterCrossing=across<1?joinCrossing+mergeDelay*.33f:
                 CampusTraffic.PedestrianRelease(joinCrossing,crossingMinutes+mergeDelay+.22f)+mergeDelay;
@@ -293,7 +312,7 @@ internal sealed class CampusCommute : MonoBehaviour
         Vector3 inside=CampusTraffic.InteriorPoint(morning,cohort);
         Vector3 alongRoad=new Vector3(CampusTraffic.Slope,0,1).normalized;
         Vector3 lineOffset=alongRoad*(cohort%2==0?-.41f:.41f);
-        Vector3 queueOffset=alongRoad*((Mathf.Clamp(person,0,6)+1)*.52f*(cohort%2==0?-1:1));
+        Vector3 queueOffset=alongRoad*((Mathf.Clamp(person,0,morning?7:6)+1)*.52f*(cohort%2==0?-1:1));
         string vehicleName=(cohort%2==0)?"автобус":"трамвай";
         if(morning){
             if(now<walk.doorTime){
