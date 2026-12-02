@@ -6,22 +6,35 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal const float Slope=.16f, Crosswalk=-1.85f, DwellMinutes=17f;
     const float Cycle=120f, Portal=118f, SignalCycle=32f, SignalOffset=22f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
-    const float CrossingMinutes=4.2f, FollowingDelay=1.45f;
-    const float CarLength=2.52f, BusLength=4.15f;
+    const float TramCrossing=4.2f, RoadCrossing=6.4f, FollowingDelay=.66f;
+    const float BusLength=4.15f, BumperGap=.82f;
     static readonly Vector3 Axis=new Vector3(Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
     static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
     static readonly int[] Arrival={488,491,494,497};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
+    static readonly int[][] RoadConvoys={
+        new[]{0,4,6,1},new[]{2,5,8,7},new[]{3,1,7,5},new[]{4,6,0,2}
+    };
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[8];
-    readonly Transform[] followingCars=new Transform[4];
     CampusStreet.Signals signals;
 
     sealed class Vehicle
     {
         public Transform hull, leftDoor, rightDoor;
+        public Follower[] followers;
+    }
+
+    readonly struct Follower
+    {
+        public readonly Transform hull;
+        public readonly float lag, setback;
+        public Follower(Transform hull,float lag,float setback)
+        {
+            this.hull=hull;this.lag=lag;this.setback=setback;
+        }
     }
 
     internal static Vector3 Road(float z,float lane,float height=.12f)
@@ -107,30 +120,38 @@ internal sealed class CampusTraffic : MonoBehaviour
         if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
 
         float start=minute-phase;
-        float half=IsTram(line)?2.95f:BusLength*.5f;
+        bool tram=IsTram(line);
+        float half=tram?2.95f:BusLength*.5f;
         float lineHold=Crosswalk-direction*(2.18f+half*Axis.z);
         float atLine=start+DwellMinutes+1.6f;
-        float release=VehicleRelease(atLine,CrossingMinutes+(IsTram(line)?0:FollowingDelay)+.45f);
-        float crossed=release+CrossingMinutes;
-        float after=Crosswalk+direction*8.15f;
+        float crossing=tram?TramCrossing:RoadCrossing;
+        // The entire queued group clears the zebra before amber starts.
+        float release=VehicleRelease(atLine,crossing+(tram?.45f:FollowingDelay*RoadConvoys[0].Length+.55f));
+        float crossed=release+crossing;
+        float after=Crosswalk+direction*(tram?8.15f:22f);
         if(minute<atLine)return Approach(stop,lineHold,(minute-start-DwellMinutes)/(atLine-start-DwellMinutes),true,true);
         if(minute<release)return lineHold;
-        if(minute<crossed)return Approach(lineHold,after,(minute-release)/CrossingMinutes,true,false);
+        if(minute<crossed)return Approach(lineHold,after,(minute-release)/crossing,true,false);
 
         const float turn=83f;
         if(phase<turn)return Approach(after,direction*Portal,(minute-crossed)/(start+turn-crossed),false,false);
-        return Approach(-direction*Portal,stop,(phase-turn)/(Cycle-turn),false,true);
+        float arriving=(phase-turn)/(Cycle-turn);
+        if(tram)return Approach(-direction*Portal,stop,arriving,false,true);
+        // Stay at cruising speed until the last part of the approach. This keeps the next
+        // bus from reaching the back of the previous convoy when it waits through a signal.
+        const float brake=.79f;
+        float entry=-direction*Portal;
+        if(arriving<brake)return Approach(entry,stop,arriving,false,false);
+        return Approach(Mathf.Lerp(entry,stop,brake),stop,(arriving-brake)/(1-brake),false,true);
     }
 
-    float Follower(int line,float minute,float offset)
+    static float FollowPosition(int line,float minute,float offset,Follower follower)
     {
-        float lagged=minute-FollowingDelay;
+        float lagged=minute-follower.lag;
         float direction=Direction(line);
         float phase=Mathf.Repeat(lagged-Arrival[line]+offset,Cycle);
         float behind=Sample(line,phase,lagged,out _);
-        // Time-headway grows with speed. The fixed part always keeps both bumpers clear.
-        float distance=(BusLength+CarLength)*.5f+.92f;
-        return Mathf.Repeat(behind-direction*distance+Portal,2*Portal)-Portal;
+        return Mathf.Repeat(behind-direction*follower.setback+Portal,2*Portal)-Portal;
     }
 
     void Awake()=>instance=this;
@@ -144,13 +165,9 @@ internal sealed class CampusTraffic : MonoBehaviour
             bool tram=IsTram(line);
             Transform hull=Carriage(tram,i).Build(transform,tram?"Трамвай":"Рейсовый автобус",ink,Vector3.zero);
             hull.localRotation=Along*Quaternion.Euler(0,Direction(line)>0?0:180,0);
-            fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram)};
+            fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram),
+                followers=tram?System.Array.Empty<Follower>():BuildConvoy(i/2,hull.localRotation,ink)};
             CampusVehicleLights.Street(hull,tram);
-            if(!tram){
-                var car=StreetCar(i/2).Build(transform,"Городской автомобиль",ink,Vector3.zero);
-                car.localRotation=hull.localRotation;
-                followingCars[i/2]=car;CampusVehicleLights.Car(car,.37f,1.27f,.53f,4.6f);
-            }
         }
         Update();
     }
@@ -166,31 +183,21 @@ internal sealed class CampusTraffic : MonoBehaviour
         return leaf.Build(hull,"Створка двери",ink,Vector3.zero);
     }
 
-    static CampusPropMesh StreetCar(int index)
+    Follower[] BuildConvoy(int index,Quaternion rotation,Material ink)
     {
-        var mesh=new CampusPropMesh();
-        string[] coats={"996148","437B83","697190","B4A88B"};
-        string paint=coats[index];
-        mesh.Box(0,.27f,0,1.08f,.30f,2.52f,"383C47");
-        mesh.Box(0,.46f,0,1.10f,.34f,2.49f,paint);
-        mesh.Box(0,.63f,.73f,1.02f,.11f,.87f,paint);
-        mesh.Box(0,.76f,-.21f,.9f,.36f,1.30f,"344C57");
-        mesh.Box(0,.89f,-.23f,.84f,.13f,1.14f,paint);
-        mesh.Box(0,.76f,.47f,.64f,.17f,.04f,"8FA6A1");
-        mesh.Box(0,.76f,-.88f,.70f,.15f,.08f,"637F88");
-        foreach(float side in new[]{-1f,1f}){
-            mesh.Box(side*.454f,.76f,-.06f,.018f,.22f,.31f,"789D9E");
-            mesh.Box(side*.454f,.76f,-.42f,.018f,.22f,.26f,"6C8F93");
-            mesh.Box(side*.535f,.66f,.43f,.13f,.073f,.11f,"364852");
-            mesh.Box(side*.37f,.53f,1.258f,.18f,.10f,.024f,"E8DABB");
-            mesh.Box(side*.37f,.50f,-1.258f,.16f,.093f,.024f,"B84C41");
-            foreach(float z in new[]{-.77f,.76f}){
-                mesh.Box(side*.51f,.22f,z,.18f,.36f,.42f,"283038");
-                mesh.Box(side*.61f,.22f,z,.033f,.18f,.20f,"777E83");
-            }
+        var composition=RoadConvoys[index];
+        var convoy=new Follower[composition.Length];
+        float setback=0,lengthAhead=BusLength;
+        for(int i=0;i<convoy.Length;i++){
+            int kind=composition[i];
+            float length=CampusRoadVehicles.Designs[kind].Length;
+            setback+=((lengthAhead+length)*.5f+BumperGap)*Axis.z;
+            var hull=CampusRoadVehicles.Build(kind,transform,ink);
+            hull.localRotation=rotation;
+            convoy[i]=new Follower(hull,FollowingDelay*(i+1),setback);
+            lengthAhead=length;
         }
-        mesh.Box(0,.351f,-1.271f,.35f,.078f,.02f,"E1D2A9");
-        return mesh;
+        return convoy;
     }
 
     static CampusPropMesh Carriage(bool tram,int variant)
@@ -275,10 +282,8 @@ internal sealed class CampusTraffic : MonoBehaviour
             float phase=Mathf.Repeat(minute-Arrival[line]+offset,Cycle);
             float z=Sample(line,phase,minute,out float open);
             vehicle.hull.localPosition=Road(z,Lanes[line],.126f);
-            if(!IsTram(line)){
-                float tail=Follower(line,minute,offset);
-                followingCars[i/2].localPosition=Road(tail,Lanes[line],.126f);
-            }
+            foreach(var follower in vehicle.followers)
+                follower.hull.localPosition=Road(FollowPosition(line,minute,offset,follower),Lanes[line],.126f);
             float door=DoorZ(IsTram(line)),slide=.145f+open*.38f;
             vehicle.leftDoor.localPosition=new Vector3(.758f,.91f,door-slide);
             vehicle.rightDoor.localPosition=new Vector3(.758f,.91f,door+slide);
