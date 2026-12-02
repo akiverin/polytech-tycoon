@@ -2,7 +2,7 @@ using UnityEngine;
 
 internal sealed partial class CohortJourney
 {
-    enum BreakPlace { Hall, Lounge, Outside }
+    enum BreakPlace { Hall, Lounge, Outside, Seat }
     readonly int group;
     readonly BreakPlace[] places;
     readonly int[] loungeSlot;
@@ -50,7 +50,8 @@ internal sealed partial class CohortJourney
         int perSide=room.IsHall?4:2;
         int spot=index%(2*perSide);
         float side=spot<perSide?-1:1;
-        return AtDoor(side*(.62f+spot%perSide*.48f),.28f+(index/(2*perSide))*.40f);
+        float inner=room.IsHall?1.06f:.72f;
+        return AtDoor(side*(inner+(perSide-1-spot%perSide)*.50f),.28f+(index/(2*perSide))*.46f);
     }
     void LeaveDesk(Walker w,int index)
     {
@@ -91,7 +92,12 @@ internal sealed partial class CohortJourney
             var w=students[i];w.Route(ArrivalDoor(i),(i+group%7)*.44f);w.actor.gameObject.SetActive(false);
             w.path.Add(ArrivalHall(i));
             if(room.x<0 || stem)w.path.Add(Corner(-.19f));
-            w.path.Add(HallAtDoor);ToDestination(w,i);
+            w.path.Add(HallAtDoor);
+            w.clearByWaypoint=w.path.Count;
+            // While a group exits one cabin, the next batch waits for it to clear
+            // the merge across both elevator doors.
+            if(i>=4)w.aheadAtDoor=students[i/4*4-1];
+            ToDestination(w,i);
         }
     }
 
@@ -125,6 +131,12 @@ internal sealed partial class CohortJourney
         int restRank=0;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
+            // Keep the front rows seated while those nearest the corridor take a walk.
+            if(room.IsHall && i>=4 && i!=5 && i!=6){
+                places[i]=BreakPlace.Seat;
+                w.clearByWaypoint=0;
+                continue;
+            }
             if(lunchTurn && (state.timetableDinersMask&(1<<i))!=0){
                 places[i]=BreakPlace.Hall;
                 if((state.pendingMeals&(1<<i))==0 && restoring){
@@ -140,7 +152,7 @@ internal sealed partial class CohortJourney
                 ToLounge(w,loungeSlot[i]);
             }else if(useLounge){
                 places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
-            }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(i));}
+            }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(room.IsHall?ReleaseOrder(i):i));}
             restRank++;
         }
         StageRoomExits();
@@ -152,6 +164,10 @@ internal sealed partial class CohortJourney
     {
         if(leavingCampus){
             room=destination;doorSide=CampusFloorMesh.DoorSide(room);seats=progress.Seats;
+            return;
+        }
+        if(room.IsHall && room==destination){
+            ResumeLectureHall();
             return;
         }
         // Keep the same people while rotating the four students who get first choice of seats.
@@ -169,9 +185,45 @@ internal sealed partial class CohortJourney
         System.Array.Copy(ordered,students,students.Length);
         room=destination;doorSide=CampusFloorMesh.DoorSide(room);seats=progress.Seats;attended=0;
         for(int i=0;i<students.Length;i++){
-            var w=students[i];w.path.Add(HallAtDoor);ToDestination(w,i);
+            var w=students[i];
+            ToDestination(w,i);
         }
+        StageClassEntries();
         Change(Phase.Ready);walkingToClass=true;AllAtDestination=false;
+    }
+
+    void ResumeLectureHall()
+    {
+        for(int i=0;i<students.Length;i++){
+            if(places[i]==BreakPlace.Seat)continue;
+            var walker=students[i];
+            if(CampusFloorMesh.Contains(room,walker.Position)){
+                var previous=walker.path.GetRange(0,walker.next);
+                walker.Route(walker.Position,0,true,5);
+                for(int point=previous.Count-1;point>=0;point--)walker.path.Add(previous[point]);
+                walker.path.Add(Seat(i,Ground));
+                walker.seatFacing=CampusFloorMesh.SeatFacing(room,i);
+            }else{
+                walker.Route(walker.Position,0);
+                ToDestination(walker,i);
+            }
+        }
+        StageClassEntries();
+        Change(Phase.Ready);walkingToClass=true;AllAtDestination=false;
+    }
+
+    void StageClassEntries()
+    {
+        var entrance=HallLane(false);
+        var ordered=(Walker[])students.Clone();
+        System.Array.Sort(ordered,(a,b)=>(a.Position-entrance).sqrMagnitude.CompareTo((b.Position-entrance).sqrMagnitude));
+        Walker leader=null;
+        foreach(var walker in ordered){
+            if(walker.clearByWaypoint==0 || walker.next>=walker.path.Count)continue;
+            walker.aheadAtDoor=leader;
+            walker.delay=Mathf.Min(walker.delay,.25f);
+            leader=walker;
+        }
     }
 
     internal void TickTimetable(float dt)
@@ -206,7 +258,8 @@ internal sealed partial class CohortJourney
             else if(state.timetableStage==2){
                 if(places[i]==BreakPlace.Lounge)detail=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
                 else if(places[i]==BreakPlace.Outside)detail="Выходит на прогулку";
-                else detail="Отдыхает после обеда";
+                else if(places[i]==BreakPlace.Seat)detail="Остался в аудитории";
+                else detail="Отдыхает в коридоре";
             }else if(!arrived)detail="Идёт в "+room.code;
             else if(i>=seats)detail="Ждёт места у "+room.code;
             else detail=(state.IsRoomTeaching(room.Key)?"На паре в ":"Ожидает звонка в ")+room.code;

@@ -278,7 +278,7 @@ internal sealed partial class CohortJourney
         }
     }
 
-    Vector3 LiftDoor(int index)=>lifts[Mathf.Min(index/4,lifts.Length-1)].Local(0,Ground,.31f);
+    Vector3 LiftDoor(int index)=>lifts[index/4%lifts.Length].Local(0,Ground,.31f);
     Vector3 LiftHall(int index)=>new Vector3(LiftDoor(index).x,Ground,0);
     static readonly Vector3 LobbyEntrance=new(2.02f,Ground,3.98f);
     Vector3 ArrivalDoor(int index)=>plan.building==1 && plan.level==1?LobbyEntrance:LiftDoor(index);
@@ -319,6 +319,7 @@ internal sealed partial class CohortJourney
         {
             w.path.Add(HallLane(false));
             w.path.Add(AtDoor(0,.13f)); w.path.Add(AtDoor(0,-.18f));
+            if(w.clearByWaypoint==0)w.clearByWaypoint=w.path.Count;
             if(stem)w.path.Add(room.Local(0,Ground,0));
             if(room.IsHall)
                 for(int row=0;row<position/4;row++)w.path.Add(BehindChair(row*4,true));
@@ -326,7 +327,10 @@ internal sealed partial class CohortJourney
             w.path.Add(Seat(position,Ground)); w.finalPose=5;
             w.seatFacing=CampusFloorMesh.SeatFacing(room,position);
         }
-        else w.path.Add(Queue(position-SeatCount));
+        else{
+            w.path.Add(HallLane(false));
+            w.path.Add(Queue(position-SeatCount));
+        }
     }
 
     void WalkFromLift()
