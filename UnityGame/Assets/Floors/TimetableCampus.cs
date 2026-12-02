@@ -6,16 +6,6 @@ public sealed partial class CampusFloors
     FloorPlan teachingPlan;
     public string ScheduleCaption=>State.TimetableSummary;
     internal FloorPlan ViewedFloor=>plan;
-    public bool CanPauseTimetable=>State.timetableEnabled && State.timetableStage!=1 && State.diningMask==0;
-    public bool PauseTimetable()
-    {
-        if(!CanPauseTimetable)return false;
-        State.PauseGroups();
-        if(teachingGroups!=null)foreach(var cohort in teachingGroups)cohort.Dispose();
-        teachingGroups=null;
-        if(IsInside)Rebuild();
-        return true;
-    }
     internal string ManualLessonCaption=>CampusClock.CampusMinutes<State.manualStart?"Начало в "+AcademicState.SlotTime(State.manualStart):"Пара до "+AcademicState.SlotTime(State.manualEnd);
     void BeginManualLesson(RoomProgress room)
     {
@@ -23,20 +13,6 @@ public sealed partial class CampusFloors
         lesson=room;
         if(IsInside && journey.OnPlan(plan))CampusSound.Play("bell");
     }
-    public bool EnrolSecondGroup()
-    {
-        if(lesson!=null || !State.StartTimetable())return false;
-        if(journey!=null){journey.Dispose();journey=null;}
-        OpenScheduledFloor();return true;
-    }
-    public void OpenScheduledFloor()
-    {
-        Enter(1);
-        chosen=null;menu=Flyout.None;
-        if(State.timetableEnabled && State.timetableStage==2)FocusBreak(State.diningMask!=0);
-        else FrameClassrooms();
-    }
-    void FrameClassrooms()=>world.Frame(new Vector3(-5.65f,.4f,-.35f),Mathf.Max(4.5f,5.25f/world.Cam.aspect),0,54);
     void FocusBreak(bool food)
     {
         if(!IsTeachingFloor)return;

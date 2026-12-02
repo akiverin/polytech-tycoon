@@ -134,7 +134,7 @@ public sealed class CampusMarina : MonoBehaviour
         if(!opened || CampusOptions.Blocked)return;
         var scale=CampusOptions.InterfaceScale;float w=Screen.width/scale,h=Screen.height/scale;
         var state=floors.GameState;
-        float width=Mathf.Min(382,w-16),height=modelCount==0?146:202;
+        float width=Mathf.Min(382,w-16),height=modelCount==0?160:202;
         var r=new Rect(8,h-height-8,width,height);
         var m=GUI.matrix;var depth=GUI.depth;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
         CampusUI.Fill(r,CampusPalette.Paper,10);GUI.BeginGroup(r);

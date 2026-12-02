@@ -62,7 +62,6 @@ internal sealed partial class AcademicState
     public string TimetableSummary=>!timetableEnabled?"Две группы · 1301 и 1302":
         !TimetableRunning?TimetableRequirement:timetableStage==1?"Идут две пары":
         timetableStage==2?"Перемена · обед и отдых":CampusMinute<timetableStart?"Следующая пара в "+SlotTime(timetableStart):"Группы занимают места";
-    public string TimetableAction=>timetableEnabled?"Показать группы":timetableEverStarted?"Возобновить расписание":"Показать учебный этаж";
     public static string SlotTime(int minutes)=>((minutes/60)%24).ToString("00")+":"+(minutes%60).ToString("00");
 
     internal static int SlotForArrival(int now)

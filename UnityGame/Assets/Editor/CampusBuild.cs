@@ -17,6 +17,14 @@ public sealed class CampusPixels : AssetPostprocessor
         importer.mipmapEnabled = false;
         importer.npotScale = TextureImporterNPOTScale.None;
         importer.wrapMode = TextureWrapMode.Clamp;
+        // The ground mesh uses world-sized repeating tiles. Character and facade atlases clamp at their edges.
+        string tile = Path.GetFileNameWithoutExtension(assetPath);
+        if (assetPath.StartsWith("Assets/Resources/CampusModel/", StringComparison.Ordinal) &&
+            tile.StartsWith("surface", StringComparison.Ordinal) &&
+            int.TryParse(tile.Substring(7), out int index) && index >= 11 && index <= 16) {
+            importer.wrapModeU = TextureWrapMode.Repeat;
+            importer.wrapModeV = TextureWrapMode.Repeat;
+        }
         importer.textureCompression = TextureImporterCompression.Uncompressed;
         importer.alphaIsTransparency = true;
     }
