@@ -6,7 +6,7 @@ internal sealed class CampusSecurityTeam
     readonly Transform scene;
     readonly Material ink;
     readonly CampusActor[] actors=new CampusActor[AcademicState.GuardNames.Length];
-    readonly Sprite[,,,] frames=new Sprite[AcademicState.GuardNames.Length,2,2,4];
+    readonly Sprite[,,,] frames=new Sprite[AcademicState.GuardNames.Length,3,2,4];
 
     internal CampusSecurityTeam(Transform parent)
     {
@@ -16,6 +16,7 @@ internal sealed class CampusSecurityTeam
     }
 
     internal CampusActor Employee(int index)=>index>=0 && index<actors.Length?actors[index]:null;
+    internal Sprite Portrait(int index)=>GuardArt(index,false,false,1,false);
 
     internal void Tick(AcademicState state,FloorPlan plan,Camera camera)
     {
@@ -52,7 +53,7 @@ internal sealed class CampusSecurityTeam
             var render=actor.GetComponent<SpriteRenderer>();
             render.flipX=!seated && Vector3.Dot(camera.transform.right,heading)<0;
             int frame=(int)(Time.time*(seated?1.6f:6.4f))&3;
-            render.sprite=GuardArt(i,seated,state.HasSecurity(SecurityUpgrade.HandheldDetectors),frame);
+            render.sprite=GuardArt(i,seated,state.HasSecurity(SecurityUpgrade.HandheldDetectors),frame,seated && camera.transform.forward.z>0);
         }
     }
 
@@ -63,7 +64,7 @@ internal sealed class CampusSecurityTeam
         var renderer=obj.AddComponent<SpriteRenderer>();
         renderer.sharedMaterial=ink;
         renderer.spriteSortPoint=SpriteSortPoint.Pivot;
-        renderer.sprite=GuardArt(index,index==0,false,0);
+        renderer.sprite=GuardArt(index,index==0,false,0,false);
         var actor=obj.AddComponent<CampusActor>();
         actor.Job=CampusJob.Guard;
         actor.EmployeeId=index;
@@ -73,9 +74,9 @@ internal sealed class CampusSecurityTeam
         return actor;
     }
 
-    Sprite GuardArt(int index,bool sits,bool detector,int frame)
+    Sprite GuardArt(int index,bool sits,bool detector,int frame,bool back)
     {
-        int pose=sits?1:0,gear=detector?1:0;
+        int pose=back?2:sits?1:0,gear=detector?1:0;
         var existing=frames[index,pose,gear,frame];
         if(existing)return existing;
 
@@ -110,9 +111,16 @@ internal sealed class CampusSecurityTeam
         Body(7,15,10,2,trim);
         Body(12,17,5,6,shadow);
         Body(7,22,10,2,inkTone);
-        Body(10,22,3,1,badge);
-        Body(11,14,2,4,shirt);
-        Body(14,17,2,2,badge);
+        if(back){
+            Body(8,17,8,2,shadow);
+            Body(9,17,6,1,shirt);
+            Body(8,19,1,3,trim);
+            Body(15,19,1,3,trim);
+        }else{
+            Body(10,22,3,1,badge);
+            Body(11,14,2,4,shirt);
+            Body(14,17,2,2,badge);
+        }
         int armShift=sits?2:gait/2;
         Body(4,16,3,6+armShift,shadow);
         Body(17,16,3,6-armShift,shadow);
@@ -126,18 +134,25 @@ internal sealed class CampusSecurityTeam
 
         Body(7,7,10,7,inkTone);
         Body(8,8,8,5,skin);
-        Body(7,10,2,2,skinShadow);
-        Body(14,9,2,4,skinShadow);
-        if(frame!=3)Body(10,10,1,1,inkTone);
-        Body(13,10,1,1,inkTone);
-        Body(11,12,3,1,skinShadow);
-        if(index==0)Body(9,12,4,1,inkTone);
+        if(back){
+            Body(9,8,6,4,inkTone);
+            Body(8,9,2,3,inkTone);
+            Body(14,9,2,3,inkTone);
+            Body(8,12,8,1,skinShadow);
+        }else{
+            Body(7,10,2,2,skinShadow);
+            Body(14,9,2,4,skinShadow);
+            if(frame!=3)Body(10,10,1,1,inkTone);
+            Body(13,10,1,1,inkTone);
+            Body(11,12,3,1,skinShadow);
+            if(index==0)Body(9,12,4,1,inkTone);
+        }
         if(index==1)Body(6,9,2,5,inkTone);
         Body(7,5,10,4,inkTone);
         Body(8,4,8,3,uniform);
         Body(8,5,7,1,trim);
-        Body(8,7,11,1,inkTone);
-        Body(11,5,2,2,badge);
+        Body(8,7,back?8:11,1,inkTone);
+        if(!back)Body(11,5,2,2,badge);
 
         var sheet=new Texture2D(FrameWidth,FrameHeight,TextureFormat.RGBA32,false)
         {

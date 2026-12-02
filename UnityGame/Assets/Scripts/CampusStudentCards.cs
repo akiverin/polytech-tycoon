@@ -168,7 +168,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         var rect=new Rect((w-width)*.5f,h-height-9,width,height);
         CampusPalette.Tile(rect,CampusPalette.Paper);GUI.BeginGroup(rect);
         CampusPalette.Tile(new Rect(8,9,48,54),CampusPalette.Mint);
-        DrawPortrait(new Rect(8,10,48,51),person.Job==CampusJob.Guard?person.GetComponent<SpriteRenderer>().sprite:person.Portrait);
+        DrawPortrait(new Rect(8,10,48,51),person.Job==CampusJob.Guard?CampusServices.GuardPortrait(person.EmployeeId):person.Portrait);
         GUI.DrawTexture(new Rect(40,47,19,19),Face(mood),ScaleMode.ScaleToFit);
         CampusUI.Label(new Rect(65,7,width-113,16),observing?"НАБЛЮДЕНИЕ":title,10,CampusUI.Green,true);
         CampusUI.Label(new Rect(65,22,width-110,24),name,19,CampusUI.Ink,true);

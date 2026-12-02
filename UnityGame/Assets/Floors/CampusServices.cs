@@ -24,6 +24,7 @@ internal sealed class CampusServices : MonoBehaviour
     void OnDestroy(){team?.Dispose();guards?.Dispose();if(instance==this)instance=null;}
     public static void Show()=>Open(false);
     public static void ShowSecurity()=>Open(true);
+    internal static Sprite GuardPortrait(int index)=>instance?instance.guards.Portrait(index):null;
     static void Open(bool security){
         if(!instance)return;
         instance.opened=true;
@@ -127,7 +128,7 @@ internal sealed class CampusServices : MonoBehaviour
         int grade=hired?state.guardRoster[guardPage].grade:0;
         CampusUI.Fill(new Rect(10,154,w-24,80),CampusUI.Soft,7);
         if(employee)
-            CampusStudentCards.DrawPortrait(new Rect(13,158,43,52),employee.GetComponent<SpriteRenderer>().sprite);
+            CampusStudentCards.DrawPortrait(new Rect(13,158,43,52),guards.Portrait(guardPage));
         float left=employee?60:19;
         CampusUI.Label(new Rect(left,158,w-left-(employee?90:18),23),person,17,CampusPalette.Navy,true);
         CampusUI.Label(new Rect(left,183,w-left-14,19),hired?"Квалификация "+(grade+1)+" / 3":"Вакансия в корпусе 1",12,CampusPalette.Quiet);
