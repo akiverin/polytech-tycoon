@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // The centre strip is reserved for trams. The sidewalks continue along the pond,
-// past both pairs of stops and into the surrounding park.
+// past the campus stops and into the surrounding park.
 internal static class CampusStreet
 {
     const float End=122f;
@@ -30,7 +30,7 @@ internal static class CampusStreet
         layer.AddComponent<MeshRenderer>().sharedMaterial=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/surface"+texture)};
     }
 
-    internal static void Build(Transform parent,Material ink,float[] campus,float[] park)
+    internal static Signals Build(Transform parent,Material ink,float[] campus)
     {
         Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,13,8.5f);
         Surface(parent,ink,"Брусчатка трамвайного полотна",-End,End,-2.83f,2.83f,.115f,14,4f);
@@ -62,14 +62,13 @@ internal static class CampusStreet
                 markings.Box(track+edge,.164f,0,.033f,.014f,End*2,"B4BFB8");
             }
             for(float z=-100;z<=100;z+=11f){
-                if(Mathf.Abs(z-CampusTraffic.Crosswalk)<5 || Mathf.Abs(z-31.7f)<5)continue;
+                if(Mathf.Abs(z-CampusTraffic.Crosswalk)<5)continue;
                 DirectionArrow(markings,side*3.67f,z,side);
             }
         }
         // Placement in the rotated mesh is along the physical axis, so converging
         // travel directions share the same pedestrian refuge and the same ledger line.
         Crossing(markings,CampusTraffic.Crosswalk);
-        Crossing(markings,31.7f);
         var pavement=markings.Build(parent,"Рельсы, бордюры и разметка",ink,Road(0,0,0));
         pavement.localRotation=Along;
 
@@ -77,16 +76,11 @@ internal static class CampusStreet
         Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.20f),true);
         Link(parent,ink,CampusTraffic.PathPoint(31.7f),new Vector3(-14.3f,.17f,29.3f));
 
-        var signs=new CampusPropMesh();
-        AddCrossingPoles(signs,CampusTraffic.Crosswalk);
-        AddCrossingPoles(signs,31.7f);
         for(int i=0;i<4;i++){
             int side=i<2?1:-1;
-            bool tram=(i&1)!=0;
-            AddStop(parent,ink,board,campus[i],side,tram,false);
-            AddStop(parent,ink,board,park[i],side,tram,true);
+            AddStop(parent,ink,board,campus[i],side,(i&1)!=0);
         }
-        signs.Build(parent,"Знаки пешеходных переходов",ink,Vector3.zero);
+        return BuildSignals(parent,ink);
     }
 
     static void Link(Transform parent,Material ink,Vector3 from,Vector3 to,bool quay=false)
@@ -119,7 +113,8 @@ internal static class CampusStreet
         }
         foreach(int side in new[]{-1,1}){
             street.Box(side*4.82f,.187f,along,.21f,.028f,1.46f,"D0A45D");
-            street.Box(side*3.73f,.118f,along+side*2.4f,1.43f,.021f,.076f,"E9DAB6");
+            street.Box(side*3.73f,.136f,along-side*2.08f,1.57f,.024f,.103f,"F3DDB1");
+            street.Box(side*1.15f,.168f,along-side*2.08f,1.43f,.024f,.103f,"F3DDB1");
         }
     }
 
@@ -130,19 +125,93 @@ internal static class CampusStreet
             street.Box(x,.12f,z+side*(.33f+row*.085f),.34f-row*.088f,.018f,.086f,"CCC7AF");
     }
 
-    static void AddCrossingPoles(CampusPropMesh poles,float z)
+    internal sealed class Signals
     {
-        foreach(int side in new[]{-1,1}){
-            Vector3 p=Road(z+side*1.4f,side*5.96f,.17f);
-            poles.Box(p.x,p.y+1.1f,p.z,.07f,2.2f,.074f,"3F5C62");
-            poles.Box(p.x,p.y+2.03f,p.z,.45f,.48f,.10f,"EEE0AE");
-            poles.Box(p.x,p.y+2.03f,p.z-.10f,.36f,.38f,.06f,"4C7E9E");
-            poles.Box(p.x,p.y+2.03f,p.z-.14f,.22f,.13f,.025f,"FCF0CF");
-            poles.Box(p.x,p.y+2.14f,p.z-.14f,.073f,.07f,.025f,"FCF0CF");
+        internal readonly Transform[] drivers=new Transform[3], walkers=new Transform[2];
+        int driver=-1,pedestrian=-1;
+
+        internal void Update(bool walk,bool go,bool amber)
+        {
+            int nextDriver=go?2:amber?1:0,nextPedestrian=walk?1:0;
+            if(driver!=nextDriver){
+                driver=nextDriver;
+                for(int i=0;i<drivers.Length;i++)drivers[i].gameObject.SetActive(i==driver);
+            }
+            if(pedestrian!=nextPedestrian){
+                pedestrian=nextPedestrian;
+                for(int i=0;i<walkers.Length;i++)walkers[i].gameObject.SetActive(i==pedestrian);
+            }
         }
     }
 
-    static void AddStop(Transform parent,Material ink,Material board,float z,int side,bool tram,bool park)
+    static Signals BuildSignals(Transform parent,Material ink)
+    {
+        var lights=new Signals();
+        var emissive=new Material(Resources.Load<Shader>("Shaders/CampusSignals"));
+        var housings=new CampusPropMesh();
+        var roadLenses=new[]{new CampusPropMesh(),new CampusPropMesh(),new CampusPropMesh()};
+        var pedestrianIcons=new[]{new CampusPropMesh(),new CampusPropMesh()};
+        string[] tint={"FF5948","FFC24D","76FF99"};
+        foreach(int side in new[]{-1,1}){
+            float along=CampusTraffic.Crosswalk/Axis.z;
+            float xx=side*5.77f,zz=along+side*1.38f;
+            housings.Box(xx,1.36f,zz,.101f,2.54f,.103f,"35464A");
+            housings.Box(xx,.245f,zz,.205f,.18f,.18f,"766D5B");
+            housings.Box(xx-side*.16f,1.48f,zz,.41f,.112f,.09f,"455558");
+            housings.Box(xx-side*.33f,1.59f,zz,.28f,.47f,.23f,"293840");
+            housings.Box(xx-side*.33f,1.84f,zz,.33f,.068f,.28f,"435052");
+            foreach(int mirror in new[]{-1,1}){
+                float lensSide=xx-side*.33f+mirror*.167f;
+                housings.Box(lensSide,1.59f,zz,.031f,.42f,.196f,"192830");
+                PixelPerson(pedestrianIcons[0],lensSide+mirror*.025f,1.59f,zz,"FF6653",false);
+                PixelPerson(pedestrianIcons[1],lensSide+mirror*.025f,1.59f,zz,"78FFA8",true);
+            }
+            foreach(bool tram in new[]{false,true}){
+                float x=tram?side*2.39f:xx-side*.41f;
+                if(tram)housings.Box(x,1.16f,zz,.083f,2.11f,.083f,"35464A");
+                float height=tram?2.36f:2.60f;
+                housings.Box(x,height,zz,.35f,.86f,.29f,"263842");
+                housings.Box(x,height+.463f,zz,.39f,.07f,.34f,"536460");
+                for(int aspect=0;aspect<tint.Length;aspect++){
+                    float y=height+.245f-aspect*.244f;
+                    foreach(int mirror in new[]{-1,1}){
+                        housings.Box(x,y+housingsGap,zz+mirror*.172f,.272f,.049f,.143f,"314149");
+                        housings.Box(x,y,zz+mirror*.152f,.223f,.215f,.023f,"182932");
+                        var lens=roadLenses[aspect];
+                        float z=zz+mirror*.173f;
+                        lens.Box(x,y,z,.155f,.209f,.024f,tint[aspect]);
+                        lens.Box(x,y,z,.213f,.140f,.024f,tint[aspect]);
+                        lens.Box(x-.032f,y+.039f,z+mirror*.019f,.072f,.062f,.015f,"FFF4DC");
+                    }
+                }
+            }
+        }
+        void Place(Transform t){t.localRotation=Along;}
+        Vector3 origin=Road(0,0,0);
+        Place(housings.Build(parent,"Светофоры над переходом",ink,origin));
+        for(int i=0;i<roadLenses.Length;i++){
+            lights.drivers[i]=roadLenses[i].Build(parent,"Свет для водителей "+i,emissive,origin);
+            Place(lights.drivers[i]);
+        }
+        for(int i=0;i<pedestrianIcons.Length;i++){
+            lights.walkers[i]=pedestrianIcons[i].Build(parent,"Свет для пешеходов "+i,emissive,origin);
+            Place(lights.walkers[i]);
+        }
+        return lights;
+    }
+    const float housingsGap=.119f;
+
+    static void PixelPerson(CampusPropMesh picture,float x,float y,float z,string tint,bool walking)
+    {
+        picture.Box(x,y+.122f,z,.025f,.061f,.063f,tint);
+        picture.Box(x,y+.027f,z,.025f,.095f,.075f,tint);
+        picture.Box(x,y-.025f,z,.025f,.045f,.159f,tint);
+        picture.Box(x,y-.092f,z-.032f,.025f,.100f,.040f,tint);
+        picture.Box(x,y-.093f,z+(walking?.059f:.031f),.025f,.097f,.037f,tint);
+        if(walking)picture.Box(x,y-.137f,z-.073f,.025f,.030f,.063f,tint);
+    }
+
+    static void AddStop(Transform parent,Material ink,Material board,float z,int side,bool tram)
     {
         var stop=new CampusPropMesh();
         float shoulder=side*(tram?2.36f:5.53f);
@@ -182,15 +251,15 @@ internal static class CampusStreet
         stop.Box(flag,1.35f,signZ,.07f,.49f,.455f,"C9B89B");
         for(int row=0;row<4;row++)
             stop.Box(flag-side*.039f,1.49f-row*.092f,signZ,.01f,.021f,.285f,row==0?accent:"6A7D77");
-        string title=(park?"Садовая аллея":"Прянишникова")+" · "+(tram?"трамвай":"автобус");
+        string title="Прянишникова · "+(tram?"трамвай":"автобус");
         var shelter=stop.Build(parent,title,ink,site);
         shelter.localRotation=Along;
-        if(!tram)StopSign(shelter,board,park,side);
+        if(!tram)StopSign(shelter,board,side);
     }
 
-    static void StopSign(Transform shelter,Material board,bool park,int side)
+    static void StopSign(Transform shelter,Material board,int side)
     {
-        float x=-side*.673f,y=2.015f,v=park?0:.5f;
+        float x=-side*.673f,y=2.015f,v=.5f;
         const float span=2.5f;
         var mesh=new Mesh{name="Название остановки"};
         float left=-.78f+side*span*.5f,right=-.78f-side*span*.5f;
