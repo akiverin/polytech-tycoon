@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+  <meta name="theme-color" content="#102927">
+  <title>Polytech Tycoon</title>
+  <link rel="icon" href="data:,">
+  <style>
+    :root{color-scheme:dark;--forest:#102927;--paper:#fff1d2;--muted:#e4d7b8;--gold:#ffbf59;--rust:#c86945}
+    *{box-sizing:border-box}html,body,#campus{width:100%;height:100%;margin:0;display:block;overflow:hidden}
+    body{background:var(--forest);font:16px/1.45 system-ui,-apple-system,sans-serif;color:var(--paper)}
+    #campus{touch-action:none;image-rendering:pixelated;outline:none}
+    #loading{position:fixed;inset:0;display:grid;align-items:end;isolation:isolate;overflow:auto;background:var(--forest)}
+    #loading[hidden],#retry[hidden]{display:none}
+    .scene{position:absolute;inset:0;z-index:-3;background:#1f4943 url('loading-art.jpg') center 53%/cover no-repeat}
+    #loading::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(88deg,#0b2322 0%,#0b2322e8 23%,#0b23226b 48%,transparent 79%),linear-gradient(0deg,#0b2322e9 0%,transparent 67%)}
+    .panel{width:min(100%,555px);padding:max(26px,env(safe-area-inset-top)) min(8vw,56px) max(32px,calc(env(safe-area-inset-bottom) + 22px));}
+    .mark{display:flex;align-items:center;gap:12px;color:var(--gold);font:750 11px/1.2 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.15em}
+    .mark::before{content:"";width:19px;height:7px;box-shadow:0 6px var(--gold),0 -6px var(--rust);background:#eee1b9;margin-block:6px}
+    h1{margin:11px 0 14px;font-size:clamp(41px,8vw,99px);line-height:.88;font-weight:950;letter-spacing:-.045em;text-transform:uppercase;text-wrap:nowrap;text-shadow:0 4px #071d1c}
+    h1 span{display:block;color:var(--gold);margin-top:.11em}
+    .readout{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:clamp(13px,4vh,30px);color:var(--muted);font-size:clamp(12px,2.4vw,15px)}
+    #percent{color:var(--gold);font:800 14px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+    progress{display:block;appearance:none;width:100%;height:12px;margin:6px 0 13px;border:2px solid #6f826f;border-radius:0;background:#274541;color:var(--gold)}
+    progress::-webkit-progress-bar{background:#274541}progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#ffbf59 0 12px,#e29348 12px 14px)}
+    progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,#ffbf59 0 12px,#e29348 12px 14px)}
+    .tip{min-height:1.5em;margin:0;color:#e4d7b8;font-size:12px}
+    #retry{border:2px solid var(--gold);padding:8px 14px;background:#1c3e3a;color:var(--paper);font:700 14px system-ui;cursor:pointer;margin-top:12px}
+    #retry:focus-visible{outline:2px solid white;outline-offset:3px}
+    @media(max-width:600px){.scene{background-position:57% center}#loading::before{background:linear-gradient(0deg,#0b2322 0%,#0b2322ed 15%,#0b232294 43%,#0b232212 90%)}.panel{padding-inline:max(21px,env(safe-area-inset-left));width:min(100%,475px)}h1{font-size:clamp(39px,12.5vw,71px)}}
+    @media(max-height:350px){.panel{padding-block:14px}h1{font-size:clamp(36px,10vh,52px)}.readout{margin-top:13px}}
+  </style>
+</head>
+<body>
+  <canvas id="campus" aria-label="Polytech Tycoon, игровая карта" tabindex="0" inert></canvas>
+  <main id="loading" aria-labelledby="game-title">
+    <div class="scene" aria-hidden="true"></div>
+    <div class="panel">
+      <div class="mark">Университет у пруда</div>
+      <h1 id="game-title">Polytech <span>Tycoon</span></h1>
+      <div class="readout"><span id="status" role="status">Загрузка кампуса…</span><output id="percent" aria-hidden="true">0%</output></div>
+      <progress id="progress" aria-label="Загрузка игры" value="0" max="100"></progress>
+      <p class="tip" id="tip">Первый учебный день начинается в аудитории 1301.</p>
+      <button id="retry" type="button" hidden>Повторить загрузку</button>
+      <noscript>Для запуска игры включите JavaScript.</noscript>
+    </div>
+  </main>
+  <script>
+    const canvas = document.getElementById('campus');
+    const loading = document.getElementById('loading');
+    const statusText = document.getElementById('status');
+    const meter = document.getElementById('progress');
+    const percent = document.getElementById('percent');
+    const tip = document.getElementById('tip');
+    const retry = document.getElementById('retry');
+    const config = {
+      dataUrl:'Build/{{{ DATA_FILENAME }}}', frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',
+      codeUrl:'Build/{{{ CODE_FILENAME }}}', streamingAssetsUrl:'StreamingAssets',
+      companyName:'Polytech Tycoon', productName:'Polytech Tycoon', productVersion:'1.0',
+      devicePixelRatio:Math.min(window.devicePixelRatio || 1,2),
+      showBanner(message,type){ if(type==='error') failed(message); else console.warn(message); }
+    };
+    function failed(error) {
+      console.error(error);
+      statusText.textContent = 'Кампус не загрузился';
+      tip.textContent = 'Обновите страницу. Для игры нужен браузер с WebGL 2.';
+      retry.hidden = false;
+    }
+    function start() {
+      createUnityInstance(canvas,config,p=>{
+        const value = Math.min(99,Math.floor(p*100));
+        meter.value = value;
+        percent.value = value+'%';
+        if(value>=90 && retry.hidden) statusText.textContent = 'Кампус открывается…';
+      }).then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        meter.value = 100;
+        loading.hidden = true;
+        canvas.inert = false;
+      }))).catch(failed);
+    }
+    retry.addEventListener('click',()=>location.reload());
+    const loader = document.createElement('script');
+    loader.src = 'Build/{{{ LOADER_FILENAME }}}';
+    loader.onload = start;
+    loader.onerror = () => failed('Unity loader unavailable');
+    document.body.append(loader);
+  </script>
+</body>
+</html>

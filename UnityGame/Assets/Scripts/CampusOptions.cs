@@ -1,0 +1,183 @@
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+public static class CampusUI
+{
+    public static readonly Color Ink = new Color32(38,48,72,255),
+        Green = new Color32(28,110,107,255), Cream = new Color32(250,247,237,255),
+        Gold = new Color32(255,209,121,255), Soft = new Color32(220,232,218,255);
+    static GUIStyle regular, bold;
+    public static void Fill(Rect area,Color color,float radius=8)
+    {
+        GUI.DrawTexture(area,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
+    }
+    public static void Label(Rect area,string value,int size,Color color,bool heavy=false,TextAnchor align=TextAnchor.MiddleLeft)
+    {
+        if(regular==null) {
+            regular=new GUIStyle(GUI.skin.label){font=CampusWorld.Typeface,padding=new RectOffset(0,0,0,0),clipping=TextClipping.Clip};
+            bold=new GUIStyle(regular){fontStyle=FontStyle.Bold};
+        }
+        var style=heavy?bold:regular;
+        style.fontSize=size;style.normal.textColor=color;style.alignment=align;
+        GUI.Label(area,value,style);
+    }
+    public static bool Button(Rect r,string value,Color bg,Color fg,int size=14)
+    {
+        bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        CampusPalette.Tile(r,r.Contains(Event.current.mousePosition)?Color.Lerp(bg,fg,.09f):bg);
+        Label(r,value,size,fg,true,TextAnchor.MiddleCenter);
+        return hit;
+    }
+}
+
+public sealed class CampusOptions : MonoBehaviour
+{
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern float CampusPixelRatio();
+#endif
+    static float pixelRatio=1, master, music, effects, sensitivity, magnify;
+    static bool opened, muted, labels, wind, rotate;
+    static int playlist, fps;
+    static readonly int[] frameRates={30,45,60};
+    int tab;
+    CampusFloors floors;
+    Vector2 scroll;
+    static int closedFrame=-1;
+    public static bool Blocked => opened || closedFrame==Time.frameCount;
+    public static bool ShowLabels => labels;
+    public static bool Rotate => rotate;
+    public static float Sensitivity => sensitivity;
+    public static float Master => muted?0:master;
+    public static float Music => music;
+    public static float Effects => effects;
+    public static int Playlist => playlist;
+    public static float PixelRatio => pixelRatio;
+    public static float InterfaceScale => pixelRatio*Mathf.Min(magnify,Mathf.Max(.76f,Screen.width/pixelRatio/335f));
+    const string Key="polytech.options.";
+
+    void Awake()
+    {
+        Read();Apply();
+    }
+    void Read()
+    {
+        master=PlayerPrefs.GetFloat(Key+"volume",.78f); music=PlayerPrefs.GetFloat(Key+"music",.54f);
+        effects=PlayerPrefs.GetFloat(Key+"fx",.88f); sensitivity=PlayerPrefs.GetFloat(Key+"camera",1);
+        magnify=PlayerPrefs.GetFloat(Key+"ui",1); muted=PlayerPrefs.GetInt(Key+"mute",0)!=0;
+        labels=PlayerPrefs.GetInt(Key+"labels",1)!=0; wind=PlayerPrefs.GetInt(Key+"wind",1)!=0;
+        rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0; playlist=Mathf.Clamp(PlayerPrefs.GetInt(Key+"track",0),0,CampusSound.Titles.Length-1);
+        fps=Mathf.Clamp(PlayerPrefs.GetInt(Key+"fps",1),0,2);
+    }
+    void Apply()
+    {
+        Application.targetFrameRate=frameRates[fps];
+        Shader.SetGlobalFloat("_CampusWind",wind?1:0);
+    }
+    void Save()
+    {
+        PlayerPrefs.SetFloat(Key+"volume",master);PlayerPrefs.SetFloat(Key+"music",music);
+        PlayerPrefs.SetFloat(Key+"fx",effects);PlayerPrefs.SetFloat(Key+"camera",sensitivity);
+        PlayerPrefs.SetFloat(Key+"ui",magnify);PlayerPrefs.SetInt(Key+"mute",muted?1:0);
+        PlayerPrefs.SetInt(Key+"labels",labels?1:0);PlayerPrefs.SetInt(Key+"wind",wind?1:0);
+        PlayerPrefs.SetInt(Key+"rotate",rotate?1:0);PlayerPrefs.SetInt(Key+"track",playlist);
+        PlayerPrefs.SetInt(Key+"fps",fps);PlayerPrefs.Save();
+    }
+    void Update()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        pixelRatio=Mathf.Clamp(CampusPixelRatio(),.65f,4);
+#endif
+        if(opened&&Input.GetKeyDown(KeyCode.Escape))Close();
+    }
+    void Close(){Save();closedFrame=Time.frameCount;opened=false;CampusSound.Play("tap");}
+    void OnApplicationPause(bool paused){if(paused && opened)Save();}
+    static bool Switch(float w,float y,string title,bool value)
+    {
+        CampusUI.Label(new Rect(0,y,w-65,36),title,15,CampusUI.Ink);
+        var r=new Rect(w-54,y+4,52,29);
+        if(GUI.Button(r,GUIContent.none,GUIStyle.none)){value=!value;CampusSound.Play("tap");}
+        CampusUI.Fill(r,value?CampusUI.Green:new Color32(143,156,150,255),14);
+        CampusUI.Fill(new Rect(r.x+(value?27:4),r.y+4,21,21),CampusUI.Cream,11);
+        return value;
+    }
+    static void Slider(float w,float y,string title,ref float value,float min,float max)
+    {
+        CampusUI.Label(new Rect(0,y,w-60,22),title,15,CampusUI.Ink);
+        CampusUI.Label(new Rect(w-65,y,62,22),Mathf.RoundToInt(value*100)+" %",14,CampusUI.Green,true,TextAnchor.MiddleRight);
+        var r=new Rect(5,y+22,w-11,23);
+        var ev=Event.current;var id=GUIUtility.GetControlID(FocusType.Passive,r);
+        switch(ev.GetTypeForControl(id)){
+            case EventType.MouseDown:
+                if(!r.Contains(ev.mousePosition))break;
+                GUIUtility.hotControl=id;goto case EventType.MouseDrag;
+            case EventType.MouseDrag:
+                if(GUIUtility.hotControl!=id)break;
+                value=Mathf.Lerp(min,max,Mathf.InverseLerp(r.x,r.xMax,ev.mousePosition.x)); ev.Use();break;
+            case EventType.MouseUp:
+                if(GUIUtility.hotControl==id){GUIUtility.hotControl=0;ev.Use();}break;
+        }
+        var rail=new Rect(r.x,r.y+10,r.width,5);CampusUI.Fill(rail,CampusUI.Soft,2);
+        float fill=r.width*Mathf.InverseLerp(min,max,value);
+        CampusUI.Fill(new Rect(rail.x,rail.y,fill,5),CampusUI.Green,2);
+        CampusUI.Fill(new Rect(rail.x+fill-7,rail.y-5,15,15),CampusUI.Green,8);
+    }
+    static int Choice(float w,float y,string[] names,int selected)
+    {
+        float step=w/names.Length;
+        for(int i=0;i<names.Length;i++)
+            if(CampusUI.Button(new Rect(i*step,y,step-4,33),names[i],i==selected?CampusUI.Green:CampusUI.Soft,
+                i==selected?CampusUI.Cream:CampusUI.Ink,13)) {selected=i;CampusSound.Play("tap");}
+        return selected;
+    }
+    void OnGUI()
+    {
+        if(!floors)TryGetComponent(out floors);
+        if(!opened && floors && floors.ManagementVisible)return;
+        var old=GUI.matrix;int depth=GUI.depth;
+        float scale=InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
+        GUI.depth=-100;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if(!opened){
+            Rect r=new Rect(w-48,11,37,36);
+            if(GUI.Button(r,new GUIContent("","Настройки"),GUIStyle.none)){opened=true;scroll=Vector2.zero;CampusSound.Play("tap");}
+            CampusUI.Fill(r,CampusUI.Ink);
+            for(int i=0;i<3;i++){float y=r.y+10+i*7;CampusUI.Fill(new Rect(r.x+9,y,19,2),CampusUI.Soft,1);
+                CampusUI.Fill(new Rect(r.x+(i==1?20:13),y-2,4,6),CampusUI.Gold,2);}
+        }else{
+            CampusUI.Fill(new Rect(0,0,w,h),new Color(.035f,.09f,.11f,.68f),0);
+            float pw=Mathf.Min(440,w-20),ph=Mathf.Min(425,h-20);
+            var modal=new Rect((w-pw)*.5f,(h-ph)*.5f,pw,ph);
+            CampusUI.Fill(modal,CampusUI.Cream,15);GUI.BeginGroup(modal);
+            CampusUI.Label(new Rect(18,9,pw-90,35),"Настройки",24,CampusUI.Ink,true);
+            if(CampusUI.Button(new Rect(pw-54,10,40,30),"×",CampusUI.Soft,CampusUI.Ink,20))Close();
+            GUI.BeginGroup(new Rect(16,54,pw-32,34));int next=Choice(pw-30,0,new[]{"Звук","Графика","Камера"},tab);
+            if(next!=tab){tab=next;scroll=Vector2.zero;}GUI.EndGroup();
+            float content=tab==0?284:tab==1?254:210,cw=pw-49;
+            var scrollRect=new Rect(17,99,pw-30,ph-119);
+            scroll=GUI.BeginScrollView(scrollRect,scroll,new Rect(0,0,cw,content),false,false);
+            if(tab==0){
+                muted=Switch(cw,0,"Без звука",muted);
+                Slider(cw,43,"Общая громкость",ref master,0,1);Slider(cw,96,"Музыка",ref music,0,1);
+                Slider(cw,149,"Звуки кампуса",ref effects,0,1);
+                CampusUI.Label(new Rect(0,206,cw,23),"Мелодия",15,CampusUI.Ink,true);
+                int count=CampusSound.Titles.Length;
+                if(CampusUI.Button(new Rect(0,231,38,34),"‹",CampusUI.Soft,CampusUI.Ink,21)){playlist=(playlist+count-1)%count;CampusSound.Play("tap");}
+                CampusUI.Label(new Rect(40,232,cw-80,32),CampusSound.Titles[playlist],14,CampusUI.Green,true,TextAnchor.MiddleCenter);
+                if(CampusUI.Button(new Rect(cw-38,231,38,34),"›",CampusUI.Soft,CampusUI.Ink,21)){playlist=(playlist+1)%count;CampusSound.Play("tap");}
+            }else if(tab==1){
+                labels=Switch(cw,0,"Подписи на карте",labels);wind=Switch(cw,43,"Анимация листвы",wind);
+                CampusUI.Label(new Rect(0,93,cw,22),"Частота кадров",15,CampusUI.Ink,true);
+                fps=Choice(cw,122,new[]{"30 FPS","45 FPS","60 FPS"},fps);
+                Slider(cw,169,"Размер интерфейса",ref magnify,.85f,1.18f);
+                Apply();
+            }else{
+                rotate=Switch(cw,0,"Поворот камеры",rotate);Slider(cw,50,"Чувствительность",ref sensitivity,.55f,1.5f);
+                CampusUI.Label(new Rect(0,114,cw,22),"Обзор — перетаскивание. Масштаб — щипок или колесо.",12,CampusUI.Green);
+                CampusUI.Label(new Rect(0,138,cw,22),"Поворот — два пальца, Shift или правая кнопка.",12,CampusUI.Green);
+                if(CampusUI.Button(new Rect(0,174,157,31),"Авторы и лицензии",CampusUI.Soft,CampusUI.Ink,13)&&!string.IsNullOrEmpty(Application.absoluteURL))
+                    Application.OpenURL(new System.Uri(new System.Uri(Application.absoluteURL),"ArtCredits.txt").ToString());
+            }
+            GUI.EndScrollView();GUI.EndGroup();
+        }
+        GUI.matrix=old;GUI.depth=depth;
+    }
+}

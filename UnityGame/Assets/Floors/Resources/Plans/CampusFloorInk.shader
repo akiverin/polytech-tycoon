@@ -1,0 +1,45 @@
+Shader "Polytech/FloorInk"
+{
+    Properties { _MainTex ("Paper grain", 2D) = "white" {} }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" }
+        Pass
+        {
+            Cull Off
+            CGPROGRAM
+            #pragma target 3.0
+            #pragma vertex vert
+            #pragma fragment frag
+            #include "UnityCG.cginc"
+            #include "Assets/Resources/Shaders/CampusLight.cginc"
+            struct App { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 architecture : TEXCOORD1; fixed4 color : COLOR; };
+            struct Vary { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 wall : TEXCOORD1; fixed4 color : COLOR; };
+            sampler2D _MainTex;
+            float _CampusWallHeights[64];
+            int _CampusCutaways;
+            Vary vert(App v) {
+                Vary o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;o.color=v.color;
+                o.wall=float3(v.architecture.x,mul(unity_ObjectToWorld,v.vertex).y,v.architecture.y);
+                return o;
+            }
+            fixed4 frag(Vary v) : SV_Target {
+                if(_CampusCutaways!=0 && v.wall.x>.5){
+                    int index=clamp((int)(v.wall.x+.5)-1,0,63);
+                    clip(_CampusWallHeights[index]-v.wall.y);
+                }
+                half3 material=CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
+                if(v.wall.z<-.01){
+                    half daylight=1-_CampusNight;
+                    half clearSky=saturate((_CampusTint.r-_CampusTint.b+.20)*4);
+                    material=saturate(material+half3(.119,.100,.060)*(-v.wall.z)*daylight*clearSky);
+                } else if(v.wall.z>.01){
+                    half pulse=step(.31,frac(_Time.y*.76+v.wall.z*.61));
+                    material=lerp(material,1-(1-v.color.rgb)*.64,.31+.45*pulse);
+                }
+                return fixed4(material,1);
+            }
+            ENDCG
+        }
+    }
+}

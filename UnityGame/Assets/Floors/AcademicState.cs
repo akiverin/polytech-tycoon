@@ -1,0 +1,451 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using UnityEngine;
+
+[Serializable] internal class FloorFootprint
+{
+    public float x, z, width, depth, yaw;
+    public Vector3 Position => new Vector3(x, 0, z);
+    public Quaternion Rotation => Quaternion.Euler(0, yaw, 0);
+    public Vector3 Local(float dx, float y, float dz) => Position + Rotation * new Vector3(dx, y, dz);
+}
+
+[Serializable] internal sealed class CampusRoom : FloorFootprint
+{
+    public string id, shared, code, name, kind;
+    public string Key => string.IsNullOrEmpty(shared) ? id : shared;
+    public bool Accessible => kind != "blank";
+    public string Label => kind == "class" ? code : kind == "wc" ? "WC" : name;
+}
+
+[Serializable] internal sealed class FloorPlan
+{
+    public int building, level;
+    public FloorFootprint[] slabs;
+    public CampusRoom[] rooms;
+}
+
+[Serializable] internal sealed class CampusPlans
+{
+    public FloorPlan[] floors;
+}
+
+internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
+
+[Serializable] internal sealed class RoomProgress
+{
+    public string id, kind;
+    public int capacity, interior, equipment, service, menu, food, mains, sweets, served;
+    public long receipts;
+    public int instructor = -1;
+    public int Seats => 4 + 2 * capacity;
+    public int DiningSeats => capacity==2 ? 8 : 2+2*capacity;
+    public float ServeSeconds => service==2 ? .85f : service==1 ? 1.65f : 2.8f;
+    public int NextDish => sweets>0 ? 2 : mains>0 ? 1 : 0;
+    public int DishPrice(int tier) => (tier==2 ? 80000 : tier==1 ? 36000 : 16000) + 6000*service;
+    public int MealPrice => DishPrice(NextDish);
+    public int Portions(int tier) => tier==2 ? sweets : tier==1 ? mains : food-mains-sweets;
+    public int Served => served;
+    public static int SupplyPrice(int tier) => 40000 + 32000*tier;
+}
+
+[Serializable] internal sealed class TeacherProgress
+{
+    public int faculty, grade, lessons, elective;
+    public bool automatic;
+}
+
+[Serializable] internal sealed partial class AcademicState
+{
+    public const string FirstRoom = "1-3-301";
+    public const int GroupSize = 8, StaffLevel = 2, YachtUnlockLevel = 2;
+    public static readonly string[] Faculty=ExpandFaculty(new[]{"Е. Волкова","И. Левин","М. Королёва","А. Орлов","В. Фомина","Д. Зорин","Л. Громова","К. Власов"},true);
+    public static readonly string[] Disciplines=ExpandFaculty(new[]{"Гуманитарные науки","Информатика","Дизайн среды","Инженерия","Издательское дело","Медиатехнологии","Архитектура","Робототехника"},false);
+    public static readonly string[] MealNames = {"Суп и хлеб","Комплексный обед","Обед с десертом"};
+    public static readonly string[] FloorNames = {
+        "", "Вестибюль", "Учебный блок", "Учебный блок", "Школа дизайна",
+        "Учебные мастерские", "Медиалаборатории", "Библиотека", "Инженерный центр"
+    };
+    static readonly int[] UnlockLessons = {0, 2, 3, 0, 4, 5, 6, 7, 8};
+    public const int RubleScale = 100;
+    public const int MaxUpgrade = 2;
+    public int version=4, lessons, attended, yachtLevel;
+    public int diningSession, diningMask, pendingMeals, diningRevenue, diningServed;
+    public string diningRoom;
+    public List<TeacherProgress> staff = new List<TeacherProgress> {new TeacherProgress {faculty=0}};
+    public long money = 12400L * RubleScale;
+    public string assigned;
+    public List<RoomProgress> rooms = new List<RoomProgress>();
+
+    public string Role => lessons >= 10 ? "Ректор" : lessons >= 5 ? "Проректор" : "Заместитель ректора";
+    public int Teachers => staff.Count;
+    public TeacherProgress Teacher(int index) => staff.Find(t=>t.faculty==index);
+    public bool CanAutoTeach(RoomProgress room) => room!=null && room.instructor>=0 &&
+        Teacher(room.instructor)!=null && room.id==assigned && diningMask==0;
+    public static int HireLevel(int index) => index<3 ? StaffLevel : 1+index/2;
+    public static int HirePrice(int index) => 140000 + index*65000;
+    public static int TrainPrice(TeacherProgress t) => t.grade>=2 ? -1 : t.grade==0 ? 145000 : 310000;
+
+    public bool Hire(int index)
+    {
+        if(DepartmentMode || index<0 || index>=BaseFacultyCount || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
+        Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});FillTeachingPosts();Save();return true;
+    }
+    public bool Train(int index)
+    {
+        var t=Teacher(index);if(t==null || Level<StaffLevel)return false;
+        int cost=TrainPrice(t);if(cost<0 || money<cost)return false;
+        Spend(CashLine.Personnel,cost);t.grade++;if(t.grade==2)t.automatic=true;Save();return true;
+    }
+    public void SetAuto(int index,bool on)
+    {
+        var t=Teacher(index);if(t==null || t.grade<2)return;
+        t.automatic=on;Save();
+    }
+    internal const int YachtMaxLevel=4;
+    public int YachtUpgradePrice => yachtLevel switch {0=>360000,1=>800000,2=>1600000,3=>7800000,_=>-1};
+    internal bool YachtAutomated=>yachtLevel>=YachtMaxLevel;
+    public int YachtIncome => yachtLevel switch {0=>0,1=>24000,2=>52000,3=>96000,_=>120000};
+    internal const int FleetLimit=4;
+    public int extraYachts;
+    public double[] yachtReturns, nextAutomaticYacht;
+    internal int FleetSize=>yachtLevel==0?0:1+Mathf.Clamp(extraYachts,0,FleetLimit-1);
+    internal int HullPrice=>FleetSize==0 || FleetSize>=FleetLimit?-1:1200000*FleetSize;
+    internal bool BuyHull()
+    {
+        int cost=HullPrice;
+        if(cost<0 || !Spend(CashLine.Construction,cost))return false;
+        extraYachts++;Save();return true;
+    }
+    internal double ReturnAt(int hull)=>yachtReturns!=null && hull>=0 && hull<yachtReturns.Length?yachtReturns[hull]:0;
+
+    internal bool AnyYachtAtSea()
+    {
+        for(int i=0;i<FleetSize;i++)if(ReturnAt(i)>0)return true;
+        return false;
+    }
+
+    internal bool DispatchYachtAutomatically(int hull)
+    {
+        if(!YachtAutomated || CampusClock.Raining || CampusClock.Hour<8.5f || CampusClock.Hour>20.75f ||
+            ReturnAt(hull)>0)return false;
+        if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
+        if(nextAutomaticYacht[hull]>CampusClock.OpenSeconds)return false;
+        return DispatchYacht(hull);
+    }
+    internal bool DispatchYacht(int hull)
+    {
+        if(hull<0 || hull>=FleetSize || CampusClock.Raining || ReturnAt(hull)>0)return false;
+        if(yachtReturns==null || yachtReturns.Length!=FleetLimit)Array.Resize(ref yachtReturns,FleetLimit);
+        yachtReturns[hull]=CampusClock.OpenSeconds+CampusMarina.TripDuration;
+        if(YachtAutomated){
+            if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
+            nextAutomaticYacht[hull]=CampusClock.OpenSeconds+85+6*hull;
+        }
+        Save();return true;
+    }
+    internal int SettleYacht(int hull)
+    {
+        double due=ReturnAt(hull);
+        if(due<=0 || (!CampusClock.Raining && due>CampusClock.OpenSeconds))return 0;
+        yachtReturns[hull]=0;
+        // A tab may resume in the rain after the boat already completed a dry trip.
+        if(CampusClock.RainAt(Math.Min(due,CampusClock.OpenSeconds))){Save();return 0;}
+        return CreditSailing();
+    }
+    public bool UpgradeYacht()
+    {
+        int cost=YachtUpgradePrice;
+        if(Level<YachtUnlockLevel || cost<0 || money<cost || AnyYachtAtSea())return false;
+        Spend(CashLine.Construction,cost);yachtLevel++;Save();return true;
+    }
+    public int CompleteSailing()
+    {
+        return CampusClock.Raining?0:CreditSailing();
+    }
+    int CreditSailing()
+    {
+        int income=YachtIncome;if(income>0){sailingJoy=Math.Min(100,sailingJoy+6+3*yachtLevel);Receive(CashLine.Marina,income);Save();}return income;
+    }
+
+    public int ownedFloors;
+    public static int Threshold(int building,int floor)=>building==1?(floor<=3?0:4+(floor-4)*3):10+(floor-1)*3;
+    public static int FloorPrice(int building,int floor)=>building==1?380000+(floor-4)*140000:640000+(floor-1)*180000;
+    static int FloorBit(int building,int floor)=>1<<((building-1)*8+floor-1);
+    public bool FloorOpen(int building,int floor)=>building>=1 && building<=2 && floor>=1 && floor<=(building==1?8:4)
+        && ((building==1 && floor<=3) || (ownedFloors&FloorBit(building,floor))!=0);
+    public bool Available(FloorPlan plan)=>plan!=null && FloorOpen(plan.building,plan.level);
+    public bool BuyFloor(int building,int floor){
+        if(building<1 || building>2 || floor<1 || floor>(building==1?8:4) || FloorOpen(building,floor) || lessons<Threshold(building,floor))return false;
+        if(!Spend(CashLine.Construction,FloorPrice(building,floor)))return false;
+        ownedFloors|=FloorBit(building,floor);Save();return true;
+    }
+    void RestoreOwnedFloors(){
+        foreach(var room in rooms){
+            var parts=room.id?.Split('-');
+            if(parts?.Length>=2 && int.TryParse(parts[0],out int b) && int.TryParse(parts[1],out int f) && b>=1 && b<=2 && f>=1 && f<=(b==1?8:4))ownedFloors|=FloorBit(b,f);
+        }
+    }
+    public void FillTeachingPosts()
+    {
+        // Old prototype saves sometimes assigned the same teacher to several rooms.
+        // Preserve the class already in progress, then the two first-year classrooms.
+        var order=new List<RoomProgress>();
+        void Prioritize(RoomProgress room){
+            if(room!=null && room.kind=="class" && !order.Contains(room))order.Add(room);
+        }
+        Prioritize(Get(manualRoom));Prioritize(Get(FirstRoom));Prioritize(Get(SecondRoom));
+        foreach(var room in rooms)Prioritize(room);
+        var occupied=new HashSet<int>();
+        foreach(var room in order)
+            if(Teacher(room.instructor)==null || !occupied.Add(room.instructor))room.instructor=-1;
+        foreach(var room in order){
+            if(room.instructor>=0)continue;
+            var free=staff.Find(t=>!occupied.Contains(t.faculty));
+            free??=CreateTeacher(occupied);
+            room.instructor=free.faculty;
+            occupied.Add(free.faculty);
+        }
+        var active=Get(assigned);
+        if(active==null || Teacher(active.instructor)==null)assigned=order.Find(r=>r.instructor>=0)?.id;
+        UpdateDepartments();
+    }
+    public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
+
+    public bool revenueImported;
+    public int sailingJoy;
+    public long earnedRevenue;
+    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort));
+    public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
+    public int StudyGroups=>ClassroomCount;
+
+    public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
+    public bool Restock(RoomProgress room,int recipe)
+    {
+        if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;
+        int cost=RoomProgress.SupplyPrice(recipe);if(money<cost)return false;
+        Spend(CashLine.Food,cost);room.food+=16;
+        if(recipe==1)room.mains+=16;
+        if(recipe==2)room.sweets+=16;
+        Save();return true;
+    }
+    public int ServeMeal(int session,int studentIndex)
+    {
+        if(session!=diningSession || studentIndex<0 || studentIndex>=GroupSize)return 0;
+        int bit=1<<studentIndex;
+        if((pendingMeals&bit)==0)return 0;
+        var counter=Get(diningRoom);
+        pendingMeals &= ~bit;
+        int income=0;
+        if(counter!=null && counter.food>0){
+            int dish=counter.NextDish;income=counter.DishPrice(dish);
+            counter.food--;counter.served++;
+            if(dish==2)counter.sweets--;else if(dish==1)counter.mains--;
+            counter.receipts+=income;diningRevenue+=income;diningServed++;Receive(CashLine.Meals,income);
+            DropLitter(1,3,1);
+        }
+        Save();return income;
+    }
+    public void DeclineMeal(int session,int studentIndex)
+    {
+        if(session!=diningSession || studentIndex<0 || studentIndex>=GroupSize)return;
+        int bit=1<<studentIndex;if((pendingMeals&bit)==0)return;
+        pendingMeals &= ~bit;Save();
+    }
+    public void EndDining(int session)
+    {
+        if(session!=diningSession || (diningMask==0 && legacyRestMask==0))return;
+        ClearDining();Save();
+    }
+    void ClearDining()
+    {
+        pendingMeals=0;diningMask=0;legacyRestMask=0;diningRevenue=0;diningServed=0;diningRoom="";
+    }
+
+    public int OpenPrice(FloorPlan plan, CampusRoom room)
+    {
+        if (!Available(plan) || !room.Accessible || room.kind == "lift" || Get(room.Key) != null) return -1;
+        if (room.Key == FirstRoom) return 2400 * RubleScale;
+        if (Get(FirstRoom) == null) return -1;
+        var studio=CampusStudios.For(room.Key);
+        if(studio!=null)return studio.Ready(this)?studio.Price:-1;
+        switch (room.kind)
+        {
+            case "wc": return 650 * RubleScale;
+            case "class": return 2600 * RubleScale;
+            case "library": return 4200 * RubleScale;
+            case "canteen": return 420000;
+            default: return 1800 * RubleScale;
+        }
+    }
+
+    public bool Open(FloorPlan plan, CampusRoom room)
+    {
+        int cost = OpenPrice(plan, room);
+        if (cost < 0 || money < cost) return false;
+        Spend(CashLine.Construction,cost);
+        rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0});
+        FillTeachingPosts();
+        Save();
+        return true;
+    }
+
+    public static int Tier(RoomProgress r,RoomUpgrade upgrade)
+    {
+        switch(upgrade){
+            case RoomUpgrade.Seats:return r.capacity;
+            case RoomUpgrade.Interior:return r.interior;
+            case RoomUpgrade.Equipment:return r.equipment;
+            case RoomUpgrade.Service:return r.service;
+            default:return r.menu;
+        }
+    }
+    public static int UpgradePrice(RoomProgress r,RoomUpgrade upgrade)
+    {
+        int tier=Tier(r,upgrade);
+        if(tier>=MaxUpgrade)return -1;
+        switch(upgrade)
+        {
+            case RoomUpgrade.Seats:
+                if(r.kind=="canteen")return tier==0?280000:690000;
+                return r.kind=="class" ? 150000+75000*tier : -1;
+            case RoomUpgrade.Interior:
+                if(r.kind=="canteen")return -1;
+                return r.kind=="wc"?45000+25000*tier:100000+60000*tier;
+            case RoomUpgrade.Equipment:
+                if(r.kind=="canteen")return -1;
+                return (r.kind=="class"?175000:110000)+105000*tier;
+            case RoomUpgrade.Service:return r.kind=="canteen" ? (tier==0?320000:780000) : -1;
+            case RoomUpgrade.Menu:return r.kind=="canteen" ? (tier==0?460000:1040000) : -1;
+            default:return -1;
+        }
+    }
+    public bool Upgrade(RoomProgress r,RoomUpgrade upgrade)
+    {
+        int cost=UpgradePrice(r,upgrade);
+        if(cost<0 || money<cost)return false;
+        Spend(CashLine.Construction,cost);
+        switch(upgrade){
+            case RoomUpgrade.Seats:r.capacity++;break;
+            case RoomUpgrade.Interior:r.interior++;break;
+            case RoomUpgrade.Equipment:r.equipment++;break;
+            case RoomUpgrade.Service:r.service++;break;
+            case RoomUpgrade.Menu:
+                r.menu++;
+                int samples=Math.Min(8,int.MaxValue-r.food);
+                r.food+=samples;
+                if(r.menu==1)r.mains+=samples;else r.sweets+=samples;
+                break;
+        }
+        Save();return true;
+    }
+
+    public static bool ScheduledRoom(RoomProgress room)=>room?.kind=="class";
+
+    public string AssignmentHold(RoomProgress target,int instructor)
+    {
+        var current=rooms.Find(r=>r.kind=="class" && r.instructor==instructor);
+        if(current==target)return "";
+        if(DepartmentMode)return "Назначает кафедра";
+        if(!string.IsNullOrEmpty(manualRoom) && (current?.id==manualRoom || target?.id==manualRoom))
+            return "После пары в "+SlotTime(manualEnd);
+        if(timetableEnabled && timetableStage==1 && (ScheduledRoom(current) || ScheduledRoom(target)))
+            return "После пары в "+SlotTime(timetableStart+TimetableLessonMinutes);
+        if(timetableEnabled && ScheduledRoom(current) && target?.instructor<0)
+            return "Сначала наймите педагога на замену";
+        return "";
+    }
+
+    public void Assign(RoomProgress room, int instructor)
+    {
+        if(room==null || room.kind!="class" || Teacher(instructor)==null || AssignmentHold(room,instructor).Length!=0)return;
+        var previous=rooms.Find(r=>r.kind=="class" && r.instructor==instructor);
+        if(previous!=null && previous!=room)previous.instructor=room.instructor;
+        room.instructor=instructor;
+        if(!timetableEnabled && string.IsNullOrEmpty(manualRoom))assigned=room.id;
+        Save();
+    }
+
+    public string Teach(RoomProgress room)
+    {
+        if (Teacher(room.instructor)==null || diningMask!=0 || legacyRestMask!=0) return "";
+        assigned = room.id;
+        soloNextBell=SlotForArrival(manualEnd);
+        int count = Mathf.Min(GroupSize - attended, room.Seats);
+        int income = NextPayout(room);
+        Receive(CashLine.Tuition,income);
+        RecordTeaching(room);
+        if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
+            diningMask=SplitFirstBreak(count,attended);pendingMeals=diningMask;diningSession=lessons;
+            diningRevenue=0;diningServed=0;diningRoom="1-3-service";
+        }
+        attended = (attended + count) % GroupSize;
+        Save();
+        return count + " студ. прошли пару   +" + income.ToString("N0") + " ₽";
+    }
+
+    const string SaveKey = "polytech.unity.academic.1";
+    void Save()
+    {
+        RecordUniversityProgress();
+        CampusClock.WriteTime();
+        PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(this));
+        PlayerPrefs.Save();
+    }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern string ReadCampusPrototypeSave();
+#endif
+    public static AcademicState Load()
+    {
+        string json = PlayerPrefs.GetString(SaveKey, "");
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (string.IsNullOrEmpty(json)) json = ReadCampusPrototypeSave();
+#endif
+        if (!string.IsNullOrEmpty(json))
+        {
+            try
+            {
+                var state = JsonUtility.FromJson<AcademicState>(json);
+                if (state != null && (state.version >= 1 && state.version <= 4) && state.rooms != null && state.money >= 0 &&
+                    state.lessons >= 0 && state.attended >= 0 && state.attended < GroupSize)
+                {
+                    bool imported=state.version<4 || state.bestUniversityLevel==0 || !state.revenueImported;
+                    if(state.version==1) {
+                        state.money*=RubleScale;
+                        var source=Resources.Load<TextAsset>("Plans/CampusFloors");
+                        var plans=JsonUtility.FromJson<CampusPlans>(source.text);
+                        foreach(var p in plans.floors)foreach(var room in p.rooms){
+                            var record=state.Get(room.Key);
+                            if(record!=null)record.kind=room.kind;
+                        }
+                        state.version=2;
+                    }
+                    if(state.version<3){
+                        state.staff=new List<TeacherProgress>{new TeacherProgress {faculty=0}};
+                        if(state.lessons>=5 || state.rooms.Exists(r=>r.instructor==1))state.staff.Add(new TeacherProgress {faculty=1});
+                        foreach(var r in state.rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
+                        state.version=3;
+                    }
+                    state.RestoreOwnedFloors();state.FillTeachingPosts();
+                    if(state.version<4){state.RestoreLessonRoster();state.version=4;}
+                    if(!state.revenueImported){
+                        if(state.earnedRevenue==0 && state.ledger!=null)
+                            foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina+day.engineering;
+                        state.revenueImported=true;
+                    }
+                    state.RestoreUniversityLevel();
+                    // A legacy save can point at a removed classroom with no one left to teach it.
+                    if(!string.IsNullOrEmpty(state.manualRoom) && (state.Get(state.manualRoom)?.instructor??-1)<0)
+                        state.manualRoom="";
+                    if(state.timetableEnabled && !state.TimetableRunning)state.PauseGroups();
+                    else if(imported)state.Save();
+                    return state;
+                }
+            }
+            catch (ArgumentException) { }
+        }
+        return new AcademicState();
+    }
+}
