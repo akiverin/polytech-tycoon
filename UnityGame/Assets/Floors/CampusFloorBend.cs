@@ -43,6 +43,14 @@ internal sealed partial class CampusFloorMesh
             room.bend*local.x<=room.bend*bend.Edge(local.z);
     }
 
+    internal static float CornerX(CampusRoom room,int side,float z)
+    {
+        float straight=side*room.width*.5f;
+        if(room.bend!=side)return straight;
+        var bend=new BendExtension(room);
+        return z<bend.Near?straight:bend.Edge(z);
+    }
+
     void BuildJoinedSlab(FloorFootprint left,FloorFootprint right)
     {
         Vector3 Cut(float depth)
@@ -109,6 +117,26 @@ internal sealed partial class CampusFloorMesh
         float available=Mathf.Abs(bend.Edge(shelfZ)-bend.Seam);
         if(available>=.67f)
             Books(bend.Seam+room.bend*available*.50f,shelfZ,available-.20f);
+        if(room.kind!="class")return;
+        float direction=room.bend;
+        // The narrow end remains an aisle, while built-in storage occupies the wider end.
+        for(int i=0;i<5;i++){
+            float z=Mathf.Lerp(bend.Near+.24f,shelfZ-.28f,i/4f);
+            float width=Mathf.Abs(bend.Edge(z)-bend.Seam);
+            if(width<.24f)continue;
+            float rail=bend.Edge(z)-direction*.125f;
+            Box(rail,.162f,z,.045f,.006f,.247f,"C8A56E");
+            Box(bend.Seam+direction*width*.53f,.161f,z,width*.40f,.007f,.233f,i%2==0?"A0A68B":"9CA78C");
+        }
+        float bayZ=bend.Far-.97f,bayWidth=Mathf.Abs(bend.Edge(bayZ)-bend.Seam);
+        if(bayWidth>.80f){
+            float x=bend.Seam+direction*bayWidth*.54f;
+            Box(x,.32f,bayZ,.44f,.30f,.58f,"785E52");
+            Box(x,.492f,bayZ,.49f,.048f,.63f,"C9A97B");
+            Box(x,.426f,bayZ-.297f,.18f,.035f,.020f,"BDB798");
+            Box(x-.069f,.536f,bayZ+.07f,.226f,.034f,.17f,"65948B");
+            Box(x-.043f,.566f,bayZ+.055f,.176f,.014f,.138f,"E7D7B5");
+        }
     }
 
     void BendWalls(CampusRoom room,string plaster,bool opened,float doorSide)
@@ -136,6 +164,8 @@ internal sealed partial class CampusFloorMesh
         {
             Partition(x0,z0,x1,z1,.65f,plaster);
             Partition(x0,z0,x1,z1,.671f,"EDE2CB",.65f,.095f);
+            if(room.kind=="class" && opened)
+                Partition(x0,z0,x1,z1,.274f,"75866F",.202f,.097f);
         }
 
         float back=library || doorSide!=1?1.51f:1.50f;

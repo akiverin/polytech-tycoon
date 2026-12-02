@@ -35,7 +35,8 @@ public sealed partial class CampusFloors
         float minX=float.PositiveInfinity,minY=minX,maxX=float.NegativeInfinity,maxY=maxX;
         int side=CampusFloorMesh.DoorSide(chosen);
         for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)for(int y=0;y<=1;y++){
-            var point=chosen.Local(x*(chosen.width*.5f+.18f),.15f+y*1.52f,
+            float edge=CampusFloorMesh.CornerX(chosen,x,z*chosen.depth*.5f)+x*.18f;
+            var point=chosen.Local(edge,.15f+y*1.52f,
                 z*(chosen.depth*.5f+.18f+(z==side?.92f:0)))-focus;
             float px=Vector3.Dot(point,right),py=Vector3.Dot(point,up);
             minX=Mathf.Min(minX,px);maxX=Mathf.Max(maxX,px);
@@ -83,7 +84,7 @@ public sealed partial class CampusFloors
         CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,38),CampusPalette.Navy);
         CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),accent);
         CampusPalette.Icon(new Rect(panel.x+12,panel.y+10,15,15),CampusIcon.College,CampusPalette.Navy);
-        string title=studio==null?"Аудитория "+room.code:room.code+" · "+studio.Name;
+        string title=studio==null?room.name:room.code+" · "+studio.Name;
         Label(new Rect(panel.x+39,panel.y+4,panel.width-83,29),title,17,true,false,CampusPalette.Paper);
         if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){CloseRoomCard();return;}
         float x=panel.x+8,w=panel.width-16,y=panel.y+39;
@@ -91,7 +92,7 @@ public sealed partial class CampusFloors
             bool floorOpen=State.Available(plan);
             int price=State.OpenPrice(plan,room);
             string requirement=!floorOpen?"Купите доступ к этажу":price<0?(studio?.Requirement??"Сначала откройте 1301"):
-                "Новая группа и преподаватель · 4 места";
+                room.IsHall?"Новая группа и преподаватель · 16 мест":"Новая группа и преподаватель · 4 места";
             Label(new Rect(x,y,w,42),requirement,13,true,false,CampusPalette.Quiet,true);
             string action=price>=0?"Открыть · "+Price(price):floorOpen?"Условия открытия":"Перейти к этажам";
             if(Button(new Rect(x,panel.yMax-41,w,35),action,true,!floorOpen || State.CanAfford(price))){
@@ -133,7 +134,8 @@ public sealed partial class CampusFloors
 
     void ClassroomUpgradeRow(Rect r,RoomProgress room,RoomUpgrade upgrade,string title,CampusIcon icon,Color accent,bool enabled)
     {
-        int tier=AcademicState.Tier(room,upgrade),cost=AcademicState.UpgradePrice(room,upgrade);
+        int tier=room.lectureHall && upgrade==RoomUpgrade.Seats?AcademicState.MaxUpgrade:AcademicState.Tier(room,upgrade);
+        int cost=AcademicState.UpgradePrice(room,upgrade);
         var gain=State.ClassroomUpgradeGain(room,upgrade);
         bool affordable=enabled && State.CanAfford(cost);
         var body=new Color32(237,229,212,255);

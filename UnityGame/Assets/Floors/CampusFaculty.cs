@@ -44,7 +44,7 @@ internal sealed partial class AcademicState
     {
         if(profiles==null){
             profiles=new Dictionary<string,string>();
-            var plans=JsonUtility.FromJson<CampusPlans>(Resources.Load<TextAsset>("Plans/CampusFloors").text);
+            var plans=CampusPlans.Load();
             foreach(var p in plans.floors)foreach(var room in p.rooms)
                 if(room.kind=="class")profiles[room.Key]=CampusFloorMesh.RoomType(room,p.level);
         }

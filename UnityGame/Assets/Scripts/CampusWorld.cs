@@ -116,8 +116,11 @@ public sealed class CampusWorld : MonoBehaviour
         previous=p;
     }
     void End(Vector2 p){
-        if(dragging || !allowPick || floors.IsInside || CampusStudentCards.TryPick(Cam,p))return;
-        if(Physics.Raycast(Cam.ScreenPointToRay(p),out var hit))
+        if(dragging || !allowPick || floors.IsInside)return;
+        var ray=Cam.ScreenPointToRay(p);
+        bool building=Physics.Raycast(ray,out var hit);
+        if(projects.TryOpen(ray,building?hit.distance:float.PositiveInfinity) || CampusStudentCards.TryPick(Cam,p))return;
+        if(building)
             floors.Enter(hit.collider.name=="2"?2:1);
     }
     void Update(){

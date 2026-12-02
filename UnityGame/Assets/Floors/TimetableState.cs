@@ -160,7 +160,8 @@ internal sealed partial class AcademicState
         activeLessons.Clear();
         foreach(var classroom in rooms){
             if(classroom.kind!="class" || Teacher(classroom.instructor)==null)continue;
-            int present=GroupSize-TransitLateCount(GroupForRoom(classroom.id),timetableStart);
+            int present=classroom.Enrolment-TransitLateCount(GroupForRoom(classroom.id),timetableStart)
+                *(classroom.lectureHall?2:1);
             activeLessons.Add(new CampusLesson{room=classroom.id,teacher=classroom.instructor,attendance=Math.Min(present,classroom.Seats)});
         }
         timetableStage=1;Save();

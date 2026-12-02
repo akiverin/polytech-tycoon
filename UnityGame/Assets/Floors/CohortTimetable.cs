@@ -4,8 +4,8 @@ internal sealed partial class CohortJourney
 {
     enum BreakPlace { Hall, Lounge, Outside }
     readonly int group;
-    readonly BreakPlace[] places=new BreakPlace[AcademicState.GroupSize];
-    readonly int[] loungeSlot=new int[AcademicState.GroupSize];
+    readonly BreakPlace[] places;
+    readonly int[] loungeSlot;
     bool walkingToClass;
     internal int GroupLabelIndex=>Mathf.Max(0,group);
     internal string GroupName=>"Группа "+(GroupLabelIndex+1).ToString("00");
@@ -42,11 +42,16 @@ internal sealed partial class CohortJourney
     }
 
     Vector3 Corner(float lane)=>new Vector3(0,Ground,lane);
-    Vector3 RestNearClass(int index)=>AtDoor((index%4-1.5f)*.69f,.32f+(index/4)*.43f);
+    Vector3 RestNearClass(int index)=>room.IsHall
+        ?AtDoor((index%8-3.5f)*.61f,.22f+(index/8)*.39f)
+        :AtDoor((index%4-1.5f)*.69f,.32f+(index/4)*.43f);
     void LeaveDesk(Walker w,int index)
     {
         if(index<seats){
-            w.path.Add(BehindChair(index,false));w.path.Add(BehindChair(index,true));w.path.Add(AtDoor(0,-.17f));
+            w.path.Add(BehindChair(index,false));w.path.Add(BehindChair(index,true));
+            if(room.IsHall)
+                for(int row=index/4-1;row>=0;row--)w.path.Add(BehindChair(row*4,true));
+            w.path.Add(AtDoor(0,-.17f));
         }
         w.path.Add(HallAtDoor);
     }
@@ -74,8 +79,10 @@ internal sealed partial class CohortJourney
         walkingToClass=true;AllAtDestination=alreadyInRoom;
         if(alreadyInRoom)return;
         for(int i=0;i<students.Length;i++){
-            var w=students[i];w.Route(LiftDoor(i),i*.25f);w.actor.gameObject.SetActive(false);
-            w.path.Add(LiftHall(i));w.path.Add(Corner(-.19f));w.path.Add(HallAtDoor);ToDestination(w,i);
+            var w=students[i];w.Route(ArrivalDoor(i),i*.25f);w.actor.gameObject.SetActive(false);
+            w.path.Add(ArrivalHall(i));
+            if(room.x<0 || stem)w.path.Add(Corner(-.19f));
+            w.path.Add(HallAtDoor);ToDestination(w,i);
         }
     }
 

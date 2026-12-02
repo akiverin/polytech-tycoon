@@ -8,7 +8,7 @@ internal sealed partial class CohortJourney
     {
         public CampusActor actor;
         public readonly List<Vector3> path = new List<Vector3>(10);
-        public int next, finalPose;
+        public int next, finalPose, arrivalIndex;
         public float delay;
         public bool visible, carrying, commuting;
         public Vector3 seatFacing=Vector3.forward;
@@ -55,7 +55,7 @@ internal sealed partial class CohortJourney
     readonly CampusWorld world;
     readonly Material material;
     readonly Transform root;
-    readonly Walker[] students=new Walker[AcademicState.GroupSize];
+    readonly Walker[] students;
     readonly FloorPlan plan;
     CampusRoom room;
     readonly CampusRoom[] lifts;
@@ -93,16 +93,21 @@ internal sealed partial class CohortJourney
     {
         this.world=world; this.material=material; this.plan=plan; this.room=room;
         this.state=state;group=scheduledGroup;this.attended=group<0?state.attended:0; seats=progress.Seats;
+        int groupSize=group<0?AcademicState.GroupSize:progress.Enrolment;
+        students=new Walker[groupSize];
+        places=new BreakPlace[groupSize];
+        loungeSlot=new int[groupSize];
         lifts=System.Array.FindAll(plan.rooms,r=>r.kind=="lift");
         doorSide=CampusFloorMesh.DoorSide(room);
         stem=plan.building==2 && room.z < -4;
         root=new GameObject(GroupName+" · "+room.code).transform;
         for(int i=0;i<students.Length;i++){
-            int person=group<0?i:group*8+(i+4*(state.timetableRound&1))%8;
+            int arrival=group<0?i:(i+4*(state.timetableRound&1))%AcademicState.GroupSize;
+            int person=group<0?i:group*AcademicState.GroupSize+arrival+(i>=AcademicState.GroupSize?1000:0);
             int look=person%CampusSprites.LookCount;
             var actor=CampusSprites.Student(root,look,Vector3.zero,1.08f);
             actor.Profile=person;
-            students[i]=new Walker{actor=actor};
+            students[i]=new Walker{actor=actor,arrivalIndex=arrival};
         }
         if(group>=0){Settle();return;}
         if((state.diningMask!=0 || state.legacyRestMask!=0) && BeginLunch(true))return;
@@ -137,10 +142,16 @@ internal sealed partial class CohortJourney
             if(!rider.visible || !rider.actor.gameObject.activeSelf || rider.finalPose==-1)continue;
             bool seated=rider.finalPose==5 && (rider.Position-Seat(Mathf.Max(0,i-attended),Ground)).sqrMagnitude<.18f;
             rider.Route(rider.Position,i*.18f,true,-1);
-            if(seated){rider.path.Add(BehindChair(Mathf.Max(0,i-attended),true));rider.path.Add(HallAtDoor);}
-            rider.path.Add(new Vector3(0,Ground,-.15f));
-            rider.path.Add(LiftHall(i));
-            rider.path.Add(LiftDoor(i));
+            if(seated)LeaveDesk(rider,i-attended);
+            if(plan.building==1 && plan.level==1){
+                if(room.x<0)rider.path.Add(new Vector3(0,Ground,-.15f));
+                rider.path.Add(new Vector3(2.02f,Ground,-.08f));
+                rider.path.Add(LobbyEntrance);
+            }else{
+                rider.path.Add(new Vector3(0,Ground,-.15f));
+                rider.path.Add(LiftHall(i));
+                rider.path.Add(LiftDoor(i));
+            }
         }
     }
     public void Dispose()
@@ -209,6 +220,9 @@ internal sealed partial class CohortJourney
 
     Vector3 LiftDoor(int index)=>lifts[Mathf.Min(index/4,lifts.Length-1)].Local(0,Ground,.31f);
     Vector3 LiftHall(int index)=>new Vector3(LiftDoor(index).x,Ground,0);
+    static readonly Vector3 LobbyEntrance=new(2.02f,Ground,3.98f);
+    Vector3 ArrivalDoor(int index)=>plan.building==1 && plan.level==1?LobbyEntrance:LiftDoor(index);
+    Vector3 ArrivalHall(int index)=>plan.building==1 && plan.level==1?new Vector3(2.02f,Ground,0):LiftHall(index);
     Vector3 AtDoor(float x,float distance,float y=Ground)
     {
         if(stem)return room.Local(doorSide*(room.width*.5f+distance),y,x);
@@ -219,13 +233,13 @@ internal sealed partial class CohortJourney
     Vector3 Seat(int i,float y)
     {
         var local=CampusFloorMesh.Seat(room,i);
-        return room.Local(local.x,y,local.z);
+        return room.Local(local.x,y+local.y,local.z);
     }
     Vector3 BehindChair(int i,bool atAisle)
     {
         var local=CampusFloorMesh.Seat(room,i);
-        float lane=local.z-.22f*Mathf.Min(1,room.depth/3);
-        return room.Local(atAisle?0:local.x,Ground,lane);
+        float lane=local.z-(room.IsHall?.156f:.22f*Mathf.Min(1,room.depth/3));
+        return room.Local(atAisle?0:local.x,Ground+local.y,lane);
     }
 
     void ToDestination(Walker w,int i)
@@ -235,6 +249,8 @@ internal sealed partial class CohortJourney
         {
             w.path.Add(AtDoor(0,.13f)); w.path.Add(AtDoor(0,-.18f));
             if(stem)w.path.Add(room.Local(0,Ground,0));
+            if(room.IsHall)
+                for(int row=0;row<position/4;row++)w.path.Add(BehindChair(row*4,true));
             w.path.Add(BehindChair(position,true));w.path.Add(BehindChair(position,false));
             w.path.Add(Seat(position,Ground)); w.finalPose=5;
             w.seatFacing=room.Rotation*Vector3.forward;
@@ -360,7 +376,7 @@ internal sealed partial class CohortJourney
 
     bool WaitAtCampusGate(Walker w,int index,bool onFloor)
     {
-        int person=w.actor.Profile%AcademicState.GroupSize;
+        int person=w.arrivalIndex;
         float minute=CampusCommute.Minute;
         int tier=state.TransitToday;
         float entry=AcademicState.CampusEntryMinute(tier,GroupLabelIndex,person);
@@ -374,8 +390,8 @@ internal sealed partial class CohortJourney
         if(index<attended)return false;
         w.actor.gameObject.layer=0;
         w.actor.transform.localScale=Vector3.one*1.08f;
-        w.Route(LiftDoor(index),0);
-        w.path.Add(LiftHall(index));
+        w.Route(ArrivalDoor(index),0);
+        w.path.Add(ArrivalHall(index));
         if(room.x<0 || stem)w.path.Add(new Vector3(0,Ground,0));
         w.path.Add(HallAtDoor);
         ToDestination(w,index);

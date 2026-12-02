@@ -3,6 +3,8 @@
   "firstRoomPrice": 240000,
   "secondRoomPrice": 380000,
   "classroomPrice": 430000,
+  "lectureHallPrice": 1850000,
+  "conferenceHallPrice": 3650000,
   "upperFloorPremium": 45000,
   "expansionPremium": 50000,
   "firstWingFloorPrice": 720000,

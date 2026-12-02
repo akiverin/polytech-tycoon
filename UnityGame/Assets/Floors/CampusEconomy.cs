@@ -8,7 +8,7 @@ internal sealed class CampusEconomy
     internal static CampusEconomy Data => data ??= JsonUtility.FromJson<CampusEconomy>(
         Resources.Load<TextAsset>("Balance/CampusEconomy").text);
 
-    public int startingCash, firstRoomPrice, secondRoomPrice, classroomPrice;
+    public int startingCash, firstRoomPrice, secondRoomPrice, classroomPrice, lectureHallPrice, conferenceHallPrice;
     public int upperFloorPremium, expansionPremium;
     public int firstWingFloorPrice, firstWingFloorStep, secondWingFloorPrice, secondWingFloorStep;
     public int baseTuition, interiorTuition, equipmentTuition, trainingTuition;

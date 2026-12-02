@@ -158,6 +158,7 @@ internal sealed partial class CampusFloorMesh
 
     public static Vector3 Seat(CampusRoom r,int n)
     {
+        if(r.IsHall)return HallSeat(r,n);
         float col=(n%4-1.5f)*Mathf.Min(.68f,r.width*.21f);
         float dz=(n/4==0 ? -.66f : .45f)*Mathf.Min(1,r.depth/3);
         return new Vector3(col,0,dz);
@@ -896,7 +897,10 @@ internal sealed partial class CampusFloorMesh
             return;
         }
         switch(r.kind){
-            case "class": Classroom(r,rec,floor); break;
+            case "class":
+                if(r.IsHall)LectureHall(r,rec);
+                else Classroom(r,rec,floor);
+                break;
             case "library": Library(r,rec); break;
             case "canteen": Canteen(r,rec); break;
             case "wc": Washroom(w,d,rec.interior); break;
@@ -968,11 +972,11 @@ internal sealed partial class CampusFloorMesh
         float doorSide=r.kind=="lift"?1:DoorSide(r);
         string plaster=opened?"E7D7B5":"C8C5B7";
         var studio=CampusStudios.For(r.Key);
-        string accent=studio!=null?WorkshopPaint[(int)studio.Craft]:r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
+        string accent=r.IsHall?"776169":studio!=null?WorkshopPaint[(int)studio.Craft]:r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
         bool sideDoor=SideDoor(r);
         bool libraryDoor=r.bend!=0 && r.kind=="library";
         float span=sideDoor?d:w;
-        float gap=Mathf.Min(.91f,span*.49f),wing=(span-gap)*.5f;
+        float gap=Mathf.Min(r.IsHall?1.39f:.91f,span*.49f),wing=(span-gap)*.5f;
         if(sideDoor || doorSide<0 || libraryDoor) Box(0,.83f,d*.5f,w,1.36f,.082f,plaster);
         if(sideDoor || doorSide>0 || libraryDoor) Box(0,.235f,-d*.5f,w,.17f,.08f,plaster);
         for(int s=-1;s<=1;s+=2){
@@ -1001,8 +1005,8 @@ internal sealed partial class CampusFloorMesh
                 Box(0,.60f,rear+.047f,w-.10f,.55f,.041f,accent);
                 Box(0,.882f,rear+.034f,w-.09f,.033f,.066f,"C8B283");
             }
-            float pane=Mathf.Min(.65f,w*.14f),dx=w*.39f;
-            if(!opened || studio==null || (studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
+            float pane=r.IsHall?Mathf.Min(.99f,w*.12f):Mathf.Min(.65f,w*.14f),dx=w*.39f;
+            if(!sideDoor && doorSide<0 && (!opened || studio==null || (studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound)))
                 for(int side=-1;side<=1;side+=2)Window(side*dx,rear,pane);
         }
         if(r.bend!=0)BendWalls(r,plaster,opened,doorSide);
@@ -1025,21 +1029,28 @@ internal sealed partial class CampusFloorMesh
     {
         float w=room.width,d=room.depth;
         Color floor=Ink(surface);
+        bool lateral=SideDoor(room);
+        int outside=-DoorSide(room);
+        Vector3 AperturePoint(float along,float depth)
+            =>lateral?section.Local(outside*(w*.5f-depth),.1563f,along):
+                section.Local(along,.1563f,outside*(d*.5f-depth));
+        float span=lateral?d:w,reach=lateral?w:d;
         // Separate glints from each rear window run diagonally across the floor in short pixel steps.
         for(int side=-1;side<=1;side+=2)
         {
-            float pane=Mathf.Min(.65f,w*.14f),origin=side*w*.39f;
-            float limit=Mathf.Min(.96f,d*.375f);
+            float pane=Mathf.Min(.75f,span*.20f),origin=side*span*.32f;
+            float limit=Mathf.Min(1.16f,reach*.43f);
             for(int step=0;step<7;step++)
             {
                 float t=step/7f;
-                float z0=d*.5f-.092f-limit*(step+1)/7f,z1=d*.5f-.092f-limit*t;
-                float center=origin-(.16f+.28f*t);
-                float left=Mathf.Max(-w*.5f+.082f,center-pane*.50f),right=Mathf.Min(w*.5f-.082f,center+pane*.50f);
+                float near=.092f+limit*t,far=.092f+limit*(step+1)/7f;
+                float center=origin+outside*(.06f+.32f*t);
+                float spread=pane*(.5f+.19f*t);
+                float left=Mathf.Max(-span*.5f+.082f,center-spread),right=Mathf.Min(span*.5f-.082f,center+spread);
                 if(right<=left)continue;
-                const float y=.1563f;
-                luminous=-(1-t*.68f);
-                Quad(section.Local(left,y,z0),section.Local(right,y,z0),section.Local(right,y,z1),section.Local(left,y,z1),floor,right-left,z1-z0);
+                luminous=-(1-t*.85f);
+                Quad(AperturePoint(left,far),AperturePoint(right,far),
+                    AperturePoint(right,near),AperturePoint(left,near),floor,right-left,far-near);
             }
         }
         luminous=0;
@@ -1051,7 +1062,7 @@ internal sealed partial class CampusFloorMesh
         int side=DoorSide(room);
         float span=lateral?room.depth:room.width;
         float door=side*(lateral?room.width:room.depth)*.5f;
-        float gap=Mathf.Min(.91f,span*.49f);
+        float gap=Mathf.Min(room.IsHall?1.39f:.91f,span*.49f);
         void Mark(float along,float inward,float width,float depth,float height,string color)
         {
             float across=door-side*inward;
@@ -1089,7 +1100,7 @@ internal sealed partial class CampusFloorMesh
         }
         Box(0,.139f,0,w-.12f,.03f,d-.12f,surface);
         if(r.bend!=0)BendFloor(r,surface,seam,opened);
-        if(opened && r.kind=="class" && (studio==null || studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
+        if(opened && r.kind=="class" && !r.IsHall && (studio==null || studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
             WindowLight(r,surface);
         for (float z=-d*.5f+.64f;z<d*.5f-.15f;z+=.67f)
             Box(0,.156f,z,w-.19f,.006f,.018f,seam);
@@ -1114,6 +1125,7 @@ internal sealed partial class CampusFloorMesh
         for(int i=0;i<plan.rooms.Length;i++){
             var r=plan.rooms[i];
             section=r;
+            if(r.kind=="lobby"){Lobby(r);continue;}
             var rec=state.Get(r.Key);
             bool opened=rec!=null || r.kind=="lift" || r.kind=="security";
             string edge=r==selected?"D99842":"AC997F";

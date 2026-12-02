@@ -63,7 +63,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void PrepareFloorResources()
     {
         if(!world)world=GetComponent<CampusWorld>();
-        if(catalog==null)catalog=JsonUtility.FromJson<CampusPlans>(Resources.Load<TextAsset>("Plans/CampusFloors").text);
+        catalog??=CampusPlans.Load();
         if(!material)material=CampusFloorMesh.CreateMaterial();
     }
 
@@ -484,7 +484,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     string RoomCode(RoomProgress room)
     {
         if(room==null)return "Без аудитории";
-        if(catalog==null)catalog=JsonUtility.FromJson<CampusPlans>(Resources.Load<TextAsset>("Plans/CampusFloors").text);
+        catalog??=CampusPlans.Load();
         foreach(var floor in catalog.floors)foreach(var entry in floor.rooms)if(entry.Key==room.id)return entry.name;
         return room.id;
     }

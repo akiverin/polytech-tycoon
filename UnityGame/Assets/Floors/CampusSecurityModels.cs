@@ -44,12 +44,13 @@ internal sealed partial class CampusFloorMesh
     {
         section=new FloorFootprint();
         const float z=1.48f;
+        const float center=2.02f;
         bool turnstiles=state.HasSecurity(SecurityUpgrade.Turnstiles);
         bool frame=state.HasSecurity(SecurityUpgrade.DetectorGate);
         if(turnstiles){
             // Two posts guide arrivals at the entrance. The east-west corridor stays unobstructed.
             for(int i=0;i<2;i++){
-                float x=-1.05f+i*1.61f;
+                float x=center-.81f+i*1.62f;
                 Box(x,.22f,z,.36f,.11f,.50f,"485F60");
                 Box(x,.56f,z,.30f,.68f,.39f,"8FA8A5");
                 Box(x,.88f,z,.327f,.075f,.414f,"3B5A63");
@@ -60,14 +61,14 @@ internal sealed partial class CampusFloorMesh
         }
         if(frame){
             for(int side=-1;side<=1;side+=2){
-                float x=-.245f+side*.65f;
+                float x=center+side*.65f;
                 Box(x,.21f,z+.73f,.23f,.096f,.39f,"3F5555");
                 Box(x,1.05f,z+.73f,.11f,1.75f,.15f,"728B8B");
                 Box(x,.95f,z+.814f,.031f,.93f,.025f,"9BC7B6");
             }
-            Box(-.245f,1.931f,z+.73f,1.41f,.15f,.19f,"526C71");
-            Box(-.245f,1.938f,z+.834f,.57f,.064f,.028f,"294A52");
-            Box(-.04f,1.94f,z+.851f,.053f,.023f,.012f,"B0EAAB");
+            Box(center,1.931f,z+.73f,1.41f,.15f,.19f,"526C71");
+            Box(center,1.938f,z+.834f,.57f,.064f,.028f,"294A52");
+            Box(center+.21f,1.94f,z+.851f,.053f,.023f,.012f,"B0EAAB");
         }
         if(state.HasSecurity(SecurityUpgrade.Sirens))
             WarningBeacon(3.43f,.71f,-.56f);

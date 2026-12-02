@@ -234,6 +234,26 @@ internal sealed class CampusProjects : MonoBehaviour
     }
     internal void Open()=>Open(selection);
 
+    static readonly Bounds[] VenuePlots={
+        new(Park+Vector3.up*1.1f,new Vector3(8.7f,2.4f,8.7f)),
+        new(CampusRecreation.Court+Vector3.up*1.1f,new Vector3(10.9f,2.4f,8.2f)),
+        new(CampusRecreation.Fishing+new Vector3(.5f,.85f,.55f),new Vector3(7.7f,1.9f,5.1f)),
+        new(new Vector3(6.6f,.60f,-12.1f),new Vector3(6.6f,2.1f,9.0f)),
+        new(Circuit+new Vector3(0,1.0f,.35f),new Vector3(19.1f,2.5f,14.4f))
+    };
+
+    internal bool TryOpen(Ray ray,float obstruction)
+    {
+        int found=-1;
+        for(int i=0;i<VenuePlots.Length;i++)
+            if(VenuePlots[i].IntersectRay(ray,out float distance) && distance<obstruction){
+                found=i;obstruction=distance;
+            }
+        if(found<0)return false;
+        Open((CampusVenue)found);
+        return true;
+    }
+
     void Open(CampusVenue venue)
     {
         open=true;Select(venue);CampusSound.Play("tap");

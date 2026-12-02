@@ -13,10 +13,11 @@ using UnityEngine;
 
 [Serializable] internal sealed class CampusRoom : FloorFootprint
 {
-    public string id, shared, code, name, kind;
+    public string id, shared, code, name, kind, hall, annex;
     public int bend;
     public string Key => string.IsNullOrEmpty(shared) ? id : shared;
-    public bool Accessible => kind != "blank";
+    public bool Accessible => kind != "blank" && kind != "lobby";
+    public bool IsHall => !string.IsNullOrEmpty(hall);
     public string Label => kind == "class" ? code : kind == "wc" ? "WC" : name;
 }
 
@@ -30,6 +31,9 @@ using UnityEngine;
 [Serializable] internal sealed class CampusPlans
 {
     public FloorPlan[] floors;
+    static CampusPlans catalog;
+    internal static CampusPlans Load() => catalog ??= JsonUtility.FromJson<CampusPlans>(
+        Resources.Load<TextAsset>("Plans/CampusFloors").text);
 }
 
 internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
@@ -40,7 +44,9 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public int capacity, interior, equipment, service, menu, food, mains, sweets, served;
     public long receipts;
     public int instructor = -1;
-    public int Seats => 4 + 2 * capacity;
+    public bool lectureHall;
+    public int Seats => lectureHall?AcademicState.HallSize:4+2*capacity;
+    internal int Enrolment => lectureHall?AcademicState.HallSize:AcademicState.GroupSize;
     public int DiningSeats => capacity==2 ? 8 : 2+2*capacity;
     public float ServeSeconds => service==2 ? .85f : service==1 ? 1.65f : 2.8f;
     public int NextDish => sweets>0 ? 2 : mains>0 ? 1 : 0;
@@ -60,7 +66,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 [Serializable] internal sealed partial class AcademicState
 {
     public const string FirstRoom = "1-3-301";
-    public const int GroupSize = 8, StaffLevel = 2, YachtUnlockLevel = 2;
+    public const int GroupSize = 8, HallSize = 16, StaffLevel = 2, YachtUnlockLevel = 2;
     public static readonly string[] Faculty=ExpandFaculty(new[]{"Е. Волкова","И. Левин","М. Королёва","А. Орлов","В. Фомина","Д. Зорин","Л. Громова","К. Власов"},true);
     public static readonly string[] Disciplines=ExpandFaculty(new[]{"Гуманитарные науки","Информатика","Дизайн среды","Инженерия","Издательское дело","Медиатехнологии","Архитектура","Робототехника"},false);
     public static readonly string[] MealNames = {"Суп и хлеб","Комплексный обед","Обед с десертом"};
@@ -282,6 +288,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if (room.Key == FirstRoom) return balance.firstRoomPrice;
         if (Get(FirstRoom) == null) return -1;
         if (room.Key == SecondRoom) return balance.secondRoomPrice;
+        if (room.IsHall)
+            return (room.hall=="conference"?balance.conferenceHallPrice:balance.lectureHallPrice)+ClassroomExpansionPremium(plan);
         var studio=CampusStudios.For(room.Key);
         if(studio!=null)return studio.Ready(this)?studio.Price+ClassroomExpansionPremium(plan):-1;
         switch (room.kind)
@@ -306,7 +314,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         int cost = OpenPrice(plan, room);
         if (!CanAfford(cost)) return false;
         Spend(CashLine.Construction,cost);
-        rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0});
+        rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0, lectureHall=room.IsHall});
         FillTeachingPosts();
         Save();
         return true;
@@ -329,6 +337,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         switch(upgrade)
         {
             case RoomUpgrade.Seats:
+                if(r.lectureHall)return -1;
                 if(r.kind=="canteen")return tier==0?280000:690000;
                 return r.kind=="class" ? 150000+75000*tier : -1;
             case RoomUpgrade.Interior:
@@ -419,6 +428,44 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern string ReadCampusPrototypeSave();
 #endif
+
+    bool RestoreLectureHalls()
+    {
+        bool changed=false;
+        foreach(var floor in CampusPlans.Load().floors)
+            foreach(var hall in floor.rooms){
+                if(!hall.IsHall)continue;
+                var existing=Get(hall.Key);
+                var annex=string.IsNullOrEmpty(hall.annex)?null:Get(hall.annex);
+                if(annex!=null){
+                    changed=true;
+                    if(existing==null){
+                        annex.id=hall.Key;
+                        existing=annex;
+                    }else{
+                        existing.interior=Math.Max(existing.interior,annex.interior);
+                        existing.equipment=Math.Max(existing.equipment,annex.equipment);
+                        if(existing.instructor<0)existing.instructor=annex.instructor;
+                        rooms.Remove(annex);
+                    }
+                    if(assigned==hall.annex)assigned=hall.Key;
+                    if(manualRoom==hall.annex)manualRoom=hall.Key;
+                    if(campusLunchRoom==hall.annex)campusLunchRoom=hall.Key;
+                    var pending=activeLessons?.Find(item=>item.room==hall.annex);
+                    if(pending!=null){
+                        var current=activeLessons.Find(item=>item.room==hall.Key);
+                        if(current==null){pending.room=hall.Key;pending.teacher=existing.instructor;}
+                        else {
+                            current.attendance=Math.Min(HallSize,current.attendance+pending.attendance);
+                            activeLessons.Remove(pending);
+                        }
+                    }
+                }
+                if(existing!=null && !existing.lectureHall){existing.lectureHall=true;changed=true;}
+            }
+        return changed;
+    }
+
     public static AcademicState Load()
     {
         string json = PlayerPrefs.GetString(SaveKey, "");
@@ -436,8 +483,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                     bool imported=state.version<4 || state.bestUniversityLevel==0 || !state.revenueImported;
                     if(state.version==1) {
                         state.money*=RubleScale;
-                        var source=Resources.Load<TextAsset>("Plans/CampusFloors");
-                        var plans=JsonUtility.FromJson<CampusPlans>(source.text);
+                        var plans=CampusPlans.Load();
                         foreach(var p in plans.floors)foreach(var room in p.rooms){
                             var record=state.Get(room.Key);
                             if(record!=null)record.kind=room.kind;
@@ -450,6 +496,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                         foreach(var r in state.rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
                         state.version=3;
                     }
+                    bool restoredHalls=state.RestoreLectureHalls();
                     state.RestoreOwnedFloors();state.FillTeachingPosts();
                     if(state.version<4){state.RestoreLessonRoster();state.version=4;}
                     if(!state.revenueImported){
@@ -462,7 +509,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                     if(!string.IsNullOrEmpty(state.manualRoom) && (state.Get(state.manualRoom)?.instructor??-1)<0)
                         state.manualRoom="";
                     if(state.timetableEnabled && !state.TimetableRunning)state.PauseGroups();
-                    else if(imported)state.Save();
+                    else if(imported || restoredHalls)state.Save();
                     return state;
                 }
             }
