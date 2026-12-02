@@ -14,7 +14,7 @@ public sealed partial class CampusFloors
     {
         if(State.DepartmentMode)DrawDepartmentRoster(w);
         else DrawEarlyFaculty(w);
-        var service=new Rect(0,387,w,32);
+        var service=new Rect(0,414,w,32);
         if(Button(service,"Служба уборки кампуса")){
             Desk(DeskTab.Closed);CampusServices.Show();return;
         }
@@ -32,7 +32,7 @@ public sealed partial class CampusFloors
             staffPage=(i+1)%AcademicState.BaseFacultyCount;facultyTab=0;
         }
         var registration=State.rooms.Find(r=>r.instructor==i && r.kind=="class");
-        string occupied=registration==null?(member==null?"Доступен для найма":"Резерв"):"Ауд. "+RoomCode(registration);
+        string occupied=registration==null?(member==null?"Доступен для найма":"Резерв"):RoomCode(registration);
         Label(new Rect(1,72,w-115,26),occupied,13,true);
         if(member!=null && Button(new Rect(w-111,69,111,32),"На карте",true))FocusFaculty(i);
         float half=w*.5f;
