@@ -291,7 +291,8 @@ internal sealed partial class CohortJourney
         walker.galleryStart=walker.path.Count-1;
         bool toStem=plan.building==2 && !stem && seed%3==0;
         bool towardWest=stem?seed%2==0:room.x>0;
-        float lane=towardWest?.24f:-.23f;
+        // The opposite half of the hall stays clear of people resting by this classroom.
+        float lane=stem?(towardWest?.24f:-.23f):doorSide*.43f;
         if(stem){
             walker.path.Add(new Vector3(lane,Ground,room.z));
             walker.path.Add(CampusFloorMesh.CorridorAt(plan,0,lane));
@@ -303,7 +304,7 @@ internal sealed partial class CohortJourney
         if(towardWest && plan.building==1 && plan.level==3)distance=Mathf.Min(8.15f,distance);
         var point=toStem?new Vector3(.26f,Ground,-distance):CampusFloorMesh.CorridorAt(plan,towardWest?-distance:distance,lane);
         walker.path.Add(point);
-        walker.path.Add(point+(toStem?Vector3.right:Vector3.forward)*.28f);
+        walker.path.Add(point+(toStem?Vector3.right:Vector3.forward)*.13f);
     }
 
     static void FromGallery(Walker walker,float wait)
