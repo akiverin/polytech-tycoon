@@ -36,12 +36,26 @@ public sealed partial class CampusStudentCards
         CampusSound.Play("tap");
     }
 
-    void Wrap(Rect area,string value,int size,Color color,TextAnchor anchor=TextAnchor.UpperLeft)
+    GUIStyle SentenceStyle(int size)
     {
         sentence??=new GUIStyle(GUI.skin.label){font=CampusWorld.Typeface,wordWrap=true,
             clipping=TextClipping.Clip,padding=new RectOffset(0,0,0,0)};
-        sentence.fontSize=size;sentence.alignment=anchor;sentence.normal.textColor=color;
-        GUI.Label(area,value,sentence);
+        sentence.fontSize=size;
+        return sentence;
+    }
+
+    float ReportCardHeight(float width)
+    {
+        if(profilePage)return 251;
+        float quotation=SentenceStyle(14).CalcHeight(new GUIContent(reports[reportTab].Quote),width-30);
+        return 246+Mathf.Max(22,Mathf.Ceil(quotation));
+    }
+
+    void Wrap(Rect area,string value,int size,Color color)
+    {
+        var style=SentenceStyle(size);
+        style.alignment=TextAnchor.UpperLeft;style.normal.textColor=color;
+        GUI.Label(area,value,style);
     }
 
     static Rect StudentSafeRect(float scale)
