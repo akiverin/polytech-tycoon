@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using UnityEngine;
 
-internal enum GoalBranch { Teaching, Services, Grounds }
+internal enum GoalBranch { Teaching, Services, Grounds, League }
 
 internal sealed class CampusGoal
 {
@@ -21,10 +21,10 @@ internal sealed class CampusGoal
 
 internal sealed partial class AcademicState
 {
-    public int claimedTasks;
+    public int claimedTasks, largestRoomOpening, largestRoomUpgrade;
     public List<string> redeemedGoals=new();
     static readonly string[] OldGrantOrder={"room-1301","first-bell","six-seats","food-sales","room-1302","second-group","clean-sweep","studio"};
-    const GoalBranch Teaching=GoalBranch.Teaching, Services=GoalBranch.Services, Grounds=GoalBranch.Grounds;
+    const GoalBranch Teaching=GoalBranch.Teaching, Services=GoalBranch.Services, Grounds=GoalBranch.Grounds, League=GoalBranch.League;
 
     internal static readonly CampusGoal[] Goals={
         new(Teaching,"room-1301","Первая аудитория","Откройте 1301 на третьем этаже первого корпуса.",1,40000,s=>s.Get(FirstRoom)!=null?1:0),
@@ -34,9 +34,13 @@ internal sealed partial class AcademicState
         new(Teaching,"second-group","Два потока","После открытия второй аудитории преподаватель назначится автоматически. Дождитесь оплаты параллельных пар.",1,115000,s=>s.timetableLastIncome>0?1:0,"room-1302"),
         new(Teaching,"course","Курс для преподавателя","Повышайте квалификацию педагогов в ректорате.",1,65000,s=>s.staff.Exists(t=>t.grade>=1)?1:0,"first-bell"),
         new(Teaching,"classes-24","Учебный ритм","Проведите 24 пары. Два преподавателя могут работать параллельно.",24,180000,s=>s.lessons,"second-group"),
-        new(Teaching,"studio","Профильная мастерская","Откройте одну из мастерских второго корпуса.",1,140000,s=>s.rooms.FindAll(r=>CampusStudios.For(r.id)!=null).Count,"second-group"),
+        new(Teaching,"studio","Профильная мастерская","Откройте одну из мастерских второго корпуса.",1,140000,s=>s.CountRooms(r=>CampusStudios.For(r.id)!=null),"second-group"),
         new(Teaching,"labs","Оснащённые аудитории","Доведите оборудование трёх комнат до уровня 2 или 3.",3,240000,s=>s.CountRooms(r=>r.kind=="class" && r.equipment>=1),"course"),
         new(Teaching,"classes-65","Университетский размах","Проведите 65 пар и выведите факультеты на устойчивую нагрузку.",65,360000,s=>s.lessons,"classes-24"),
+        new(Teaching,"lecture-hall","Лекция на шестнадцать","Откройте лекторий на 16 мест или конференц-зал.",1,480000,s=>s.CountRooms(r=>r.lectureHall),"labs"),
+        new(Teaching,"room-block-opening","Освоить крыло","Во втором корпусе нажмите «Рядом» и откройте две аудитории одной покупкой.",2,330000,s=>s.largestRoomOpening,"studio"),
+        new(Teaching,"room-block-equipment","Согласованное обновление","В разделе «Рядом» улучшите три соседние аудитории одной покупкой.",3,270000,s=>s.largestRoomUpgrade,"room-block-opening"),
+        new(Teaching,"course-panel","Школа молодых преподавателей","Повысьте квалификацию трёх преподавателей.",3,380000,s=>s.TrainedFaculty,"course"),
 
         new(Services,"food-sales","Обед на перемене","Откройте столовую и продайте четыре обеда.",4,95000,s=>s.Get("1-3-service")?.served??0,"first-bell"),
         new(Services,"restroom","Забота о студентах","Откройте первый санузел на любом доступном этаже.",1,40000,s=>s.CountRooms(r=>r.kind=="wc"),"room-1301"),
@@ -46,9 +50,17 @@ internal sealed partial class AcademicState
         new(Services,"food-30","Тридцать обедов","Продайте 30 порций. Большая перемена начинается в 13:50.",30,170000,s=>s.Get("1-3-service")?.served??0,"food-sales"),
         new(Services,"two-restrooms","Удобный кампус","Откройте два санузла на доступных этажах.",2,95000,s=>s.CountRooms(r=>r.kind=="wc"),"restroom"),
         new(Services,"crew-training","Опытная смена","Повысьте квалификацию хотя бы одного сотрудника службы уборки.",1,65000,s=>s.cleaners?.Exists(c=>c.grade>=1)==true?1:0,"clean-sweep"),
+        new(Services,"study-lounge","Столы для проекта","Доведите коворкинг на любом этаже до 10 мест.",10,250000,s=>s.BestLoungeCapacity,"lounge"),
+        new(Services,"two-campus-lounges","Учёба в обоих корпусах","Обновите коворкинг в каждом из двух корпусов.",2,330000,s=>s.BuildingsWithLounges,"study-lounge"),
+        new(Services,"watch-team","Дежурная смена","Наймите двух охранников в службе кампуса.",2,150000,s=>s.Guards,"room-1301"),
+        new(Services,"safe-campus","Открытые ворота","Постройте ограду через раздел «Охрана → Оснащение».",1,920000,s=>s.HasSecurity(SecurityUpgrade.Perimeter)?1:0,"watch-team"),
+        new(Services,"lunch-service","Обед без толпы","Доведите скорость раздачи до максимума в карточке столовой.",2,225000,s=>s.Get("1-3-service")?.service??0,"food-menu"),
 
         new(Grounds,"arrive","Доброе утро, кампус","Дождитесь первых студентов у входа в университет.",1,35000,s=>s.commuteArrivals),
         new(Grounds,"return","До завтра","Понаблюдайте, как вечером студенты отправляются домой.",1,45000,s=>s.commuteDepartures),
+        new(Grounds,"transport-stops","Дорога к кампусу","Откройте остановки в разделе «Проекты → Транспорт».",1,170000,s=>s.TransitStage,"arrive"),
+        new(Grounds,"transport-bus","Автобус к первой паре","Запустите автобусный маршрут к университету.",2,440000,s=>s.TransitStage,"transport-stops"),
+        new(Grounds,"transport-tram","Трамвай на набережной","Откройте трамвайный маршрут и завершите развитие сети.",3,800000,s=>s.TransitStage,"transport-bus"),
         new(Grounds,"park","Осенний маршрут","Откройте лесной парк на карте с уровня 2.",1,95000,s=>s.parkLevel,"first-bell"),
         new(Grounds,"park-lights","Прогулка после пар","Улучшите лесной парк до второго уровня.",2,155000,s=>s.parkLevel,"park"),
         new(Grounds,"club","Поднять парус","Откройте яхт-клуб на берегу пруда.",1,95000,s=>s.yachtLevel,"first-bell"),
@@ -57,16 +69,82 @@ internal sealed partial class AcademicState
         new(Grounds,"track","Инженерный полигон","Достигните уровня 4, обучите преподавателя и улучшите оборудование аудитории.",1,220000,s=>s.engineeringLevel,"course"),
         new(Grounds,"trials","Первый зачёт на трассе","Проведите три испытания студенческих машин на полигоне.",3,320000,s=>s.engineeringTrials,"track"),
         new(Grounds,"test-campus","Испытательный центр","Улучшите инженерный полигон до третьего уровня.",3,500000,s=>s.engineeringLevel,"trials"),
-        new(Grounds,"league-top5","В пятёрке Москвы","Поднимитесь на пятое место в Лиге вузов или выше.",1,300000,s=>s.LeagueBest<=5?1:0),
-        new(Grounds,"league-medal","В призёрах Москвы","Войдите в тройку, развивая преподавание, сервисы и инженерные проекты.",1,680000,s=>s.LeagueBest<=3?1:0,"league-top5")
-    };
-    static readonly Dictionary<string,CampusGoal> GoalsById=IndexGoals();
+        new(Grounds,"lakeside-trail","День у пруда","Откройте яхт-клуб, рыболовный клуб и прогулочный парк.",3,300000,s=>s.ShoreProjects,"voyage"),
+        new(Grounds,"court-season","Спорт на воздухе","Улучшите спортплощадку до второго уровня.",2,390000,s=>s.courtLevel,"park"),
+        new(Grounds,"evening-campus","После звонка","Доведите яхт-клуб, парк и спортплощадку до второго уровня.",3,610000,s=>s.LeisureNetwork,"lakeside-trail"),
 
-    static Dictionary<string,CampusGoal> IndexGoals()
+        new(League,"league-top75","Серьёзный соперник","Поднимитесь до 75-го места в России.",1,85000,s=>s.LeagueBest<=75?1:0),
+        new(League,"league-top50","Первая половина","Войдите в топ-50. Сравните вклад учебных мест и довольства.",1,175000,s=>s.LeagueBest<=50?1:0,"league-top75"),
+        new(League,"league-top25","Национальное признание","Войдите в топ-25. Полигон и мастерские добавляют баллы за исследования.",1,350000,s=>s.LeagueBest<=25?1:0,"league-top50"),
+        new(League,"league-top10","Первая десятка","Войдите в топ-10, развивая преподавание, доходы и среду кампуса.",1,560000,s=>s.LeagueBest<=10?1:0,"league-top25"),
+        new(League,"league-top5","В пятёрке страны","Поднимитесь до пятого места в Лиге вузов России.",1,750000,s=>s.LeagueBest<=5 || s.OldLeagueGrantReached(5)?1:0,"league-top10"),
+        new(League,"league-medal","В призёрах России","Дойдите до одного из трёх призовых мест.",1,1220000,s=>s.LeagueBest<=3 || s.OldLeagueGrantReached(3)?1:0,"league-top5")
+    };
+    static readonly Dictionary<string,int> GoalsById=IndexGoals();
+    static readonly int[] Prerequisites=IndexPrerequisites();
+
+    static Dictionary<string,int> IndexGoals()
     {
-        var index=new Dictionary<string,CampusGoal>(Goals.Length);
-        foreach(var goal in Goals)index.Add(goal.Id,goal);
+        var index=new Dictionary<string,int>(Goals.Length);
+        for(int i=0;i<Goals.Length;i++)index.Add(Goals[i].Id,i);
         return index;
+    }
+
+    static int[] IndexPrerequisites()
+    {
+        var order=new int[Goals.Length];
+        for(int i=0;i<Goals.Length;i++){
+            string prerequisite=Goals[i].After;
+            order[i]=prerequisite==null?-1:GoalsById[prerequisite];
+            if(order[i]>=i)throw new InvalidOperationException("Task prerequisite must come earlier in the catalog: "+Goals[i].Id);
+        }
+        return order;
+    }
+
+    int BestLoungeCapacity
+    {
+        get
+        {
+            int best=0;
+            if(corridors!=null)
+                foreach(var corridor in corridors)best=Math.Max(best,4+Math.Clamp(corridor.tier,0,3)*2);
+            return best;
+        }
+    }
+
+    int BuildingsWithLounges
+    {
+        get
+        {
+            bool first=false,second=false;
+            if(corridors!=null)foreach(var corridor in corridors){
+                if(corridor.tier<1)continue;
+                first|=corridor.building==1;
+                second|=corridor.building==2;
+            }
+            return (first?1:0)+(second?1:0);
+        }
+    }
+
+    int TrainedFaculty
+    {
+        get
+        {
+            int amount=0;
+            foreach(var member in staff)if(member.grade>=1)amount++;
+            return amount;
+        }
+    }
+
+    int ShoreProjects=>(parkLevel>0?1:0)+(fishingLevel>0?1:0)+(yachtLevel>0?1:0);
+    int LeisureNetwork=>(parkLevel>1?1:0)+(courtLevel>1?1:0)+(yachtLevel>1?1:0);
+
+    internal void RecordRoomBlock(int purchased,bool upgrading)
+    {
+        int count=0;
+        for(int bits=purchased;bits!=0;bits&=bits-1)count++;
+        if(upgrading)largestRoomUpgrade=Math.Max(largestRoomUpgrade,count);
+        else largestRoomOpening=Math.Max(largestRoomOpening,count);
     }
 
     internal int SweptLitter
@@ -86,13 +164,44 @@ internal sealed partial class AcademicState
         return GoalUnlocked(task) && task.Count(this)>=task.Target;
     }
 
-    internal bool GoalUnlocked(CampusGoal task)=>task.After==null || GoalFulfilled(GoalsById[task.After]);
-    internal static string GoalRequirement(CampusGoal task)=>task.After==null?"":GoalsById[task.After].Title;
+    bool LegacyGate(CampusGoal task)=>task.Id switch {
+        "league-top5"=>OldLeagueGrantReached(5),
+        "league-medal"=>OldLeagueGrantReached(3),
+        _=>false
+    };
+
+    internal bool GoalUnlocked(CampusGoal task)=>task.After==null || LegacyGate(task) || GoalFulfilled(Goals[GoalsById[task.After]]);
+    internal static string GoalRequirement(CampusGoal task)=>task.After==null?"":Goals[GoalsById[task.After]].Title;
     internal bool CanClaim(CampusGoal task)=>!GoalPaid(task.Id) && GoalFulfilled(task);
+
+    internal readonly struct GoalStatus
+    {
+        internal readonly bool Paid, Unlocked, Fulfilled;
+        internal readonly long Amount;
+        internal bool CanClaim=>Fulfilled && !Paid;
+        internal GoalStatus(bool paid,bool unlocked,long amount,int target)
+        {
+            Paid=paid;Unlocked=unlocked;Amount=paid?target:Math.Min(target,amount);
+            Fulfilled=paid || unlocked && amount>=target;
+        }
+    }
+
+    // Evaluate each fact at most once per UI pass and carry prerequisites forward.
+    internal void ReadGoals(GoalStatus[] results)
+    {
+        for(int i=0;i<Goals.Length;i++){
+            var task=Goals[i];
+            int requires=Prerequisites[i];
+            bool paid=GoalPaid(task.Id),unlocked=requires<0 || LegacyGate(task) || results[requires].Fulfilled;
+            results[i]=new GoalStatus(paid,unlocked,paid?task.Target:task.Count(this),task.Target);
+        }
+    }
 
     internal bool ClaimGoal(string id)
     {
-        if(!GoalsById.TryGetValue(id,out var task) || !CanClaim(task))return false;
+        if(!GoalsById.TryGetValue(id,out int index))return false;
+        var task=Goals[index];
+        if(!CanClaim(task))return false;
         redeemedGoals??=new();
         redeemedGoals.Add(id);
         Receive(CashLine.Grant,GoalAward(task));
@@ -105,12 +214,15 @@ internal sealed class CampusTasks : MonoBehaviour
 {
     static CampusTasks instance;
     CampusFloors floors;
-    int closedFrame=-1,page;
+    int closedFrame=-1,page,readFrame=-1,claimedCount,readyCount;
+    int firstReadyGoal;
+    readonly AcademicState.GoalStatus[] goalStates=new AcademicState.GoalStatus[AcademicState.Goals.Length];
     bool open;
     GoalBranch branch;
     GUIStyle body;
-    static readonly string[] Tabs={"Учёба","Сервисы","Кампус"};
-    static readonly Color32[] Accents={CampusPalette.Violet,CampusPalette.Mint,CampusPalette.Sun};
+    static readonly string[] Tabs={"Учёба","Сервисы","Кампус","Лига"};
+    static readonly Color32[] Accents={CampusPalette.Violet,CampusPalette.Mint,CampusPalette.Sun,CampusPalette.Peach};
+    readonly int[] awaiting=new int[Tabs.Length];
     static readonly CultureInfo Rubles=CultureInfo.GetCultureInfo("ru-RU");
 
     static float Width=>Mathf.Clamp(Screen.width/CampusOptions.InterfaceScale-206,99,148);
@@ -138,24 +250,35 @@ internal sealed class CampusTasks : MonoBehaviour
     {
         if(!floors || CampusOptions.Blocked || CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
         var state=floors.GameState;
-        int paid=0,ready=0;
-        CampusGoal first=null;
-        foreach(var goal in AcademicState.Goals){
-            if(state.GoalPaid(goal.Id))paid++;
-            else if(state.CanClaim(goal)){ready++;first??=goal;}
-        }
+        RefreshGoals(state);
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previous=GUI.matrix;int depth=GUI.depth;
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));GUI.depth=-69;
         if(!open){
-            var label=ready>0?"Задачи  ·  +"+ready:"Задачи  "+paid+"/"+AcademicState.Goals.Length;
-            if(CampusUI.Button(TaskButton,label,ready>0?CampusPalette.Sun:CampusPalette.Navy,
-                ready>0?CampusPalette.Navy:CampusPalette.Paper,12)){
-                open=true;branch=first?.Branch??GoalBranch.Teaching;
+            var label=readyCount>0?"Задачи  ·  +"+readyCount:"Задачи  "+claimedCount+"/"+AcademicState.Goals.Length;
+            if(CampusUI.Button(TaskButton,label,readyCount>0?CampusPalette.Sun:CampusPalette.Navy,
+                readyCount>0?CampusPalette.Navy:CampusPalette.Paper,12)){
+                open=true;branch=firstReadyGoal>=0?AcademicState.Goals[firstReadyGoal].Branch:GoalBranch.Teaching;
                 page=-1;
             }
-        }else DrawBoard(w,h,state,paid);
+        }else DrawBoard(w,h,state,claimedCount);
         GUI.matrix=previous;GUI.depth=depth;
+    }
+
+    void RefreshGoals(AcademicState state)
+    {
+        if(readFrame==Time.frameCount)return;
+        readFrame=Time.frameCount;
+        Array.Clear(awaiting,0,awaiting.Length);
+        state.ReadGoals(goalStates);
+        firstReadyGoal=-1;claimedCount=readyCount=0;
+        for(int i=0;i<goalStates.Length;i++){
+            if(goalStates[i].Paid){claimedCount++;continue;}
+            if(!goalStates[i].CanClaim)continue;
+            if(firstReadyGoal<0)firstReadyGoal=i;
+            readyCount++;
+            awaiting[(int)AcademicState.Goals[i].Branch]++;
+        }
     }
 
     void DrawBoard(float w,float h,AcademicState state,int paid)
@@ -169,9 +292,7 @@ internal sealed class CampusTasks : MonoBehaviour
         if(CampusUI.Button(new Rect(pw-40,14,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
         float tabWidth=(pw-24)/Tabs.Length;
         for(int i=0;i<Tabs.Length;i++){
-            int pending=0;
-            foreach(var goal in AcademicState.Goals)
-                if((int)goal.Branch==i && state.CanClaim(goal))pending++;
+            int pending=awaiting[i];
             bool selected=i==(int)branch;
             if(CampusUI.Button(new Rect(12+tabWidth*i,73,tabWidth-3,32),
                Tabs[i]+(pending>0?"  +"+pending:""),selected?Accents[i]:CampusUI.Soft,CampusPalette.Navy,13)){
@@ -182,10 +303,10 @@ internal sealed class CampusTasks : MonoBehaviour
         const int rowHeight=94;
         int perPage=Math.Max(1,Mathf.FloorToInt((ph-159)/rowHeight));
         int index=0,firstReady=-1,firstUnpaid=-1;
-        foreach(var goal in AcademicState.Goals){
-            if(goal.Branch!=branch)continue;
-            if(firstReady<0 && state.CanClaim(goal))firstReady=index;
-            if(firstUnpaid<0 && !state.GoalPaid(goal.Id))firstUnpaid=index;
+        for(int i=0;i<goalStates.Length;i++){
+            if(AcademicState.Goals[i].Branch!=branch)continue;
+            if(firstReady<0 && goalStates[i].CanClaim)firstReady=index;
+            if(firstUnpaid<0 && !goalStates[i].Paid)firstUnpaid=index;
             index++;
         }
         int pages=Math.Max(1,(index+perPage-1)/perPage);
@@ -193,10 +314,11 @@ internal sealed class CampusTasks : MonoBehaviour
         page=Mathf.Clamp(page,0,pages-1);
         int start=page*perPage;
         index=0;
-        foreach(var task in AcademicState.Goals){
+        for(int i=0;i<goalStates.Length;i++){
+            var task=AcademicState.Goals[i];
             if(task.Branch!=branch)continue;
             if(index>=start && index<start+perPage)
-                DrawGoal(new Rect(12,115+(index-start)*rowHeight,pw-24,rowHeight-5),task,state);
+                DrawGoal(new Rect(12,115+(index-start)*rowHeight,pw-24,rowHeight-5),task,goalStates[i],state);
             index++;
         }
         float footer=ph-40;
@@ -208,11 +330,10 @@ internal sealed class CampusTasks : MonoBehaviour
         GUI.EndGroup();
     }
 
-    void DrawGoal(Rect row,CampusGoal goal,AcademicState state)
+    void DrawGoal(Rect row,CampusGoal goal,AcademicState.GoalStatus status,AcademicState state)
     {
-        bool paid=state.GoalPaid(goal.Id),unlocked=state.GoalUnlocked(goal),ready=!paid && state.CanClaim(goal);
-        long amount=Math.Min(goal.Target,goal.Count(state));
-        if(paid)amount=goal.Target;
+        bool paid=status.Paid,unlocked=status.Unlocked,ready=status.CanClaim;
+        long amount=status.Amount;
         CampusUI.Fill(row,ready?CampusPalette.Navy:CampusUI.Soft,6);
         Color fg=ready?CampusPalette.Paper:CampusPalette.Navy;
         CampusUI.Label(new Rect(row.x+9,row.y+3,row.width-88,24),goal.Title,14,fg,true);
@@ -228,7 +349,10 @@ internal sealed class CampusTasks : MonoBehaviour
         string payout=state.GoalAward(goal).ToString("N0",Rubles)+" ₽";
         if(ready){
             if(CampusUI.Button(new Rect(row.xMax-133,row.y+56,124,27),"Взять "+payout,CampusPalette.Sun,CampusPalette.Navy,12)
-                && state.ClaimGoal(goal.Id))CampusSound.Play("upgrade");
+                && state.ClaimGoal(goal.Id)){
+                readFrame=-1;
+                CampusSound.Play("upgrade");
+            }
         }else CampusUI.Label(new Rect(row.xMax-133,row.y+57,124,25),paid?"Получено":payout,12,CampusPalette.Quiet,true,TextAnchor.MiddleRight);
     }
 }

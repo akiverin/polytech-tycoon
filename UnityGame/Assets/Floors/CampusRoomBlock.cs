@@ -30,6 +30,7 @@ internal sealed partial class AcademicState
             else AddRoom(block[i]);
         }
         if(!upgrade.HasValue)FillTeachingPosts();
+        RecordRoomBlock(eligible,upgrade.HasValue);
         Save();
         return true;
     }

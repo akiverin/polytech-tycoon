@@ -22,49 +22,48 @@ internal sealed partial class AcademicState
         "Университетские гранты · +20% к наградам",
         "Межвузовские гранты · +25% к наградам",
         "Столичные гранты · +30% к наградам",
-        "Исследовательские гранты · +35% к наградам",
+        "Скорость ×3 и исследовательские гранты",
         "Программа флагманских грантов · +40% к наградам"
     };
 
-    sealed class LeagueRival
-    {
-        internal readonly string Name;
-        readonly int baseline,growth,code;
-
-        internal LeagueRival(string name,int baseline,int growth,int code)
-        {
-            Name=name;this.baseline=baseline;this.growth=growth;this.code=code;
-        }
-
-        internal int Score(int day)
-        {
-            int age=Math.Clamp(day-1,0,180);
-            int focusWeek=age/7;
-            int surge=focusWeek==0?0:((focusWeek+code)*13)%37+(code%3)*8;
-            return baseline+growth*Math.Min(age,21)+growth*Math.Max(0,age-21)/5+surge;
-        }
-    }
-
-    static readonly LeagueRival[] Opponents={
-        new("Воробьёвская академия наук и сроков",2290,9,0),
-        new("Институт городской мысли на Садовом",1810,7,1),
-        new("Басманный институт болтов",1570,12,2),
-        new("Таганская школа проектных искусств",1180,5,3),
-        new("Хамовническая школа цифровых ремёсел",975,7,4),
-        new("Заречный институт точных дел",760,6,5),
-        new("Сокольническая академия практики",495,4,6),
-        new("Бульварное училище прикладных наук",215,3,7),
-    };
+    public int nationalLeagueBest, leagueScoreDay, leaguePreviousScore, leagueLastScore;
 
     internal readonly struct Standing
     {
-        internal readonly string Name;
-        internal readonly int Points;
+        internal readonly string Name, Profile;
+        internal readonly int Points, Change;
         internal readonly bool Player;
 
-        internal Standing(string name,int points,bool player=false)
+        internal Standing(string name,string profile,int points,int change,bool player=false)
         {
-            Name=name;Points=points;Player=player;
+            Name=name;Profile=profile;Points=points;Change=change;Player=player;
+        }
+    }
+
+    internal readonly struct LeagueBreakdown
+    {
+        internal readonly int Teaching, Research, Facilities, Satisfaction, Sustainability, Campus;
+        internal int Total=>Teaching+Research+Facilities+Satisfaction+Sustainability+Campus;
+
+        internal LeagueBreakdown(AcademicState state)
+        {
+            int specialists=0,departmentQuality=0;
+            foreach(var room in state.rooms)
+                if(CampusStudios.For(room.id)!=null)specialists++;
+            if(state.departments!=null)
+                foreach(var dept in state.departments)departmentQuality+=dept.grade;
+            int lessons=state.lessons;
+            Teaching=Math.Min(2050,state.Education*18+Math.Min(120,lessons)*4+
+                Math.Clamp(lessons-120,0,180)+departmentQuality*21);
+            Research=state.engineeringLevel*90+Math.Min(33,state.engineeringTrials)*14+specialists*65;
+            Facilities=Math.Min(1660,state.ClassroomCount*20+state.UpgradedFacilities*2);
+            Satisfaction=Math.Max(0,state.Happiness-33)*7;
+            long revenue=state.earnedRevenue;
+            Sustainability=(int)Math.Max(0,
+                Math.Min(650,revenue/225000)+Math.Min(600,Math.Max(0,revenue-146250000)/1400000)
+                -Math.Min(260,state.unpaidPayroll/30000));
+            Campus=state.parkLevel*24+state.courtLevel*26+state.fishingLevel*21+state.yachtLevel*32+
+                state.TransitStage*46+Math.Max(0,state.SecurityScore-BaseSecurity)*3+state.CorridorHappiness*4;
         }
     }
 
@@ -128,12 +127,30 @@ internal sealed partial class AcademicState
     internal void RecordUniversityProgress()
     {
         bestUniversityLevel=Level;
-        bestLeagueRank=LeagueBest;
+        int day=CampusClock.DayIndex,score=LeagueScore;
+        if(leagueScoreDay!=day){
+            leaguePreviousScore=leagueScoreDay>0?leagueLastScore:score;
+            leagueScoreDay=day;
+        }
+        leagueLastScore=score;
+        int place=CampusLeagueRivals.ForDay(day).Rank(score);
+        nationalLeagueBest=nationalLeagueBest>0?Math.Min(nationalLeagueBest,place):place;
     }
 
-    internal int LeagueBest=>bestLeagueRank>0?Math.Min(bestLeagueRank,Rank):Rank;
-    internal int GoalAward(CampusGoal task)=>task.Reward*
-        (task.Id=="room-1301" || task.Id=="first-bell"?100:CampusEconomy.Data.milestoneGrantPercent)/100;
+    internal int LeagueBest=>nationalLeagueBest>0?Math.Min(nationalLeagueBest,Rank):Rank;
+    // The points table previously had nine entries. Keep its two earned grants
+    // intact without counting those places toward the new top-100 milestones.
+    internal bool OldLeagueGrantReached(int rank)=>bestLeagueRank>0 && bestLeagueRank<=rank;
+
+    internal int GoalAward(CampusGoal task)
+    {
+        int reward=task.Id switch {
+            "league-top5" when OldLeagueGrantReached(5) && LeagueBest>5=>300000,
+            "league-medal" when OldLeagueGrantReached(3) && LeagueBest>3=>680000,
+            _=>task.Reward
+        };
+        return reward*(task.Id=="room-1301" || task.Id=="first-bell"?100:CampusEconomy.Data.milestoneGrantPercent)/100;
+    }
 
     internal int CountRooms(Predicate<RoomProgress> included)
     {
@@ -144,91 +161,120 @@ internal sealed partial class AcademicState
 
     internal int ClassroomCount=>CountRooms(room=>room.kind=="class");
 
-    internal int LeagueScore
-    {
-        get
-        {
-            int curriculum=Education*11+Math.Min(120,lessons)*2;
-            int comfort=Math.Max(0,Happiness-30)*5;
-            int finances=(int)Math.Min(700,earnedRevenue/180000);
-            int space=ClassroomCount*23+UpgradedFacilities*2+Math.Max(0,StudyGroups-1)*30;
-            int projects=engineeringLevel*42+Math.Min(24,engineeringTrials)*13+parkLevel*11+courtLevel*16+fishingLevel*12+yachtLevel*14;
-            int security=Math.Max(0,SecurityScore-BaseSecurity)*3;
-            return curriculum+comfort+finances+space+projects+security;
-        }
-    }
+    internal LeagueBreakdown LeaguePoints=>new LeagueBreakdown(this);
+    internal int LeagueScore=>LeaguePoints.Total;
+    public int Rank=>CampusLeagueRivals.ForDay(CampusClock.DayIndex).Rank(LeagueScore);
 
-    public int Rank
-    {
-        get
-        {
-            int score=LeagueScore,rank=1,day=CampusClock.DayIndex;
-            foreach(var rival in Opponents)if(rival.Score(day)>=score)rank++;
-            return rank;
-        }
-    }
+    internal int PreviousLeaguePoints(int current,int day)
+        =>leagueScoreDay==day?leaguePreviousScore:leagueScoreDay>0?leagueLastScore:current;
 
-    internal int PointsToOvertake
+    internal Standing LeagueStanding(CampusLeagueRivals rivals,int place,int playerPlace,int score,int previousScore)
     {
-        get
-        {
-            int score=LeagueScore,best=int.MaxValue,day=CampusClock.DayIndex;
-            foreach(var rival in Opponents){
-                int rivalPoints=rival.Score(day);
-                if(rivalPoints>=score)best=Math.Min(best,rivalPoints);
-            }
-            return best==int.MaxValue?0:best-score+1;
+        bool trackMovement=rivals.Day>1;
+        if(place==playerPlace){
+            int change=trackMovement?rivals.YesterdaysRank(previousScore)-place:0;
+            return new Standing("Ваш Политех","Инженерия",score,change,true);
         }
+        var rival=rivals.At(place<playerPlace?place-1:place-2);
+        int delta=trackMovement?rivals.PreviousRivalPlace(rival.Id,previousScore)-place:0;
+        return new Standing(rival.University.name,rival.University.profile,rival.Points,delta);
     }
 
     internal Standing[] LeagueTable()
     {
-        var list=new Standing[Opponents.Length+1];
-        int day=CampusClock.DayIndex;
-        for(int i=0;i<Opponents.Length;i++)list[i]=new Standing(Opponents[i].Name,Opponents[i].Score(day));
-        list[Opponents.Length]=new Standing("Ваш Политех",LeagueScore,true);
-        Array.Sort(list,(a,b)=>{
-            int points=b.Points.CompareTo(a.Points);
-            if(points!=0)return points;
-            if(a.Player!=b.Player)return a.Player?1:-1;
-            return string.CompareOrdinal(a.Name,b.Name);
-        });
+        var rivals=CampusLeagueRivals.ForDay(CampusClock.DayIndex);
+        int score=LeagueScore,placement=rivals.Rank(score),previous=PreviousLeaguePoints(score,rivals.Day);
+        var list=new Standing[CampusLeagueRivals.LeagueSize];
+        for(int i=0;i<list.Length;i++)list[i]=LeagueStanding(rivals,i+1,placement,score,previous);
         return list;
     }
+
 }
 
 public sealed partial class CampusFloors
 {
-    const float LeaguePanelHeight=561;
+    const int LeagueRows=8;
+    const int LeaguePages=(CampusLeagueRivals.LeagueSize+LeagueRows-1)/LeagueRows;
+    const float LeaguePanelHeight=525;
+    int leaguePage=-1;
+
     void DrawLeague(float w)
     {
-        int level=State.Level,points=State.PointsToOvertake;
-        Fill(new Rect(0,0,w,88),CampusPalette.Navy,7);
-        Label(new Rect(10,4,w-20,21),"Ур. "+level+" · "+State.LevelName,16,true,false,Cream);
+        var breakdown=State.LeaguePoints;
+        int current=breakdown.Total,level=State.Level;
+        var rivals=CampusLeagueRivals.ForDay(CampusClock.DayIndex);
+        int place=rivals.Rank(current),before=State.PreviousLeaguePoints(current,rivals.Day);
+        int best=State.nationalLeagueBest>0?Math.Min(State.nationalLeagueBest,place):place;
+        int points=place>1?rivals.At(place-2).Points-current+1:0;
+        if(leaguePage<0)leaguePage=(place-1)/LeagueRows;
+
+        Fill(new Rect(0,0,w,72),CampusPalette.Navy,7);
+        Label(new Rect(10,4,w-20,21),"Ур. "+level+" · "+State.LevelName,15,true,false,Cream);
         string progress=State.IsTopLevel?"Высший уровень кампуса":State.Experience+" / "+State.NextLevelAt+" очков развития";
-        Label(new Rect(10,25,w-20,17),progress,12,true,false,Gold);
-        Fill(new Rect(10,47,w-20,5),CampusPalette.Quiet,2);
-        if(State.LevelProgress>0)Fill(new Rect(10,47,(w-20)*State.LevelProgress,5),Gold,2);
-        Label(new Rect(10,57,w-20,25),(State.IsTopLevel?"":"Далее · ")+State.NextLevelIncludes,11,false,false,Cream,true);
+        Label(new Rect(10,25,w-20,16),progress,11,true,false,Gold);
+        Fill(new Rect(10,44,w-20,4),CampusPalette.Quiet,2);
+        if(State.LevelProgress>0)Fill(new Rect(10,44,(w-20)*State.LevelProgress,4),Gold,2);
+        Label(new Rect(10,51,w-20,17),State.IsTopLevel?State.NextLevelIncludes:"Далее · "+State.NextLevelIncludes,10,false,false,Cream);
 
-        Label(new Rect(4,96,w-8,20),"Московская лига вузов",17,true);
-        Label(new Rect(4,119,w-8,19),points>0?"До следующего места · "+points+" б.":"Первое место в лиге",12,true,false,Slate);
-        var standings=State.LeagueTable();
-        for(int i=0;i<standings.Length;i++){
-            var entry=standings[i];var r=new Rect(0,144+i*29,w,26);
-            Fill(r,entry.Player?Teal:i%2==0?Mint:Cream,4);
-            var fg=entry.Player?Cream:Navy;
-            Label(new Rect(7,r.y,20,r.height),(i+1).ToString(),12,true,false,fg);
-            Label(new Rect(29,r.y,w-77,r.height),entry.Name,w<340?11:13,entry.Player,false,fg);
-            Label(new Rect(w-47,r.y,39,r.height),entry.Points.ToString(),12,true,true,fg);
+        Label(new Rect(4,77,w-90,24),"Лига вузов России",18,true);
+        Label(new Rect(w-89,77,85,24),"ТОП-100",14,true,true,Teal);
+        string lead=points>0?"До следующего места "+points+" б.":"Первое место";
+        Label(new Rect(4,102,w-8,20),"Ваше место "+place+"   ·   Рекорд "+best+"   ·   "+lead,w<340?10:12,true,false,Slate);
+
+        DrawLeaguePaging(w,123,place);
+        Label(new Rect(34,151,w-120,18),"День "+rivals.Day+"  ·  Вуз",9,true,false,Slate);
+        Label(new Rect(w-80,151,35,18),"Места",9,false,true,Slate);
+        Label(new Rect(w-45,151,42,18),"Баллы",9,false,true,Slate);
+        int start=leaguePage*LeagueRows+1;
+        int end=Math.Min(start+LeagueRows,CampusLeagueRivals.LeagueSize+1);
+        for(int p=start;p<end;p++){
+            var entry=State.LeagueStanding(rivals,p,place,current,before);
+            DrawLeagueRow(new Rect(0,167+(p-start)*32,w,29),entry,p,rivals.Day>1);
         }
+        if(end-start<LeagueRows)Label(new Rect(4,303,w-8,23),"Следующее обновление утром",11,false,true,Slate);
+        DrawLeagueFactors(w,breakdown);
+    }
 
-        Fill(new Rect(0,416,w,120),Mint,7);
-        Label(new Rect(9,420,w-18,22),"Что влияет на баллы",14,true);
-        Label(new Rect(9,444,w-18,18),"Довольство "+State.Happiness+"/100    ·    Квалификация "+State.Education,12,false,false,Slate);
-        Label(new Rect(9,464,w-18,18),"Аудитории "+State.ClassroomCount+"     ·     Группы "+State.StudyGroups+"     ·     Испытания "+State.engineeringTrials,12,false,false,Slate);
-        Label(new Rect(9,484,w-18,18),"Выручка за игру · "+Money(State.earnedRevenue)+" ₽",12,false,false,Slate);
-        Label(new Rect(9,506,w-18,18),"Безопасность "+State.SecurityScore+" / 100",12,false,false,Slate);
-        Label(new Rect(4,538,w-8,20),"Соперники тоже развиваются с каждым учебным днём.",11,false,false,Slate);
+    void DrawLeaguePaging(float w,float y,int place)
+    {
+        bool earlier=leaguePage>0,later=leaguePage<LeaguePages-1;
+        if(Button(new Rect(0,y,32,28),"‹",false,earlier))leaguePage--;
+        if(Button(new Rect(35,y,57,28),"Лидеры"))leaguePage=0;
+        int first=leaguePage*LeagueRows+1,last=Math.Min(first+LeagueRows-1,CampusLeagueRivals.LeagueSize);
+        Label(new Rect(94,y,w-219,28),first+"–"+last,12,true,true,Slate);
+        if(Button(new Rect(w-124,y,88,28),"Моё место"))leaguePage=(place-1)/LeagueRows;
+        if(Button(new Rect(w-32,y,32,28),"›",false,later))leaguePage++;
+    }
+
+    void DrawLeagueRow(Rect r,AcademicState.Standing entry,int place,bool changes)
+    {
+        Fill(r,entry.Player?Teal:place%2==0?new Color32(236,232,212,255):CampusPalette.Paper,4);
+        var ink=entry.Player?Cream:Navy;
+        Label(new Rect(5,r.y,25,r.height),place.ToString(),11,true,true,ink);
+        int size=r.width<337?10:r.width<400 && entry.Name.Length>39?11:12;
+        Label(new Rect(34,r.y+1,r.width-113,16),entry.Name,size,entry.Player,false,ink);
+        Label(new Rect(34,r.y+16,r.width-111,12),entry.Profile,9,false,false,entry.Player?Cream:Slate);
+        if(changes){
+            int delta=entry.Change;
+            string badge=delta==0?"—":delta>0?"+"+delta:delta.ToString();
+            Color color=entry.Player?Cream:delta>0?CampusUI.Green:delta<0?new Color32(151,54,46,255):Slate;
+            Label(new Rect(r.xMax-80,r.y,34,r.height),badge,11,true,true,color);
+        }
+        Label(new Rect(r.xMax-45,r.y,42,r.height),entry.Points.ToString(),11,true,true,ink);
+    }
+
+    void DrawLeagueFactors(float w,AcademicState.LeagueBreakdown points)
+    {
+        Fill(new Rect(0,428,w,87),Mint,7);
+        Label(new Rect(8,430,w-16,19),"Из чего складывается рейтинг",13,true);
+        float column=(w-21)*.5f;
+        void Value(int row,int side,string title,int score)=>
+            Label(new Rect(8+column*side,451+row*18,column,17),title+"  "+score,11,true,false,Slate);
+        Value(0,0,"Преподавание",points.Teaching);
+        Value(0,1,"Исследования",points.Research);
+        Value(1,0,"Учебные места",points.Facilities);
+        Value(1,1,"Довольство",points.Satisfaction);
+        Value(2,0,"Доходы",points.Sustainability);
+        Value(2,1,"Среда кампуса",points.Campus);
     }
 }
