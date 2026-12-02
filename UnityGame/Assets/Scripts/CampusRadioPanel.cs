@@ -30,7 +30,8 @@ internal sealed class CampusRadioPanel
             draft=nameKeyboard.text;
             return;
         }
-        if(nameKeyboard.status==TouchScreenKeyboard.Status.Done)draft=nameKeyboard.text;
+        if(nameKeyboard.status==TouchScreenKeyboard.Status.Done && !string.IsNullOrEmpty(nameKeyboard.text))
+            draft=nameKeyboard.text;
         nameKeyboard=null;
     }
 
@@ -252,30 +253,38 @@ internal sealed class CampusRadioPanel
     {
         CampusUI.Label(new Rect(0,y,width,25),creating?"Новый плейлист":"Название плейлиста",15,CampusUI.Ink,true);
         var field=new Rect(0,y+29,width,39);
-        if(input==null)
-        {
-            input=new GUIStyle(GUI.skin.textField){font=CampusWorld.Typeface,fontSize=15,padding=new RectOffset(9,9,8,6)};
-            input.normal.textColor=input.focused.textColor=CampusUI.Ink;
-            input.normal.background=input.hover.background=input.focused.background=null;
-        }
+        bool nativeField=Input.touchSupported && TouchScreenKeyboard.isSupported;
         var ev=Event.current;
-        bool submit=ev.type==EventType.KeyDown && (ev.keyCode==KeyCode.Return || ev.keyCode==KeyCode.KeypadEnter);
+        bool submit=!nativeField && ev.type==EventType.KeyDown && (ev.keyCode==KeyCode.Return || ev.keyCode==KeyCode.KeypadEnter);
         if(submit)ev.Use();
         CampusUI.Fill(field,Tint,7);
-        GUI.SetNextControlName(NameField);
-        Color previousCursor=GUI.skin.settings.cursorColor;
-        GUI.skin.settings.cursorColor=CampusUI.Green;
-        draft=GUI.TextField(field,draft,CampusRadioState.NameLimit,input);
-        GUI.skin.settings.cursorColor=previousCursor;
-        if(focusName && ev.type==EventType.Repaint)
+        if(nativeField)
         {
-            GUI.FocusControl(NameField);
-            focusName=false;
+            CampusUI.Label(new Rect(9,y+29,width-18,39),string.IsNullOrEmpty(draft)?"Название":draft,
+                15,string.IsNullOrEmpty(draft)?Dim:CampusUI.Ink);
+            if(GUI.Button(field,GUIContent.none,GUIStyle.none) && nameKeyboard==null)
+                nameKeyboard=TouchScreenKeyboard.Open(draft,TouchScreenKeyboardType.Default,
+                    autocorrection:false,multiline:false,secure:false,alert:false,textPlaceholder:"Название",characterLimit:CampusRadioState.NameLimit);
         }
-        if(Input.touchSupported && TouchScreenKeyboard.isSupported && nameKeyboard==null &&
-            ev.rawType==EventType.MouseUp && field.Contains(ev.mousePosition))
-            nameKeyboard=TouchScreenKeyboard.Open(draft,TouchScreenKeyboardType.Default,
-                autocorrection:false,multiline:false,secure:false,alert:false,textPlaceholder:"Название",characterLimit:CampusRadioState.NameLimit);
+        else
+        {
+            if(input==null)
+            {
+                input=new GUIStyle(GUI.skin.textField){font=CampusWorld.Typeface,fontSize=15,padding=new RectOffset(9,9,8,6)};
+                input.normal.textColor=input.focused.textColor=CampusUI.Ink;
+                input.normal.background=input.hover.background=input.focused.background=null;
+            }
+            GUI.SetNextControlName(NameField);
+            Color previousCursor=GUI.skin.settings.cursorColor;
+            GUI.skin.settings.cursorColor=CampusUI.Green;
+            draft=GUI.TextField(field,draft,CampusRadioState.NameLimit,input);
+            GUI.skin.settings.cursorColor=previousCursor;
+            if(focusName && ev.type==EventType.Repaint)
+            {
+                GUI.FocusControl(NameField);
+                focusName=false;
+            }
+        }
         float half=(width-5)*.5f;
         if(Button(new Rect(0,y+76,half,35),"Отмена",Tint,CampusUI.Ink))Close();
         if(Button(new Rect(half+5,y+76,half,35),creating?"Создать":"Сохранить",CampusUI.Gold,CampusUI.Ink) || submit)
@@ -311,9 +320,11 @@ internal sealed class CampusRadioPanel
 
     static void MoveMark(float x, float y, Color color, bool up)
     {
-        CampusUI.Fill(new Rect(x+3,y,2,12),color,0);
-        CampusUI.Fill(new Rect(x+1,y+(up?3:7),6,2),color,0);
-        CampusUI.Fill(new Rect(x-1,y+5,10,2),color,0);
+        float head=up?y:y+12;
+        float sign=up?1:-1;
+        CampusUI.Fill(new Rect(x+3,y+1,2,12),color,0);
+        CampusUI.Fill(new Rect(x+1,head+sign*2,6,2),color,0);
+        CampusUI.Fill(new Rect(x-1,head+sign*4,10,2),color,0);
     }
 
     static void PlayMark(float x, float y, Color color, bool playing)

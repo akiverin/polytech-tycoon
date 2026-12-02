@@ -64,7 +64,6 @@ internal sealed class CampusRadioState
     public List<CampusRadioList> lists=new();
     internal CampusRadioList ActiveList=>Find(source);
     internal string SourceName=>ActiveList?.name??(source==Single?"Один трек":"Радио кампуса");
-    internal bool IsRadio=>string.IsNullOrEmpty(source);
     internal bool RepeatsOne=>source==Single || ActiveList?.tracks.Count==1;
 
     internal static CampusRadioState Load()
