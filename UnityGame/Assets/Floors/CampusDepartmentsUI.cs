@@ -9,8 +9,11 @@ public sealed partial class CampusFloors
     {
         departmentPage=departmentPerson=0;
         if(plan==null || !State.DepartmentMode || State.Departments.Count==0)return;
-        int current=State.Departments.FindIndex(d=>d.building==plan.building && d.floor==plan.level);
-        departmentPage=Mathf.Max(0,current);
+        for(int i=0;i<State.Departments.Count;i++){
+            var department=State.Departments[i];
+            if(department.building!=plan.building || department.floor!=plan.level)continue;
+            departmentPage=i;break;
+        }
         if(chosen==null)return;
         var records=State.DepartmentStaff(State.Departments[departmentPage]);
         var person=State.Get(chosen.Key)?.instructor??-1;
@@ -36,7 +39,7 @@ public sealed partial class CampusFloors
             departmentPage=(departmentPage+1)%list.Count;departmentPerson=0;facultyTab=0;
         }
         Label(new Rect(13,36,w-26,33),dept.Name,w<330?16:18,true,false,CampusPalette.Paper,true);
-        Label(new Rect(13,71,w-26,19),"Уровень "+(dept.grade+1)+"/3 · "+State.DepartmentRooms(dept)+" ауд. · "+departmentPageLabel(list.Count),12,true,false,CampusPalette.Paper);
+        Label(new Rect(13,71,w-26,19),"Уровень "+(dept.grade+1)+"/3 · "+State.DepartmentRooms(dept)+" ауд. · "+(departmentPage+1)+"/"+list.Count,12,true,false,CampusPalette.Paper);
         int cost=AcademicState.DepartmentUpgradePrice(dept);
         int bonus=AcademicState.DepartmentBonus(dept);
         Label(new Rect(13,95,w-117,17),bonus>0?"+"+Price(bonus)+" / студент":"Без надбавки",11,true,false,CampusPalette.Mint);
@@ -44,7 +47,7 @@ public sealed partial class CampusFloors
         bool can=cost>=0 && State.money>=cost;
         string improve=cost<0?"Кафедра полностью развита":"Улучшить · "+Price(cost);
         if(Button(new Rect(0,131,w,38),improve,true,can) && State.UpgradeDepartment(dept))CampusSound.Play("upgrade");
-        if(cost>=0)Label(new Rect(3,173,w-6,17),"Следующий уровень добавит 4 000 ₽ за студента",11,true,false,Teal);
+        if(cost>=0)Label(new Rect(3,173,w-6,17),"Далее: +4 000 ₽ к базовому тарифу за студента",11,true,false,Teal);
 
         var staff=State.DepartmentStaff(dept);
         if(staff.Count==0){
@@ -66,8 +69,6 @@ public sealed partial class CampusFloors
             && State.Train(teacher.faculty))CampusSound.Play("upgrade");
         Label(new Rect(3,356,w-6,20),training<0?teacher.lessons+" проведённых пар":"+6 500 ₽ за студента после курса",12,false,false,Slate);
     }
-
-    string departmentPageLabel(int count)=>(departmentPage+1)+" / "+count+" кафедр";
 
     void DrawFacultyPortrait(Rect area,int id,TeacherProgress contract)
     {
