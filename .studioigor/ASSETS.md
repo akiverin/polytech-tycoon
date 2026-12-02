@@ -28,3 +28,5 @@
 | Carefree, Bossa Antigua, Local Forecast – Elevator | incompetech.com | CC BY 4.0 | Kevin MacLeod | UnityGame/Assets/Resources/Sound/ | Прямые ссылки и сведения о конвертации в UnityGame/ArtCredits.md |
 | Peacefull Ville / Forget Me Not | OpenGameArt | CC0 | Bobjt / Kistol | UnityGame/Assets/Resources/Sound/ | Авторы и исходные страницы в UnityGame/ArtCredits.md |
 | PT Sans | Google Fonts / ParaType | SIL OFL 1.1 | ParaType | UnityGame/Assets/Resources/Fonts/ | Включена лицензия |
+| Airport Lounge, Lobby Time, Pamgaea, Night on the Docks — Sax | incompetech.com | CC BY 4.0 | Kevin MacLeod | UnityGame/Assets/StreamingAssets/Sound/ | Нормализация громкости и перекодирование, ссылки в UnityGame/ArtCredits.md |
+| Coffee House Bump / A New Town | OpenGameArt | CC0 | OatCog / The Cynic Project | UnityGame/Assets/StreamingAssets/Sound/ | Нормализация громкости и перекодирование, ссылки в UnityGame/ArtCredits.md |

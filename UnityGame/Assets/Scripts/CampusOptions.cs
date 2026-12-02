@@ -37,9 +37,11 @@ public sealed class CampusOptions : MonoBehaviour
 #endif
     static float pixelRatio=1, master, music, effects, sensitivity, magnify;
     static bool opened, consoleOpened, muted, labels, wind, rotate;
-    static int playlist, fps;
+    static int fps;
     static readonly int[] frameRates={30,45,60};
     int tab;
+    readonly CampusRadioPanel radio=new();
+    bool radioOpened;
     CampusFloors floors;
     Vector2 scroll;
     bool consoleEnabled, focusCommand;
@@ -54,7 +56,6 @@ public sealed class CampusOptions : MonoBehaviour
     public static float Master => muted?0:master;
     public static float Music => music;
     public static float Effects => effects;
-    public static int Playlist => playlist;
     public static float PixelRatio => pixelRatio;
     public static float InterfaceScale => pixelRatio*Mathf.Min(magnify,Mathf.Max(.76f,Screen.width/pixelRatio/335f));
     const string Key="polytech.options.";
@@ -69,7 +70,7 @@ public sealed class CampusOptions : MonoBehaviour
         effects=PlayerPrefs.GetFloat(Key+"fx",.88f); sensitivity=PlayerPrefs.GetFloat(Key+"camera",1);
         magnify=PlayerPrefs.GetFloat(Key+"ui",1); muted=PlayerPrefs.GetInt(Key+"mute",0)!=0;
         labels=PlayerPrefs.GetInt(Key+"labels",1)!=0; wind=PlayerPrefs.GetInt(Key+"wind",1)!=0;
-        rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0; playlist=Mathf.Clamp(PlayerPrefs.GetInt(Key+"track",0),0,CampusSound.Titles.Length-1);
+        rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0;
         fps=Mathf.Clamp(PlayerPrefs.GetInt(Key+"fps",1),0,2);
         consoleEnabled=PlayerPrefs.GetInt(Key+"console",0)!=0;
     }
@@ -84,7 +85,7 @@ public sealed class CampusOptions : MonoBehaviour
         PlayerPrefs.SetFloat(Key+"fx",effects);PlayerPrefs.SetFloat(Key+"camera",sensitivity);
         PlayerPrefs.SetFloat(Key+"ui",magnify);PlayerPrefs.SetInt(Key+"mute",muted?1:0);
         PlayerPrefs.SetInt(Key+"labels",labels?1:0);PlayerPrefs.SetInt(Key+"wind",wind?1:0);
-        PlayerPrefs.SetInt(Key+"rotate",rotate?1:0);PlayerPrefs.SetInt(Key+"track",playlist);
+        PlayerPrefs.SetInt(Key+"rotate",rotate?1:0);
         PlayerPrefs.SetInt(Key+"fps",fps);PlayerPrefs.SetInt(Key+"console",consoleEnabled?1:0);CampusPreferences.Save();
     }
     void Update()
@@ -95,6 +96,9 @@ public sealed class CampusOptions : MonoBehaviour
         if(consoleOpened){
             ReadCommandKeyboard();
             if(Input.GetKeyDown(KeyCode.F2) || Input.GetKeyDown(KeyCode.Escape))CloseConsole();
+        }else if(radioOpened){
+            radio.PollKeyboard();
+            if(Input.GetKeyDown(KeyCode.Escape))CloseRadio();
         }else if(opened && Input.GetKeyDown(KeyCode.Escape))Close();
         else if(consoleEnabled && Input.GetKeyDown(KeyCode.F2) && floors && !floors.ManagementVisible &&
             !CampusTasks.Blocked && !CampusStudentCards.Opened && !CampusServices.Blocked &&
@@ -103,6 +107,7 @@ public sealed class CampusOptions : MonoBehaviour
     }
     void Close(){Save();closedFrame=Time.frameCount;opened=false;CampusSound.Play("tap");}
     void OnApplicationPause(bool paused){if(paused && opened)Save();}
+    void CloseRadio(){radio.Close();radioOpened=false;}
 
     void OpenConsole()
     {
@@ -234,6 +239,8 @@ public sealed class CampusOptions : MonoBehaviour
         GUI.depth=-100;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         if(consoleOpened){
             DrawConsole(w,h);
+        }else if(radioOpened){
+            if(radio.Draw(w,h))CloseRadio();
         }else if(!opened){
             Rect r=new Rect(w-48,11,37,36);
             if(GUI.Button(r,new GUIContent("","Настройки"),GUIStyle.none)){opened=true;scroll=Vector2.zero;CampusSound.Play("tap");}
@@ -249,18 +256,22 @@ public sealed class CampusOptions : MonoBehaviour
             if(CampusUI.Button(new Rect(pw-54,10,40,30),"×",CampusUI.Soft,CampusUI.Ink,20))Close();
             GUI.BeginGroup(new Rect(16,54,pw-32,34));int next=Choice(pw-30,0,new[]{"Звук","Графика","Камера","Игра"},tab);
             if(next!=tab){tab=next;scroll=Vector2.zero;}GUI.EndGroup();
-            float content=tab==0?284:tab==1?254:tab==2?210:148,cw=pw-49;
+            float content=tab==0?286:tab==1?254:tab==2?210:148,cw=pw-49;
             var scrollRect=new Rect(17,99,pw-30,ph-119);
             scroll=GUI.BeginScrollView(scrollRect,scroll,new Rect(0,0,cw,content),false,false);
             if(tab==0){
-                muted=Switch(cw,0,"Без звука",muted);
-                Slider(cw,43,"Общая громкость",ref master,0,1);Slider(cw,96,"Музыка",ref music,0,1);
-                Slider(cw,149,"Звуки кампуса",ref effects,0,1);
-                CampusUI.Label(new Rect(0,206,cw,23),"Мелодия",15,CampusUI.Ink,true);
-                int count=CampusSound.Titles.Length;
-                if(CampusUI.Button(new Rect(0,231,38,34),"‹",CampusUI.Soft,CampusUI.Ink,21)){playlist=(playlist+count-1)%count;CampusSound.Play("tap");}
-                CampusUI.Label(new Rect(40,232,cw-80,32),CampusSound.Titles[playlist],14,CampusUI.Green,true,TextAnchor.MiddleCenter);
-                if(CampusUI.Button(new Rect(cw-38,231,38,34),"›",CampusUI.Soft,CampusUI.Ink,21)){playlist=(playlist+1)%count;CampusSound.Play("tap");}
+                CampusUI.Fill(new Rect(0,0,cw,63),CampusUI.Ink,9);
+                CampusUI.Label(new Rect(11,5,cw-137,22),"Радио кампуса",13,CampusUI.Gold,true);
+                CampusUI.Label(new Rect(11,28,cw-137,26),CampusSound.TrackTitle,14,CampusUI.Cream,true);
+                if(CampusUI.Button(new Rect(cw-116,13,105,36),"Открыть плеер",CampusUI.Soft,CampusUI.Ink,12))
+                {
+                    radioOpened=true;
+                    CampusSound.Play("tap");
+                }
+                muted=Switch(cw,70,"Без звука",muted);
+                Slider(cw,111,"Общая громкость",ref master,0,1);
+                Slider(cw,164,"Музыка",ref music,0,1);
+                Slider(cw,217,"Звуки кампуса",ref effects,0,1);
             }else if(tab==1){
                 labels=Switch(cw,0,"Подписи на карте",labels);wind=Switch(cw,43,"Анимация листвы",wind);
                 CampusUI.Label(new Rect(0,93,cw,22),"Частота кадров",15,CampusUI.Ink,true);

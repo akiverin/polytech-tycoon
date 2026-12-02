@@ -145,4 +145,16 @@ https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069
 https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012
 https://creativecommons.org/licenses/by/4.0/
 
+“Airport Lounge”, “Lobby Time”, “Pamgaea”, and “Night on the Docks – Sax” by Kevin MacLeod (incompetech.com). Licensed under Creative Commons Attribution 4.0 International. The game copies are level-normalised, resampled, and re-encoded for Web playback.
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100806
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1600054
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300036
+https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100137
+https://creativecommons.org/licenses/by/4.0/
+
+“Coffee House Bump” by OatCog and “A New Town” by The Cynic Project / cynicmusic. Published under CC0 1.0. The game copies are level-normalised, resampled, and re-encoded.
+https://opengameart.org/content/coffee-house-bump
+https://opengameart.org/content/a-new-town-rpg-theme
+https://creativecommons.org/publicdomain/zero/1.0/
+
 The identity on the roof is the Moscow Polytechnic University Russian wordmark, reproduced from the university's official website. https://mospolytech.ru/ob-universitete/brandbook/
