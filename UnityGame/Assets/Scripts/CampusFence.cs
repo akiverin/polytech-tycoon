@@ -9,6 +9,33 @@ internal static class CampusFence
         new(12.3f,0,23.50f), new(-10.7f,0,23.50f),new(-13.2f,0,13.3f)
     };
 
+    static float Gateway(int segment,float length,float dz)=>segment switch{
+        2=>-.72f-Outline[segment].x,4=>length*.56f,6=>Outline[segment].x-6f,
+        8=>(-3.1f-Outline[segment].z)/dz,_=>-1
+    };
+
+    static float GateWidth(int segment)=>segment==2?4.7f:segment==6?3.2f:2.55f;
+
+    internal static Vector3 PlantFoot(float x,float y,float z,bool shrub)
+    {
+        var spot=new Vector3(x,y,z);
+        float clearance=shrub?.79f:.52f;
+        for(int i=0;i<Outline.Length;i++){
+            Vector3 a=Outline[i],direction=Outline[(i+1)%Outline.Length]-a;
+            float length=direction.magnitude;
+            direction/=length;
+            float along=Vector3.Dot(spot-a,direction);
+            if(along<0 || along>length)continue;
+            float gate=Gateway(i,length,direction.z);
+            if(gate>0 && Mathf.Abs(along-gate)<GateWidth(i)*.5f+.18f)continue;
+            var inward=Vector3.Cross(direction,Vector3.up);
+            float distance=Vector3.Dot(spot-a,inward);
+            if(Mathf.Abs(distance)>=clearance)continue;
+            spot+=inward*(Mathf.Sign(distance)*clearance-distance);
+        }
+        return spot;
+    }
+
     internal static Transform Build(Transform parent)
     {
         var mesh=new CampusPropMesh();
@@ -18,8 +45,8 @@ internal static class CampusFence
             float length=Vector3.Distance(a,b);
             mesh.Place(a,Quaternion.LookRotation(forward));
             Pillar(mesh,0,false);
-            float center=i switch{2=>-.72f-a.x,4=>length*.56f,6=>a.x-6f,8=>(-3.1f-a.z)/forward.z,_=>-1};
-            float opening=i==2?4.7f:i==6?3.2f:2.55f;
+            float center=Gateway(i,length,forward.z);
+            float opening=GateWidth(i);
             if(center<=0){Rail(mesh,0,length);continue;}
             float left=center-opening*.5f,right=center+opening*.5f;
             Rail(mesh,0,left);Rail(mesh,right,length);

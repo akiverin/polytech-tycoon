@@ -7,7 +7,7 @@ internal sealed partial class CampusFloorMesh
     static float HallSeatYaw(CampusRoom room,Vector3 seat)
     {
         float focalDepth=room.depth*.5f-.20f-seat.z;
-        return Mathf.Clamp(Mathf.Atan2(-seat.x,focalDepth)*Mathf.Rad2Deg,-57f,57f);
+        return Mathf.Clamp(Mathf.Atan2(-seat.x*.61f,focalDepth)*Mathf.Rad2Deg,-36f,36f);
     }
 
     internal static Vector3 SeatFacing(CampusRoom room,int index)

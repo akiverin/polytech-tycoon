@@ -73,7 +73,8 @@ public static class CampusGround
             foreach(var p in plants){
                 if(p.k!=kind || !CampusProjects.KeepTree(p.x,p.y,p.k))continue;
                 int first=anchors.Count;float w=p.h*texture.width/texture.height;
-                float floor=p.y< -42?-.40f:-.075f;var foot=new Vector3(p.x,floor,p.y);
+                float floor=p.y< -42?-.40f:-.075f;
+                var foot=CampusFence.PlantFoot(p.x,floor,p.y,kind>=8);
                 byte tone=(byte)(242+Mathf.Abs(p.x*3.1f+p.y)%14);
                 for(int i=0;i<4;i++){bool right=(i&1)!=0,top=i>=2;
                     anchors.Add(foot);offsets.Add(new Vector2((right?.5f:-.5f)*w,top?p.h:0));
