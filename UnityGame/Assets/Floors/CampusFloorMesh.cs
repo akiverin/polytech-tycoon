@@ -913,6 +913,7 @@ internal sealed partial class CampusFloorMesh
     {
         Box(x,1.169f,z,width+.043f,.505f,.052f,"5A6868");
         Box(x,1.174f,z-.029f,width,.473f,.022f,"D0B99A");
+        luminous=-2;
         Box(x,1.171f,z-.045f,width-.061f,.410f,.020f,"759FAA");
         Box(x,1.318f,z-.057f,width-.069f,.096f,.010f,"A6C6C9");
         Box(x,1.056f,z-.057f,width-.069f,.143f,.010f,"5F8C9C");
@@ -921,6 +922,7 @@ internal sealed partial class CampusFloorMesh
             Box(px,1.28f,z-.065f,width*.19f,.021f,.010f,"DAE2D0");
             Box(px+width*.05f,1.251f,z-.065f,width*.10f,.018f,.010f,"BDCFCA");
         }
+        luminous=0;
         Box(x,1.17f,z-.072f,.025f,.431f,.018f,"DCD2B6");
         Box(x,1.218f,z-.074f,width-.044f,.023f,.018f,"D2D1B7");
         Box(x,.919f,z-.055f,width+.067f,.049f,.140f,"CEB397");

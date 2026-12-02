@@ -29,7 +29,10 @@ Shader "Polytech/FloorInk"
                     clip(_CampusWallHeights[index]-v.wall.y);
                 }
                 half3 material=CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
-                if(v.wall.z<-.01){
+                if(v.wall.z<-1.5){
+                    half3 sky=lerp(half3(.22,.37,.59),_CampusSunColor.rgb,_CampusLights.z);
+                    material=lerp(material,sky,.23+.26*_CampusAtmosphere.x);
+                } else if(v.wall.z<-.01){
                     half amount=-v.wall.z;
                     half beam=amount*_CampusLights.z;
                     half skylight=amount*(1-_CampusNight)*.043;
