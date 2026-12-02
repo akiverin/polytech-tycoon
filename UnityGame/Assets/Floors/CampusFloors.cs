@@ -301,7 +301,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
-        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
+        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
         if(loungeCard)return LoungeCardRect().Contains(new Vector2(x,y));
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;

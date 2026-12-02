@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public sealed class CampusStudentCards : MonoBehaviour
+public sealed partial class CampusStudentCards : MonoBehaviour
 {
     static CampusStudentCards instance;
     CampusActor selected;
@@ -41,12 +41,12 @@ public sealed class CampusStudentCards : MonoBehaviour
             if(candidate<score){score=candidate;best=actor;}
         }
         if(!best)return false;
-        instance.selected=best;CampusSound.Play("tap");return true;
+        instance.ResetReportCard();instance.selected=best;CampusSound.Play("tap");return true;
     }
     internal static void Observe(CampusActor person)
     {
         if(!instance || !person)return;
-        instance.ClearHighlight();
+        instance.ClearHighlight();instance.ResetReportCard();
         instance.selected=person;instance.observing=true;
         if(!instance.focusMaterial)instance.focusMaterial=new Material(Resources.Load<Shader>("Shaders/ObservedPerson"));
         instance.focusedRenderer=person.GetComponent<SpriteRenderer>();
@@ -59,7 +59,7 @@ public sealed class CampusStudentCards : MonoBehaviour
     }
     void Close(){ClearHighlight();selected=null;observing=false;closedFrame=Time.frameCount;}
     void OnDestroy(){ClearHighlight();if(focusMaterial)Destroy(focusMaterial);if(instance==this)instance=null;}
-    void Update(){if(selected && Input.GetKeyDown(KeyCode.Escape))Close();}
+    void Update(){if(!Input.GetKeyDown(KeyCode.Escape))return;if(selected)Close();else mapReport=null;}
     void LateUpdate(){
         if(!Observed)return;
         if(!floors)floors=GetComponent<CampusFloors>();
@@ -102,7 +102,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         tex.SetPixels32(pixels);tex.Apply(false,true);faces[(int)mood]=tex;return tex;
     }
 
-    static Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,bool student,out string opinion)
+    static Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,CampusActor person,out string opinion)
     {
         string lower=activity.ToLowerInvariant();
         bool waiting=lower.Contains("очеред") || lower.Contains("жд") || lower.Contains("двер");
@@ -110,7 +110,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         int score=waiting?-2:lunch?2:seed%3-1;
         opinion=campus[seed%campus.Length];
         if(lunch)opinion="После обеда легче сосредоточиться.";
-        bool campusSafety=building>0 && student;
+        bool campusSafety=building>0 && person.Job==CampusJob.Student;
         bool nervous=campusSafety && state.SecurityScore<35 && seed%4==0;
         bool reassured=campusSafety && state.SecurityScore>=64;
         if(nervous)score-=2;
@@ -128,15 +128,15 @@ public sealed class CampusStudentCards : MonoBehaviour
         else if(reassured && seed%3==0)opinion="На входе спокойно. Можно не волноваться.";
         else if(campusSafety && building==1 && floor==1 && state.Get(AcademicState.CloakroomId)!=null)
             opinion="Хорошо, что можно оставить куртку внизу.";
+        if(person.IsEnrolled)score+=state.StudentScholarshipMood(person.Profile);
         return score<=-3?Mood.Upset:score<0?Mood.Tired:score>=1?Mood.Happy:Mood.Calm;
     }
     void OnGUI()
     {
-        if(!selected || CampusOptions.Blocked)return;
+        if(CampusOptions.Blocked)return;
         if(!floors)floors=GetComponent<CampusFloors>();
-        float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        var matrix=GUI.matrix;var depth=GUI.depth;
-        GUI.depth=-75;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        if(!floors)return;
+        if(!selected){DrawReportMap();return;}
         var person=selected;
         int look=person.Look,number=person.Profile>=0?person.Profile:person.transform.GetSiblingIndex();
         string title,name,experience;
@@ -157,33 +157,70 @@ public sealed class CampusStudentCards : MonoBehaviour
                 name=names[look%names.Length]+" "+surnames[(number+look*3)%surnames.Length]+(look%2==0?"а":"");
                 experience=study[(look+number)%study.Length];break;
         }
+        bool student=person.Job==CampusJob.Student;
         bool employee=person.Job==CampusJob.Faculty || person.Job==CampusJob.Cleaner || person.Job==CampusJob.Guard;
         bool outside=person.gameObject.layer==8;
-        int building=employee?person.Building:outside?0:floors.ViewedFloor?.building??0;
-        int floor=employee?person.Floor:outside?0:floors.ViewedFloor?.level??0;
+        var plan=outside?null:floors.ViewedFloor;
+        int building=outside?0:employee?person.Building:plan?.building??0;
+        int floor=outside?0:employee?person.Floor:plan?.level??0;
         string activity=string.IsNullOrEmpty(person.Activity)?"В кампусе":person.Activity;
         int seed=employee?person.EmployeeId+2+(person.Job==CampusJob.Cleaner?8:0):look+number;
-        var mood=Sentiment(floors.GameState,building,floor,seed,activity,person.Job==CampusJob.Student,out var opinion);
-        float width=Mathf.Min(374,w-16),height=observing?132:employee?193:170;
-        var rect=new Rect((w-width)*.5f,h-height-9,width,height);
-        CampusPalette.Tile(rect,CampusPalette.Paper);GUI.BeginGroup(rect);
-        CampusPalette.Tile(new Rect(8,9,48,54),CampusPalette.Mint);
-        DrawPortrait(new Rect(8,10,48,51),person.Job==CampusJob.Guard?CampusServices.GuardPortrait(person.EmployeeId):person.Portrait);
-        GUI.DrawTexture(new Rect(40,47,19,19),Face(mood),ScaleMode.ScaleToFit);
-        CampusUI.Label(new Rect(65,7,width-113,16),observing?"НАБЛЮДЕНИЕ":title,10,CampusUI.Green,true);
-        CampusUI.Label(new Rect(65,22,width-110,24),name,19,CampusUI.Ink,true);
+        UpdateReports(person,plan,seed);
+        var state=floors.GameState;
+        var mood=Sentiment(state,building,floor,seed,activity,person,out var opinion);
+        bool hasReports=student && reports.Count>0;
+        float scale=CampusOptions.InterfaceScale;
+        var safe=StudentSafeRect(scale);
+        bool compact=safe.height<335;
+        float width=Mathf.Min(414,safe.width-16);
+        float wanted=observing?132:student?(hasReports?302:196):employee?195:161;
+        float height=Mathf.Min(wanted,safe.height-14);
+        var rect=Docked(safe,width,height,9);
+        var matrix=GUI.matrix;var depth=GUI.depth;
+        GUI.depth=-75;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        CampusPalette.Tile(rect,CampusUI.Cream);GUI.BeginGroup(rect);
+        float header=compact?53:64;
+        float left=compact?59:67,portrait=compact?42:47;
+        CampusUI.Fill(new Rect(3,3,width-6,header),CampusPalette.Navy,5);
+        CampusPalette.Tile(new Rect(10,7,portrait,header-12),CampusPalette.Mint);
+        DrawPortrait(new Rect(10,7,portrait,header-14),person.Job==CampusJob.Guard?CampusServices.GuardPortrait(person.EmployeeId):person.Portrait);
+        GUI.DrawTexture(new Rect(portrait-4,header-21,20,20),Face(mood),ScaleMode.ScaleToFit);
+        CampusUI.Label(new Rect(left,5,width-left-52,14),observing?"НАБЛЮДЕНИЕ":title,10,CampusPalette.Mint,true);
+        CampusUI.Label(new Rect(left,compact?17:21,width-left-44,compact?20:25),name,compact || width<270?16:21,CampusUI.Cream,true);
         string place=building==0?"На улице":"Корпус "+building+" · этаж "+floor;
-        CampusUI.Label(new Rect(65,46,width-79,17),place+"  ·  "+moodNames[(int)mood],12,CampusUI.Green,true);
-        if(CampusUI.Button(new Rect(width-41,7,32,31),"×",CampusPalette.Navy,CampusPalette.Paper,19))Close();
-        CampusUI.Fill(new Rect(9,73,width-18,24),CampusUI.Soft,4);
-        CampusUI.Label(new Rect(17,74,width-32,21),activity,13,CampusUI.Ink,true);
-        CampusUI.Label(new Rect(12,101,width-24,24),opinion,13,CampusUI.Ink);
-        if(!observing){
-            CampusUI.Label(new Rect(12,127,width-24,15),employee?"ПРОФИЛЬ":"О ЗАНЯТИЯХ",10,CampusUI.Green,true);
-            CampusUI.Label(new Rect(12,143,width-24,20),experience,12,CampusUI.Ink);
-            if(employee && CampusUI.Button(new Rect(9,162,width-18,26),"Наблюдать на карте",CampusPalette.Mint,CampusPalette.Navy,13))
-                floors.FindEmployee(person);
+        CampusUI.Label(new Rect(left,header-17,width-left-44,16),place+"  ·  "+moodNames[(int)mood],width<270?10:12,CampusUI.Cream);
+        if(CampusUI.Button(new Rect(width-44,11,34,32),"×",CampusPalette.Teal,CampusPalette.Paper,19))Close();
+        bool showActivity=!compact;
+        float next=showActivity?103:header+7;
+        if(showActivity){
+            CampusUI.Fill(new Rect(10,74,width-20,24),CampusUI.Soft,5);
+            CampusUI.Label(new Rect(17,74,width-31,23),activity,12,CampusUI.Ink,true);
+        }
+        if(hasReports){
+            bool tabs=height>=225;
+            if(tabs){DrawReportTabs(width,next);next+=37;}
+            if(!profilePage || !tabs)DrawStudentReport(width,next,height-8,compact);
+            else DrawStudentProfile(width,next,height-8,experience,opinion,person,state);
+        }else if(student)DrawStudentProfile(width,next,height-7,experience,opinion,person,state);
+        else{
+            Wrap(new Rect(13,next,width-26,33),opinion,13,CampusUI.Ink);
+            if(!observing){
+                if(height>=179)CampusUI.Label(new Rect(13,next+29,width-26,23),experience,12,CampusUI.Green,true);
+                if(employee && CampusUI.Button(new Rect(10,height-39,width-20,32),"Наблюдать на карте",CampusPalette.Mint,CampusPalette.Navy,13))
+                    floors.FindEmployee(person);
+            }
         }
         GUI.EndGroup();GUI.matrix=matrix;GUI.depth=depth;
+    }
+
+    void DrawStudentProfile(float width,float y,float bottom,string experience,string opinion,CampusActor person,AcademicState state)
+    {
+        bool compact=bottom-y<80;
+        CampusUI.Label(new Rect(13,y,width-26,17),"О ЗАНЯТИЯХ",10,CampusUI.Green,true);
+        Wrap(new Rect(13,y+18,width-26,33),experience,13,CampusUI.Ink);
+        var award=person.IsEnrolled?state.StudentScholarshipAmount(person.Profile):0;
+        if(bottom-y<58)return;
+        if(award>0)CampusUI.Label(new Rect(13,bottom-27,width-26,23),"Стипендия · "+award.ToString("N0")+" ₽",13,CampusUI.Green,true);
+        else Wrap(new Rect(13,y+(compact?46:50),width-26,bottom-y-45),opinion,12,CampusUI.Ink);
     }
 }

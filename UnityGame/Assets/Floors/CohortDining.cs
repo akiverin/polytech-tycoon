@@ -35,7 +35,7 @@ internal sealed partial class CohortJourney
         Change(Phase.Lunch);Layers(0);
         int order=0,restOrder=0;
         for(int i=0;i<students.Length;i++){
-            var w=students[i];w.carrying=false;
+            var w=students[i];w.carrying=false;w.mealWait=0;w.actor.WaitingRoom=null;
             lunchSteps[i]=LunchStep.Away;seatSlot[i]=-1;queueSlot[i]=-1;
             if((visitingMask&(1<<i))==0){
                 if(group<0 && (state.legacyRestMask&(1<<i))!=0){
@@ -164,7 +164,16 @@ internal sealed partial class CohortJourney
             if(task==LunchStep.WalkIn || task==LunchStep.Queue){
                 bool approaching=task==LunchStep.WalkIn && w.next<=firstQueuePoint[i];
                 w.actor.Activity=approaching?"Идёт в столовую":"Ждёт у раздачи";
-                if(approaching)walkingIn++;else waiting++;
+                if(approaching)walkingIn++;
+                else{
+                    waiting++;
+                    if(w.mealWait>=0 && (w.mealWait+=dt)>=3.2f){
+                        bool full=FreeSeat()<0;
+                        if((full?kitchen.capacity:kitchen.service)<AcademicState.MaxUpgrade)
+                            state.NoteMealWait(w.actor.Profile,kitchen,full);
+                        w.mealWait=-1;
+                    }
+                }
                 if(arrived && queueSlot[i]>rank){
                     w.Route(w.Position,0);
                     for(int q=queueSlot[i]-1;q>=rank;q--)w.path.Add(CampusFloorMesh.DiningQueue(cafeteria,q));

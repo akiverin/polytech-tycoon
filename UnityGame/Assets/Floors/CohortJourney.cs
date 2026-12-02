@@ -9,7 +9,7 @@ internal sealed partial class CohortJourney
         public CampusActor actor;
         public readonly List<Vector3> path = new List<Vector3>(10);
         public int next, finalPose, arrivalIndex, galleryStart;
-        public float delay;
+        public float delay,mealWait;
         float blockedFor;
         Vector3 routeOrigin;
         public bool visible, carrying, commuting;
@@ -137,7 +137,7 @@ internal sealed partial class CohortJourney
             int person=group<0?i:group*AcademicState.GroupSize+arrival+(i>=AcademicState.GroupSize?1000:0);
             int look=person%CampusSprites.LookCount;
             var actor=CampusSprites.Student(root,look,Vector3.zero,1.08f);
-            actor.Profile=person;
+            actor.Profile=person;actor.IsEnrolled=true;
             students[i]=new Walker{actor=actor,arrivalIndex=arrival};
         }
         if(group>=0){Settle();return;}
@@ -495,7 +495,11 @@ internal sealed partial class CohortJourney
         animation+=dt; elapsed+=dt;
         if(DiningActive){TickLunch(Mathf.Min(dt,.3f));return false;}
         string activity=phase==Phase.Ascent || phase==Phase.Boarding ? "Едет на лифте" : phase==Phase.Entrance ? "Идёт на первую пару" : "Идёт по коридору";
-        foreach(var w in students)w.actor.Activity=phase==Phase.Ready && w.next>=w.path.Count ? (w.finalPose==5?"На занятии":"Ждёт у аудитории") : activity;
+        foreach(var w in students){
+            bool settled=phase==Phase.Ready && w.visible && w.delay<=0 && w.next>=w.path.Count;
+            w.actor.WaitingRoom=settled && w.finalPose==4?room.Key:null;
+            w.actor.Activity=settled?(w.finalPose==5?"На занятии":"Ждёт у аудитории"):activity;
+        }
         if(phase==Phase.Ascent)
         {
             Ride();

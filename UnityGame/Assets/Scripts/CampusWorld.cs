@@ -114,7 +114,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     bool Hud(Vector2 p){
         float s=CampusOptions.InterfaceScale;
-        return CampusClock.Over(p) || CampusTasks.Over(p) || p.y<63*s || p.y>Screen.height-63*s || (floors.IsInside && floors.AboveControls(p));
+        return CampusClock.Over(p) || CampusTasks.Over(p) || CampusStudentCards.OverReport(p) || p.y<63*s || p.y>Screen.height-63*s || (floors.IsInside && floors.AboveControls(p));
     }
     void Begin(Vector2 p){press=previous=p;dragging=false;allowPick=!Hud(p);}
     void Drag(Vector2 p){

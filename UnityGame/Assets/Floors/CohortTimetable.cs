@@ -249,6 +249,7 @@ internal sealed partial class CohortJourney
         bool done=true;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
+            w.actor.WaitingRoom=null;
             if(!leavingCampus && state.timetableStage!=2 && WaitAtCampusGate(w,i,true))continue;
             if(w.visible && !w.actor.gameObject.activeSelf && w.delay<=0){
                 if(w.traffic!=null && !w.traffic.Admit(w)){done=false;continue;}
@@ -270,7 +271,7 @@ internal sealed partial class CohortJourney
                 else if(places[i]==BreakPlace.Seat)detail="Остался в аудитории";
                 else detail="Отдыхает в коридоре";
             }else if(!arrived)detail="Идёт в "+room.code;
-            else if(i>=seats)detail="Ждёт места у "+room.code;
+            else if(i>=seats){detail="Ждёт места у "+room.code;w.actor.WaitingRoom=room.Key;}
             else detail=(state.IsRoomTeaching(room.Key)?"На паре в ":"Ожидает звонка в ")+room.code;
             w.actor.Activity=GroupName+" · "+detail;
         }

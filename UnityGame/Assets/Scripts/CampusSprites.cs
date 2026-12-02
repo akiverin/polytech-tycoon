@@ -105,7 +105,8 @@ public sealed class CampusActor : MonoBehaviour
     internal CampusJob Job;
     internal int EmployeeId, Building, Floor;
     internal int Profile=-1;
-    internal bool Selectable=true;
+    internal bool Selectable=true,IsEnrolled;
+    internal string WaitingRoom;
     internal Sprite Portrait => Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
         Job==CampusJob.Cook?CampusSprites.Frame(look,0,0):CampusSprites.Portrait(look);
     public bool IsStudent {get;set;} = true;

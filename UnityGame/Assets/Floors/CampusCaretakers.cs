@@ -57,7 +57,7 @@ internal sealed class CampusCaretakers
         float z=building==1 && x<0?.411f*x:0;
         return new Vector3(x,.175f,z+side);
     }
-    static Vector3 Trash(CleaningZone z,int slot){
+    internal static Vector3 Trash(CleaningZone z,int slot){
         float x=z.building==1 && z.floor==7?((slot%6)-2.5f)*.49f:(slot%6-2.5f)*2.12f;
         return Point(z.building,x+(slot<6?.19f:-.19f),slot<6?.27f:-.29f);
     }

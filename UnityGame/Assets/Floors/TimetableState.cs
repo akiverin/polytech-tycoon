@@ -164,6 +164,7 @@ internal sealed partial class AcademicState
         soloNextBell=SoloBell(ReachableBell(soloNextBell,CampusMinute));
         if(CampusMinute<soloNextBell)return false;
         manualRoom=room.id;manualStart=soloNextBell;manualEnd=manualStart+TimetableLessonMinutes;
+        NoteFirstCampusBell(0,manualStart);
         soloNextBell=SoloBell(SlotForArrival(manualEnd));
         Save();return true;
     }
@@ -192,6 +193,7 @@ internal sealed partial class AcademicState
             int group=GroupForRoom(classroom.id);
             if(timetableStart%1440>=GroupEndMinute(group))continue;
             int present=classroom.Enrolment-TransitLateCount(group,timetableStart)*(classroom.lectureHall?2:1);
+            NoteFirstCampusBell(group,timetableStart);
             activeLessons.Add(new CampusLesson{room=classroom.id,teacher=classroom.instructor,attendance=Math.Min(present,classroom.Seats)});
         }
         timetableStage=1;Save();
