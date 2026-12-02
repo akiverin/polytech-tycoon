@@ -361,6 +361,7 @@ internal sealed class CampusProjects : MonoBehaviour
         float minute=(float)(CampusClock.CampusMinutes%1440);
         if(minute<505 || minute>1260)return false;
         if(state.ClassroomCount==0)return true;
+        if(state.TimetableRunning && minute>=AcademicState.GroupEndMinute(0))return true;
         foreach(int start in AcademicState.TimetableStarts)
             if(minute>=start && minute<start+90)return false;
         return true;

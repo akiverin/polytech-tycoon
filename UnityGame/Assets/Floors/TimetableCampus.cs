@@ -4,6 +4,7 @@ using UnityEngine;
 public sealed partial class CampusFloors
 {
     readonly List<CohortJourney> teachingGroups=new();
+    readonly CohortJourney.FloorTraffic hallTraffic=new();
     FloorPlan groupsFloor;
     int rosterRooms=-1;
     string groupsLunch;
@@ -41,7 +42,8 @@ public sealed partial class CampusFloors
         if(current!=null){current.UpdateScheduledSeats(record.Seats);return;}
         var group=new CohortJourney(world,material,floor,room,record,State,false,false,State.GroupForRoom(room.Key));
         teachingGroups.Add(group);
-        if(State.timetableStage==2)group.StartScheduledRest(true);
+        if(State.GroupOffCampus(group.GroupLabelIndex))group.SetOffCampus();
+        else if(State.timetableStage==2)group.StartScheduledRest(true);
         group.Show(group.OnPlan(plan));
     }
 
@@ -71,15 +73,24 @@ public sealed partial class CampusFloors
         ShowScheduledGroups();
     }
 
+    void PrepareHallTraffic()
+    {
+        hallTraffic.Begin();
+        foreach(var group in teachingGroups)
+            group.RegisterTraffic(group.OnPlan(plan)?hallTraffic:null);
+    }
+
     void ShowWaitingGroups()
     {
         SetUpTimetable();
+        PrepareHallTraffic();
         foreach(var group in teachingGroups)group.TickTimetable(Time.deltaTime);
     }
 
     void TickTimetableWorld()
     {
         SetUpTimetable();
+        PrepareHallTraffic();
         float pace=State.timetableStage==1?1f:State.timetableStage==2 &&
             !AcademicState.IsLunchMinute(State.timetableStart+AcademicState.TimetableLessonMinutes)?4.2f:2.9f;
         bool ready=true;
@@ -92,7 +103,10 @@ public sealed partial class CampusFloors
                 State.StartScheduledClass();
                 break;
             case 1:
-                if(CampusClock.CampusMinutes<State.timetableStart+AcademicState.TimetableLessonMinutes)return;
+                if(CampusClock.CampusMinutes<State.timetableStart+AcademicState.TimetableLessonMinutes){
+                    foreach(var cohort in teachingGroups)cohort.TryRestroomVisit();
+                    return;
+                }
                 State.RingScheduledBell();
                 foreach(var cohort in teachingGroups)cohort.StartScheduledRest(false);
                 // Sales are still animated if the player is using a menu or inspecting another floor.

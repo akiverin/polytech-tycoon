@@ -6,11 +6,14 @@ internal sealed partial class CohortJourney
     readonly int group;
     readonly BreakPlace[] places;
     readonly int[] loungeSlot;
-    bool walkingToClass;
+    bool walkingToClass,leavingCampus;
+    int cohortDay;
+
     internal int GroupLabelIndex=>Mathf.Max(0,group);
     internal string GroupName=>"Группа "+(GroupLabelIndex+1).ToString("00");
     internal bool MapPin(Camera camera,out Vector2 pixel,out string label)
     {
+        if(leavingCampus){pixel=default;label=null;return false;}
         bool onBreak=state.timetableStage==2;
         bool atLunch=onBreak && DiningActive;
         string place=onBreak?(atLunch?"Обед":AcademicState.PrimaryClassrooms(room.Key)?"Коворкинг":"Перемена"):room.code;
@@ -33,7 +36,7 @@ internal sealed partial class CohortJourney
     internal bool AllAtDestination {get;private set;}
     internal void UpdateScheduledSeats(int capacity)
     {
-        if(walkingToClass || state.timetableStage==2 || capacity<=seats)return;
+        if(leavingCampus || walkingToClass || state.timetableStage==2 || capacity<=seats)return;
         int previous=seats;seats=capacity;
         for(int i=previous;i<Mathf.Min(seats,students.Length);i++){
             var w=students[i];w.Route(w.Position,(i-previous)*.35f);w.path.Add(HallAtDoor);ToDestination(w,i);
@@ -42,9 +45,13 @@ internal sealed partial class CohortJourney
     }
 
     Vector3 Corner(float lane)=>new Vector3(0,Ground,lane);
-    Vector3 RestNearClass(int index)=>room.IsHall
-        ?AtDoor((index%8-3.5f)*.61f,.22f+(index/8)*.39f)
-        :AtDoor((index%4-1.5f)*.69f,.32f+(index/4)*.43f);
+    Vector3 RestNearClass(int index)
+    {
+        int perSide=room.IsHall?4:2;
+        int spot=index%(2*perSide);
+        float side=spot<perSide?-1:1;
+        return AtDoor(side*(.62f+spot%perSide*.48f),.28f+(index/(2*perSide))*.40f);
+    }
     void LeaveDesk(Walker w,int index)
     {
         if(index<seats){
@@ -54,13 +61,15 @@ internal sealed partial class CohortJourney
             w.path.Add(AtDoor(0,-.17f));
         }
         w.path.Add(HallAtDoor);
+        w.clearByWaypoint=w.path.Count;
+        w.path.Add(HallLane(true));
     }
     void ToLounge(Walker w,int slot)
     {
         w.path.Add(Corner(.19f));w.path.Add(CampusStudios.LoungeEntry(plan));w.path.Add(CampusStudios.LoungeTurn(plan,slot));
         w.path.Add(CampusStudios.LoungeApproach(plan,slot));w.path.Add(CampusStudios.LoungePlace(plan,slot));
         w.finalPose=slot<state.LoungeSeats(plan)?5:4;
-        w.seatFacing=slot<4?Vector3.back:Vector3.forward;
+        w.seatFacing=CampusStudios.LoungeFacing(plan,slot);
     }
     string LoungeActivity(Walker walker,int slot)
     {
@@ -79,15 +88,36 @@ internal sealed partial class CohortJourney
         walkingToClass=true;AllAtDestination=alreadyInRoom;
         if(alreadyInRoom)return;
         for(int i=0;i<students.Length;i++){
-            var w=students[i];w.Route(ArrivalDoor(i),i*.25f);w.actor.gameObject.SetActive(false);
+            var w=students[i];w.Route(ArrivalDoor(i),(i+group%7)*.44f);w.actor.gameObject.SetActive(false);
             w.path.Add(ArrivalHall(i));
             if(room.x<0 || stem)w.path.Add(Corner(-.19f));
             w.path.Add(HallAtDoor);ToDestination(w,i);
         }
     }
 
+    internal void SetOffCampus()
+    {
+        leavingCampus=true;
+        foreach(var w in students)w.Route(w.Position,0,false);
+        AllAtDestination=true;
+    }
+
+    void StartCampusDeparture()
+    {
+        if(leavingCampus)return;
+        leavingCampus=true;
+        walkingToClass=false;AllAtDestination=false;
+        ReleaseRestroom();
+        LeaveForStop();
+    }
+
     internal void StartScheduledRest(bool restoring)
     {
+        if(leavingCampus)return;
+        if(CampusCommute.Minute >= AcademicState.GroupEndMinute(group)){
+            StartCampusDeparture();return;
+        }
+        ReleaseRestroom();
         walkingToClass=false;AllAtDestination=false;
         bool lunchTurn=room.Key==state.campusLunchRoom;
         bool useLounge=AcademicState.PrimaryClassrooms(room.Key);
@@ -102,30 +132,37 @@ internal sealed partial class CohortJourney
                 }
                 continue;
             }
-            w.carrying=false;w.Route(w.Position,i*.27f);
+            w.carrying=false;w.Route(w.Position,ReleaseOrder(i)*.45f);
             LeaveDesk(w,i);
-            if(useLounge && restRank<4){
-                places[i]=BreakPlace.Lounge;loungeSlot[i]=(room.Key==AcademicState.FirstRoom?0:4)+restRank;ToLounge(w,loungeSlot[i]);
+            int loungeShare=(state.LoungeSeats(plan)+1)/2;
+            if(useLounge && restRank<loungeShare){
+                places[i]=BreakPlace.Lounge;loungeSlot[i]=(room.Key==AcademicState.FirstRoom?0:loungeShare)+restRank;
+                ToLounge(w,loungeSlot[i]);
             }else if(useLounge){
                 places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
             }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(i));}
             restRank++;
         }
+        StageRoomExits();
         // A saved break with every receipt collected can still have students resting.
         if(!DiningActive)Change(Phase.Ready);
     }
 
     internal void ExchangeRooms(CampusRoom destination,RoomProgress progress)
     {
+        if(leavingCampus){
+            room=destination;doorSide=CampusFloorMesh.DoorSide(room);seats=progress.Seats;
+            return;
+        }
         // Keep the same people while rotating the four students who get first choice of seats.
         var ordered=new Walker[students.Length];
         for(int i=0;i<students.Length;i++){
             var w=students[i];int next=(i+4)%students.Length;ordered[next]=w;w.carrying=false;
             if(places[i]==BreakPlace.Outside){
-                w.Route(LiftDoor(i),.48f+i*.29f);w.actor.gameObject.SetActive(false);
+                w.Route(LiftDoor(i),.48f+i*.42f);w.actor.gameObject.SetActive(false);
                 w.path.Add(LiftHall(i));w.path.Add(Corner(-.17f));
             }else{
-                w.Route(w.Position,i*.30f);
+                w.Route(w.Position,i*.43f);
                 if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
             }
         }
@@ -140,12 +177,23 @@ internal sealed partial class CohortJourney
     internal void TickTimetable(float dt)
     {
         animation+=dt;
+        if(cohortDay!=CampusClock.DayIndex){
+            if(leavingCampus){leavingCampus=false;FirstWalk(false);}
+            cohortDay=CampusClock.DayIndex;
+        }
+        if(state.timetableEnabled && CampusCommute.Minute>=AcademicState.GroupEndMinute(group) &&
+            (!state.IsRoomTeaching(room.Key) || CampusClock.CampusMinutes>=state.timetableStart+AcademicState.TimetableLessonMinutes))
+            StartCampusDeparture();
+        if(leavingCampus && AllAtDestination)return;
         if(DiningActive)TickLunch(dt);
         bool done=true;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
-            if(state.timetableStage!=2 && WaitAtCampusGate(w,i,true))continue;
-            if(w.visible && !w.actor.gameObject.activeSelf && w.delay<=0)w.actor.gameObject.SetActive(true);
+            if(!leavingCampus && state.timetableStage!=2 && WaitAtCampusGate(w,i,true))continue;
+            if(w.visible && !w.actor.gameObject.activeSelf && w.delay<=0){
+                if(w.traffic!=null && !w.traffic.Admit(w)){done=false;continue;}
+                w.actor.gameObject.SetActive(true);
+            }
             bool arrived;
             if(DiningActive){
                 if(lunchSteps[i]!=LunchStep.Away){w.actor.Activity=GroupName+" · "+w.actor.Activity;done=false;continue;}
@@ -153,7 +201,9 @@ internal sealed partial class CohortJourney
             }else arrived=w.Step(dt,world.Cam,animation+i*.31f);
             done &= arrived;
             string detail;
-            if(state.timetableStage==2){
+            if(leavingCampus)detail="Выходит после последней пары";
+            else if(restroomStudent==i)detail=RestroomActivity(arrived);
+            else if(state.timetableStage==2){
                 if(places[i]==BreakPlace.Lounge)detail=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
                 else if(places[i]==BreakPlace.Outside)detail="Выходит на прогулку";
                 else detail="Отдыхает после обеда";

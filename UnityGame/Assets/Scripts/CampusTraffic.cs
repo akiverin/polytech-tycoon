@@ -48,6 +48,12 @@ internal sealed class CampusTraffic : MonoBehaviour
     static bool IsTram(int line)=>(line&1)!=0;
     internal static bool Runs(int stage,int line)=>stage>=(IsTram(line)?3:2);
     internal static int RideStart(bool morning,int cohort)=>Arrival[Line(cohort)]+(morning?0:720);
+    internal static int NextRideStart(int cohort,float ready)
+    {
+        int first=Arrival[Line(cohort)];
+        int arrival=first+Mathf.FloorToInt((ready-first)/60f)*60;
+        return ready<=arrival+DwellMinutes-1.6f?arrival:arrival+60;
+    }
     static float LocalMinute=>(float)(CampusClock.CampusMinutes%1440);
     static float Platform(int line)=>Direction(line)*(IsTram(line)?2.44f:4.98f);
     static float DoorZ(bool tram)=>tram?0:(4.15f-.23f)/12f;
@@ -60,10 +66,12 @@ internal sealed class CampusTraffic : MonoBehaviour
         return DoorPoint(line)-Direction(line)*Right*.65f;
     }
 
-    internal static Vector3 CarriedPoint(bool morning,int cohort,int seat)
+    internal static Vector3 CarriedPoint(bool morning,int cohort,int seat,int pickup=-1)
     {
         int line=Line(cohort);
-        Transform hull=instance?instance.fleet[line]?.hull:null;
+        int visit=(pickup<0?RideStart(morning,cohort):pickup)-Arrival[line];
+        int fleetIndex=line+((visit/60)&1)*4;
+        Transform hull=instance?instance.fleet[fleetIndex]?.hull:null;
         return hull?hull.TransformPoint(new Vector3(-.27f,.47f,(seat%4-1.5f)*.49f)):
             InteriorPoint(morning,cohort);
     }
@@ -77,11 +85,11 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal static Vector3 CrossingPoint(bool morning,int cohort)=>Road(Crosswalk,Platform(Line(cohort)),.18f);
     internal static Vector3 PathPoint(float z)=>Road(z,5.48f,.18f);
     internal static Vector3 WalkPoint(bool morning,int cohort)=>new Vector3(-15.3f,.17f,-2.68f);
-    internal static bool TryRide(bool morning,int cohort,out Vector3 door,out float openProgress)
+    internal static bool TryRide(bool morning,int cohort,out Vector3 door,out float openProgress,int pickup=-1)
     {
         int line=Line(cohort);
         door=DoorPoint(line);
-        float age=LocalMinute-RideStart(morning,cohort);
+        float age=LocalMinute-(pickup<0?RideStart(morning,cohort):pickup);
         bool dwelling=instance && Runs(instance.state?.TransitToday??0,line) && age>=0 && age<DwellMinutes;
         openProgress=dwelling?DoorOpening(age,DwellMinutes):0;
         return dwelling;

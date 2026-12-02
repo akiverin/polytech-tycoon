@@ -3,10 +3,9 @@ using UnityEngine;
 internal sealed partial class CohortJourney
 {
     enum LunchStep { Away, WalkIn, Queue, AtTill, EatRoute, Eating, ReturnTray, Out }
-    readonly LunchStep[] lunchSteps=new LunchStep[AcademicState.GroupSize];
-    readonly int[] queueSlot=new int[AcademicState.GroupSize], seatSlot=new int[AcademicState.GroupSize];
-    readonly int[] firstQueuePoint=new int[AcademicState.GroupSize];
-    readonly float[] lunchTimer=new float[AcademicState.GroupSize];
+    readonly LunchStep[] lunchSteps;
+    readonly int[] queueSlot, seatSlot, firstQueuePoint;
+    readonly float[] lunchTimer;
     CampusRoom cafeteria;
     RoomProgress kitchen;
     int sitting,waiting,walkingIn,visitingMask,session;
@@ -49,9 +48,8 @@ internal sealed partial class CohortJourney
                 w.Route(LiftDoor(i),0,false);lunchSteps[i]=LunchStep.Out;continue;
             }
             int seat=i-first;
-            w.Route(w.Position,seat*.32f);
-            w.path.Add(BehindChair(seat,false));w.path.Add(BehindChair(seat,true));
-            w.path.Add(AtDoor(0,-.17f));w.path.Add(HallAtDoor);
+            w.Route(w.Position,ReleaseOrder(seat)*.46f);
+            LeaveDesk(w,seat);
             if(room.x>0)w.path.Add(new Vector3(0,Ground,0));
             w.path.Add(CafeteriaDoor(.36f));w.path.Add(CafeteriaDoor(-.20f));
             // Enter behind the last place in the serpentine, keeping the route out of line.
@@ -61,6 +59,7 @@ internal sealed partial class CohortJourney
             for(int q=7;q>=queueSlot[i];q--)w.path.Add(CampusFloorMesh.DiningQueue(cafeteria,q));
             lunchSteps[i]=LunchStep.WalkIn;
         }
+        if(group<0)StageRoomExits();
         return true;
     }
 

@@ -292,8 +292,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         }
         if(minute>=1169 && minute<1182 && commuteOutDay!=day){
             commuteOutDay=day;
-            if(State.timetableEnabled)foreach(var group in teachingGroups)group.LeaveForStop();
-            else if(lesson==null)journey?.LeaveForStop();
+            if(!State.timetableEnabled && lesson==null)journey?.LeaveForStop();
         }
     }
 
