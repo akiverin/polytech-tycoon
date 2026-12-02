@@ -8,7 +8,7 @@ internal sealed partial class CohortJourney
     {
         public CampusActor actor;
         public readonly List<Vector3> path = new List<Vector3>(10);
-        public int next, finalPose, arrivalIndex;
+        public int next, finalPose, arrivalIndex, galleryStart;
         public float delay;
         float blockedFor;
         Vector3 routeOrigin;
@@ -26,7 +26,7 @@ internal sealed partial class CohortJourney
                 (Position-origin).sqrMagnitude<.0005f;
             waitingFacing=seatFacing;
             routeOrigin=origin;blockedFor=0;
-            aheadAtDoor=null;clearByWaypoint=0;
+            aheadAtDoor=null;clearByWaypoint=0;galleryStart=-1;
             actor.transform.position=origin; visible=show;
             actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
         }

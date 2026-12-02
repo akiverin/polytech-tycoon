@@ -198,6 +198,14 @@ internal sealed partial class CampusFloorMesh
         return offset >= 0 ? -1 : 1;
     }
 
+    internal static Vector3 CorridorAt(FloorPlan plan,float x,float lane,float y=.17f)
+    {
+        if(plan.building!=1 || x>=0)return new Vector3(x,y,lane);
+        var wing=plan.slabs[0];
+        var axis=wing.Rotation*Vector3.right;
+        return new Vector3(x,y,wing.z+(x-wing.x)*axis.z/axis.x+lane);
+    }
+
     enum Studio { Seminar, Computing, Print, Design, Broadcast, Engineering }
     static readonly string[] Titles = {
         "Семинарная аудитория", "Компьютерный класс", "Мастерская печати",

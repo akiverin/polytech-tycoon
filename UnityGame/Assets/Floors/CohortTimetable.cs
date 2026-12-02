@@ -2,7 +2,7 @@ using UnityEngine;
 
 internal sealed partial class CohortJourney
 {
-    enum BreakPlace { Hall, Lounge, Outside, Seat }
+    enum BreakPlace { Hall, Lounge, Outside, Seat, Gallery }
     readonly int group;
     readonly BreakPlace[] places;
     readonly int[] loungeSlot;
@@ -150,6 +150,9 @@ internal sealed partial class CohortJourney
             if(useLounge && restRank<loungeShare){
                 places[i]=BreakPlace.Lounge;loungeSlot[i]=(room.Key==AcademicState.FirstRoom?0:loungeShare)+restRank;
                 ToLounge(w,loungeSlot[i]);
+            }else if(WalksGallery(i)){
+                places[i]=BreakPlace.Gallery;
+                ToGallery(w,i);
             }else if(useLounge){
                 places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
             }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(room.IsHall?ReleaseOrder(i):i));}
@@ -177,6 +180,8 @@ internal sealed partial class CohortJourney
             if(places[i]==BreakPlace.Outside){
                 w.Route(LiftDoor(i),.48f+i*.42f);w.actor.gameObject.SetActive(false);
                 w.path.Add(LiftHall(i));w.path.Add(Corner(-.17f));
+            }else if(places[i]==BreakPlace.Gallery){
+                FromGallery(w,i*.43f);
             }else{
                 w.Route(w.Position,i*.43f);
                 if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
@@ -197,7 +202,10 @@ internal sealed partial class CohortJourney
         for(int i=0;i<students.Length;i++){
             if(places[i]==BreakPlace.Seat)continue;
             var walker=students[i];
-            if(CampusFloorMesh.Contains(room,walker.Position)){
+            if(places[i]==BreakPlace.Gallery){
+                FromGallery(walker,0);
+                ToDestination(walker,i);
+            }else if(CampusFloorMesh.Contains(room,walker.Position)){
                 var previous=walker.path.GetRange(0,walker.next);
                 walker.Route(walker.Position,0,true,5);
                 for(int point=previous.Count-1;point>=0;point--)walker.path.Add(previous[point]);
@@ -257,6 +265,7 @@ internal sealed partial class CohortJourney
             else if(restroomStudent==i)detail=RestroomActivity(arrived);
             else if(state.timetableStage==2){
                 if(places[i]==BreakPlace.Lounge)detail=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
+                else if(places[i]==BreakPlace.Gallery)detail=arrived?"Осматривает учебное крыло":"Гуляет по корпусу";
                 else if(places[i]==BreakPlace.Outside)detail="Выходит на прогулку";
                 else if(places[i]==BreakPlace.Seat)detail="Остался в аудитории";
                 else detail="Отдыхает в коридоре";
@@ -267,5 +276,47 @@ internal sealed partial class CohortJourney
         }
         AllAtDestination=done;
         if(done && state.timetableStage!=2)walkingToClass=false;
+    }
+
+    bool WalksGallery(int index)
+    {
+        int pick=(GroupLabelIndex+state.timetableRound)%4;
+        bool lunch=AcademicState.IsLunchMinute(state.timetableStart+AcademicState.TimetableLessonMinutes);
+        return index==pick || lunch && index==pick+4;
+    }
+
+    void ToGallery(Walker walker,int index)
+    {
+        int seed=GroupLabelIndex*3+index+state.timetableRound;
+        walker.galleryStart=walker.path.Count-1;
+        bool toStem=plan.building==2 && !stem && seed%3==0;
+        bool towardWest=stem?seed%2==0:room.x>0;
+        float lane=towardWest?.24f:-.23f;
+        if(stem){
+            walker.path.Add(new Vector3(lane,Ground,room.z));
+            walker.path.Add(CampusFloorMesh.CorridorAt(plan,0,lane));
+        }else{
+            walker.path.Add(CampusFloorMesh.CorridorAt(plan,HallLane(true).x,lane));
+            walker.path.Add(CampusFloorMesh.CorridorAt(plan,0,lane));
+        }
+        float distance=7.15f+(seed%7)*.69f;
+        if(towardWest && plan.building==1 && plan.level==3)distance=Mathf.Min(8.15f,distance);
+        var point=toStem?new Vector3(.26f,Ground,-distance):CampusFloorMesh.CorridorAt(plan,towardWest?-distance:distance,lane);
+        walker.path.Add(point);
+        walker.path.Add(point+(toStem?Vector3.right:Vector3.forward)*.28f);
+    }
+
+    static void FromGallery(Walker walker,float wait)
+    {
+        int start=walker.galleryStart,progress=walker.next;
+        var old=walker.path.ToArray();
+        walker.Route(walker.Position,wait);
+        // A bell can ring before the walk has ended. Reverse the stretch already
+        // walked, or finish getting out through the door before turning back.
+        if(progress<=start){
+            for(int i=progress;i<=start;i++)walker.path.Add(old[i]);
+        }else{
+            for(int i=progress-1;i>=start;i--)walker.path.Add(old[i]);
+        }
     }
 }
