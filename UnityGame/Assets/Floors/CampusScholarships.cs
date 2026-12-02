@@ -27,8 +27,8 @@ internal sealed partial class AcademicState
     internal static int ScholarshipMonthOfYear(int month)=>(month-1)%ScholarshipMonthsPerYear+1;
     internal static int ScholarshipYearOf(int month)=>(month-1)/ScholarshipMonthsPerYear+1;
     internal int ScholarshipMonth=>ScholarshipMonthAt(ScholarshipCalendarDay);
-    internal int NextScholarshipDay=>ScholarshipMonth*ScholarshipDaysPerMonth+1;
-    internal int NextScholarshipRefundDay=>ScholarshipYearOf(ScholarshipMonth)*ScholarshipMonthsPerYear*ScholarshipDaysPerMonth+1;
+    internal long NextScholarshipDay=>ScholarshipMonth*(long)ScholarshipDaysPerMonth+1;
+    internal long NextScholarshipRefundDay=>ScholarshipYearOf(ScholarshipMonth)*(long)ScholarshipMonthsPerYear*ScholarshipDaysPerMonth+1;
     internal int ScholarshipPlan=>Math.Clamp(scholarshipPlan,0,ScholarshipPlanCount-1);
     internal long TotalScholarshipReceivable=>scholarshipReceivable+scholarshipMaturedRefund;
     internal int ScholarshipRate(int plan)=>CampusEconomy.Data.scholarshipRate[plan];

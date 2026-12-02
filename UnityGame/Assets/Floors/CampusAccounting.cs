@@ -7,22 +7,44 @@ public sealed partial class CampusFloors
         AccountingIssue=new Color32(140,67,48,255), AccountingIssueFill=new Color32(252,228,203,255);
     bool financeScholarships;
     int reportBack;
+    GUISkin deskScrollSkin;
 
     float FinanceContentHeight=>financeScholarships?592+43*Mathf.Max(1,State.scholarshipStatements?.Count??0):570;
     static string Rubles(long amount)=>Money(amount)+" ₽";
 
-    void DrawFinances(float w)
+    GUISkin DeskScrollSkin(GUISkin original)
     {
-        float half=(w-8)*.5f;
-        if(AccountingTab(new Rect(0,0,half,39),"Ведомость",CampusIcon.Wallet,!financeScholarships)){
+        if(deskScrollSkin)return deskScrollSkin;
+        deskScrollSkin=Instantiate(original);
+        deskScrollSkin.hideFlags=HideFlags.HideAndDontSave;
+        SetScrollColor(deskScrollSkin.verticalScrollbar,AccountingMuted);
+        SetScrollColor(deskScrollSkin.verticalScrollbarThumb,AccountingTeal);
+        return deskScrollSkin;
+    }
+
+    static void SetScrollColor(GUIStyle style,Color color)
+    {
+        var pixel=new Texture2D(1,1,TextureFormat.RGBA32,false){hideFlags=HideFlags.HideAndDontSave};
+        pixel.SetPixel(0,0,color);pixel.Apply(false,true);
+        style.fixedWidth=10;
+        style.border=new RectOffset();style.margin=new RectOffset();
+        style.normal.background=style.hover.background=style.active.background=style.focused.background=pixel;
+    }
+
+    void DrawFinanceTabs(Rect row)
+    {
+        float half=(row.width-8)*.5f;
+        if(AccountingTab(new Rect(row.x,row.y,half,row.height),"Ведомость",CampusIcon.Wallet,!financeScholarships)){
             financeScholarships=false;guideScroll=Vector2.zero;
         }
-        if(AccountingTab(new Rect(half+8,0,half,39),"Стипендии",CampusIcon.Calendar,financeScholarships)){
+        if(AccountingTab(new Rect(row.x+half+8,row.y,half,row.height),"Стипендии",CampusIcon.Calendar,financeScholarships)){
             financeScholarships=true;guideScroll=Vector2.zero;
         }
-        GUI.BeginGroup(new Rect(0,48,w,FinanceContentHeight-48));
+    }
+
+    void DrawFinances(float w)
+    {
         if(financeScholarships)DrawScholarships(w);else DrawDailyLedger(w);
-        GUI.EndGroup();
     }
 
     bool AccountingTab(Rect r,string title,CampusIcon icon,bool active)

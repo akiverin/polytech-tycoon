@@ -399,7 +399,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
         Skin();
-        scale=FloorGuiScale;
+        scale=RankingVisible?Mathf.Min(FloorGuiScale,CampusOptions.InterfaceScale*1.14f):FloorGuiScale;
         var matrix=GUI.matrix;var tint=GUI.color;var depth=GUI.depth;
         GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(scale,scale,1));
         GUI.color=Color.white;
@@ -449,13 +449,19 @@ public sealed partial class CampusFloors : MonoBehaviour
         DeskSection(new Rect(9+tw*3,72,tw-2,43),DeskTab.Finance,"Бухгалтерия",CampusIcon.Wallet,CampusPalette.Sun);
         var view=new Rect(11,121,w-22,h-130);
         float ch=contentHeight;
-        float cw=view.width-(ch>view.height?18:0);
+        if(desk==DeskTab.Finance){
+            DrawFinanceTabs(new Rect(view.x,view.y,view.width,39));
+            view.y+=48;view.height-=48;ch=FinanceContentHeight-48;
+        }
+        float cw=view.width-(ch>view.height?14:0);
+        var original=GUI.skin;
+        GUI.skin=DeskScrollSkin(original);
         guideScroll=GUI.BeginScrollView(view,guideScroll,new Rect(0,0,cw,ch),false,false);
         if(desk==DeskTab.League)DrawLeague(cw);
         else if(desk==DeskTab.Guide)DrawGuide(cw);
         else if(desk==DeskTab.Finance)DrawFinances(cw);
         else DrawStaff(cw);
-        GUI.EndScrollView();GUI.EndGroup();
+        GUI.EndScrollView();GUI.skin=original;GUI.EndGroup();
     }
 
     void DeskSection(Rect r,DeskTab tab,string title,CampusIcon icon,Color accent)
