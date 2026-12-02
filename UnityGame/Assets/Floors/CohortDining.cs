@@ -19,7 +19,12 @@ internal sealed partial class CohortJourney
     {
         cafeteria=System.Array.Find(plan.rooms,r=>r.kind=="canteen" && r.Key==state.diningRoom);
         kitchen=cafeteria==null?null:state.Get(cafeteria.Key);
-        if(kitchen==null)return false;
+        if(kitchen==null){
+            // A legacy reassignment can leave a meal reservation on another floor.
+            // There is no counter here to issue the pending receipts.
+            state.EndDining(state.diningSession);
+            return false;
+        }
         session=state.diningSession;
         visitingMask=state.diningMask;
         sitting=waiting=walkingIn=0;
@@ -36,7 +41,7 @@ internal sealed partial class CohortJourney
             if((visitingMask&(1<<i))==0){
                 if(group<0 && (state.legacyRestMask&(1<<i))!=0){
                     w.Route(w.Position,(i-first)*.3f);LeaveDesk(w,i-first);
-                    loungeSlot[i]=restOrder++;ToLounge(w,loungeSlot[i]);lunchTimer[i]=4.0f;
+                    places[i]=BreakPlace.Lounge;loungeSlot[i]=restOrder++;ToLounge(w,loungeSlot[i]);lunchTimer[i]=4.0f;
                 }
                 continue;
             }
@@ -57,6 +62,28 @@ internal sealed partial class CohortJourney
             lunchSteps[i]=LunchStep.WalkIn;
         }
         return true;
+    }
+
+    internal void ReturnForBell()
+    {
+        if(!DiningActive || group>=0)return;
+        // Already-issued meals have receipts. Students still waiting leave without a charge.
+        LastLunch="Перемена: "+DiningTakings;
+        state.EndDining(session);
+        Change(Phase.Filling);
+        for(int i=0;i<students.Length;i++){
+            var w=students[i];
+            bool returning=w.visible;
+            var from=returning?w.Position:LiftDoor(i);
+            w.carrying=false;
+            w.Route(from,i*.08f,i>=attended);
+            if(i<attended)continue;
+            if(!returning)w.path.Add(LiftHall(i));
+            else if(lunchSteps[i]!=LunchStep.Away){
+                w.path.Add(CafeteriaDoor(0));w.path.Add(CafeteriaDoor(.35f));
+            }else if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
+            w.path.Add(HallAtDoor);ToDestination(w,i);
+        }
     }
 
     Vector3 CafeteriaDoor(float outside)=>cafeteria.Local(cafeteria.width*.5f+outside,Ground,0);

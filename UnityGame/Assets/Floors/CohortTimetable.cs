@@ -111,7 +111,7 @@ internal sealed partial class CohortJourney
         // Keep the same people while rotating the four students who get first choice of seats.
         var ordered=new Walker[students.Length];
         for(int i=0;i<students.Length;i++){
-            var w=students[i];int next=(i+4)%students.Length;ordered[next]=w;
+            var w=students[i];int next=(i+4)%students.Length;ordered[next]=w;w.carrying=false;
             if(places[i]==BreakPlace.Outside){
                 w.Route(LiftDoor(i),.48f+i*.29f);w.actor.gameObject.SetActive(false);
                 w.path.Add(LiftHall(i));w.path.Add(Corner(-.17f));

@@ -21,7 +21,6 @@ public sealed partial class CampusFloors : MonoBehaviour
     bool possibleTap, seenFirstArrival;
     string notice="";
     RoomProgress lesson;
-    float nextAutoLesson;
     GUIStyle text, bold;
     static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
@@ -44,6 +43,20 @@ public sealed partial class CampusFloors : MonoBehaviour
     float Width => Screen.width / scale;
     float Height => Screen.height / scale;
     static string Money(long n) => n.ToString("N0",Russian);
+
+    internal void DrawTreasuryAmount(Rect funds)
+    {
+        bool recent=Time.unscaledTime<State.receiptUntil && State.receiptSum>0;
+        var body=new Rect(funds.x+16,funds.y+1,funds.width-17,recent?funds.height*.55f:funds.height-2);
+        string balance=Money(State.money)+" ₽";
+        CampusUI.Label(body,balance,balance.Length>12?11:13,CampusUI.Ink,true,TextAnchor.MiddleCenter);
+        if(!recent)return;
+        string source=State.receiptSource switch {
+            CashLine.Tuition=>"пары",CashLine.Meals=>"обед",CashLine.Marina=>"рейс",_=>"грант"
+        };
+        var receipt=new Rect(funds.x+5,body.yMax-1,funds.width-9,funds.yMax-body.yMax-1);
+        CampusUI.Label(receipt,"+"+Money(State.receiptSum)+" ₽ · "+source,10,CampusUI.Ink,true,TextAnchor.MiddleRight);
+    }
 
     void PrepareFloorResources()
     {
@@ -147,7 +160,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(string.IsNullOrEmpty(State.assigned) || journey!=null && journey.RoomId==State.assigned)return;
         // A reassignment in the rectory also takes effect while looking at the pond or another floor.
-        if(journey!=null){journey.Dispose();journey=null;nextAutoLesson=0;}
+        if(journey!=null){journey.Dispose();journey=null;}
         var record=State.Get(State.assigned);
         if(record==null || (!State.CanAutoTeach(record) && State.diningMask==0 && State.legacyRestMask==0 && string.IsNullOrEmpty(State.manualRoom)))return;
         PrepareFloorResources();
@@ -161,16 +174,20 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void TickAcademicDay()
     {
-        if(!State.timetableEnabled && !State.timetableEverStarted && lesson==null && State.TimetableRequirement.Length==0 && State.StartTimetable()){
+        if(!State.timetableEnabled && lesson==null && State.StartTimetable()){
             if(journey!=null){journey.Dispose();journey=null;}
             if(IsInside)Rebuild();
         }
         if(State.timetableEnabled){TickTimetableWorld();return;}
         ResumeUnattendedCampus();
+        State.PrepareSoloBell();
         if(lesson==null && !string.IsNullOrEmpty(State.manualRoom))lesson=State.Get(State.manualRoom);
         if(journey!=null){
             bool lunchWasOpen=journey.DiningActive;
-            journey.Tick(Time.deltaTime);
+            float pace=lunchWasOpen?(AcademicState.IsLunchMinute(State.manualEnd)?2.9f:4.2f):1f;
+            journey.Tick(Time.deltaTime*pace);
+            if(journey.DiningActive && State.soloNextBell>0 && CampusClock.CampusMinutes>=State.soloNextBell)
+                journey.ReturnForBell();
             if(lunchWasOpen && !journey.DiningActive && IsInside && journey.OnPlan(plan)){
                 notice=journey.LastLunch;noticeUntil=Time.unscaledTime+4f;
             }
@@ -185,15 +202,10 @@ public sealed partial class CampusFloors : MonoBehaviour
                 notice+="   ·   Откройте столовую к перемене";
             noticeUntil=Time.unscaledTime+4.5f;
             if(IsInside)Rebuild();
-            nextAutoLesson=Time.unscaledTime+2;
         }
         if(lesson!=null || journey==null || !journey.Settled)return;
         var active=State.Get(journey.RoomId);
-        if(active==null || active.id!=State.assigned || !State.CanAutoTeach(active)){
-            nextAutoLesson=0;return;
-        }
-        if(nextAutoLesson==0)nextAutoLesson=Time.unscaledTime+2;
-        if(Time.unscaledTime<nextAutoLesson)return;
+        if(!State.CanAutoTeach(active))return;
         BeginManualLesson(active);
     }
 
@@ -351,8 +363,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             Label(new Rect(card.x+10,card.y+22,card.width-20,15),"Ур. "+State.Level+"   ·   "+State.Rank+" место",11,false,false,new Color32(236,212,169,255));
             if(GUI.Button(card,GUIContent.none,GUIStyle.none)){ToggleRanking();return;}
             var funds=new Rect(available-fundWidth-2,9,fundWidth,34);Plate(funds,CampusPalette.Sun);CampusPalette.Coin(new Rect(funds.x-3,funds.y+6,21,21));
-            string amount=Money(Balance)+" ₽";
-            Label(new Rect(funds.x+16,funds.y,funds.width-17,funds.height),amount,amount.Length>12?11:13,true,true);
+            DrawTreasuryAmount(funds);
             if(GUI.Button(funds,GUIContent.none,GUIStyle.none)){OpenFinances();return;}
             if(!string.IsNullOrEmpty(notice) && Time.unscaledTime<noticeUntil)
             {

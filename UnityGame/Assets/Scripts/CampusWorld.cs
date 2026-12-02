@@ -151,7 +151,7 @@ public sealed class CampusWorld : MonoBehaviour
         var funds=new Rect(w-177,11,122,36);
         CampusPalette.Tile(funds,CampusPalette.Sun);CampusPalette.Coin(new Rect(funds.x-5,funds.y+6,23,23));
         if(GUI.Button(funds,GUIContent.none,GUIStyle.none))floors.OpenFinances();
-        CampusUI.Label(new Rect(funds.x+17,funds.y,funds.width-17,funds.height),floors.Treasury.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽",13,CampusUI.Ink,true,TextAnchor.MiddleCenter);
+        floors.DrawTreasuryAmount(funds);
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
             Pin(new Vector3(-.6f,9.85f,4),"I  ·  Корпус",1,88,s);
             Pin(new Vector3(-2,5.1f,20),"II  ·  Корпус",2,92,s);

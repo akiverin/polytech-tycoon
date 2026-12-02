@@ -16,6 +16,10 @@ internal sealed partial class AcademicState
 {
     public List<CampusDay> ledger = new List<CampusDay>();
     public long unpaidPayroll;
+    [NonSerialized] internal int receiptFrame=-1;
+    [NonSerialized] internal long receiptSum;
+    [NonSerialized] internal CashLine receiptSource;
+    [NonSerialized] internal float receiptUntil;
     public int FacultyPayroll {
         get { int total=0;foreach(var teacher in staff)total+=DailySalary(teacher.faculty);return total; }
     }
@@ -80,6 +84,9 @@ internal sealed partial class AcademicState
         }
         if(line!=CashLine.Grant)earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
         money+=accepted;PayOwedWages();
+        if(receiptFrame!=UnityEngine.Time.frameCount || receiptSource!=line)receiptSum=0;
+        receiptSum+=accepted;
+        receiptFrame=UnityEngine.Time.frameCount;receiptSource=line;receiptUntil=UnityEngine.Time.unscaledTime+4f;
     }
     bool Spend(CashLine line,int cost)
     {

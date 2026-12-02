@@ -12,7 +12,7 @@ public sealed partial class CampusFloors
         if(!CanPauseTimetable)return false;
         State.PauseGroups();
         if(teachingGroups!=null)foreach(var cohort in teachingGroups)cohort.Dispose();
-        teachingGroups=null;nextAutoLesson=0;
+        teachingGroups=null;
         if(IsInside)Rebuild();
         return true;
     }
@@ -20,14 +20,14 @@ public sealed partial class CampusFloors
     void BeginManualLesson(RoomProgress room)
     {
         if(lesson!=null || journey==null || !journey.Settled || journey.RoomId!=room.id || !State.AcceptManualClass(room))return;
-        lesson=room;nextAutoLesson=0;
+        lesson=room;
         if(IsInside && journey.OnPlan(plan))CampusSound.Play("bell");
     }
     public bool EnrolSecondGroup()
     {
         if(lesson!=null || !State.StartTimetable())return false;
         if(journey!=null){journey.Dispose();journey=null;}
-        nextAutoLesson=0;OpenScheduledFloor();return true;
+        OpenScheduledFloor();return true;
     }
     public void OpenScheduledFloor()
     {
@@ -71,13 +71,15 @@ public sealed partial class CampusFloors
     {
         SetUpTimetable();
         if(teachingGroups==null)return;
-        // Routes play at campus-map scale. A thirty-minute recess is just under thirteen real seconds.
-        float delta=Time.deltaTime*(State.timetableStage==1?1f:2.9f);
+        // Ten campus minutes give students about seven seconds to cross the floor.
+        float pace=State.timetableStage==1?1f:State.timetableStage==2 &&
+            !AcademicState.IsLunchMinute(State.timetableStart+AcademicState.TimetableLessonMinutes)?4.2f:2.9f;
+        float delta=Time.deltaTime*pace;
         foreach(var cohort in teachingGroups)cohort.TickTimetable(delta);
         bool ready=teachingGroups[0].AllAtDestination && teachingGroups[1].AllAtDestination;
         switch(State.timetableStage){
             case 0:
-                if(ready)State.StartScheduledClass();
+                State.StartScheduledClass();
                 break;
             case 1:
                 if(CampusClock.CampusMinutes<State.timetableStart+AcademicState.TimetableLessonMinutes)return;
@@ -86,7 +88,7 @@ public sealed partial class CampusFloors
                 if(IsTeachingFloor)CampusSound.Play("bell");
                 break;
             case 2:
-                if(!ready || !State.AdvanceTimetable())return;
+                if(!State.AdvanceTimetable(ready))return;
                 for(int i=0;i<teachingGroups.Length;i++)teachingGroups[i].ExchangeRooms(ScheduledRoom(i),State.TimetableClass(i));
                 if(IsTeachingFloor)CampusSound.Play("bell");
                 break;

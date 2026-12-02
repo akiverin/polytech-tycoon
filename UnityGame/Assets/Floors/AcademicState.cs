@@ -162,13 +162,28 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             if(parts?.Length>=2 && int.TryParse(parts[0],out int b) && int.TryParse(parts[1],out int f) && b>=1 && b<=2 && f>=1 && f<=(b==1?8:4))ownedFloors|=FloorBit(b,f);
         }
     }
-    public void FillTeachingPosts(){
-        foreach(string key in new[]{FirstRoom,SecondRoom}){
-            var room=Get(key);if(room==null || Teacher(room.instructor)!=null)continue;
-            var free=staff.Find(t=>!rooms.Exists(r=>r.instructor==t.faculty));
-            if(free!=null)room.instructor=free.faculty;
+    public void FillTeachingPosts()
+    {
+        // Old prototype saves sometimes assigned the same teacher to several rooms.
+        // Preserve the class already in progress, then the two first-year classrooms.
+        var order=new List<RoomProgress>();
+        void Prioritize(RoomProgress room){
+            if(room!=null && room.kind=="class" && !order.Contains(room))order.Add(room);
         }
-        if(string.IsNullOrEmpty(assigned) && Get(FirstRoom)?.instructor>=0)assigned=FirstRoom;
+        Prioritize(Get(manualRoom));Prioritize(Get(FirstRoom));Prioritize(Get(SecondRoom));
+        foreach(var room in rooms)Prioritize(room);
+        var occupied=new HashSet<int>();
+        foreach(var room in order)
+            if(Teacher(room.instructor)==null || !occupied.Add(room.instructor))room.instructor=-1;
+        foreach(var room in order){
+            if(room.instructor>=0)continue;
+            var free=staff.Find(t=>!occupied.Contains(t.faculty));
+            if(free==null)break;
+            room.instructor=free.faculty;
+            occupied.Add(free.faculty);
+        }
+        var active=Get(assigned);
+        if(active==null || Teacher(active.instructor)==null)assigned=order.Find(r=>r.instructor>=0)?.id;
     }
     public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
 
@@ -235,7 +250,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public void EndDining(int session)
     {
         if(session!=diningSession || (diningMask==0 && legacyRestMask==0))return;
-        pendingMeals=0;diningMask=0;legacyRestMask=0;diningRevenue=0;diningServed=0;diningRoom="";Save();
+        ClearDining();Save();
+    }
+    void ClearDining()
+    {
+        pendingMeals=0;diningMask=0;legacyRestMask=0;diningRevenue=0;diningServed=0;diningRoom="";
     }
 
     public int OpenPrice(FloorPlan plan, CampusRoom room)
@@ -320,22 +339,24 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public string AssignmentHold(RoomProgress target,int instructor)
     {
-        if(!string.IsNullOrEmpty(manualRoom))return "Назначение доступно после звонка в "+SlotTime(manualEnd);
-        if(diningMask!=0 || legacyRestMask!=0)return "Дождитесь окончания перемены";
-        if(!timetableEnabled)return "";
-        var current=rooms.Find(r=>r.instructor==instructor);
-        if(current!=target && ScheduledRoom(current))return "Для перевода педагога приостановите расписание";
-        if(ScheduledRoom(target) && timetableStage!=0)return "Педагога можно сменить во время сбора";
+        var current=rooms.Find(r=>r.kind=="class" && r.instructor==instructor);
+        if(current==target)return "";
+        if(!string.IsNullOrEmpty(manualRoom) && (current?.id==manualRoom || target?.id==manualRoom))
+            return "После пары в "+SlotTime(manualEnd);
+        if(timetableEnabled && timetableStage==1 && (ScheduledRoom(current) || ScheduledRoom(target)))
+            return "После пары в "+SlotTime(timetableStart+TimetableLessonMinutes);
+        if(timetableEnabled && ScheduledRoom(current) && target?.instructor<0)
+            return "Сначала наймите педагога на замену";
         return "";
     }
 
     public void Assign(RoomProgress room, int instructor)
     {
-        if (room==null || room.kind!="class" || Teacher(instructor)==null || AssignmentHold(room,instructor).Length!=0) return;
-        foreach (var other in rooms)
-            if (other.instructor == instructor) other.instructor = -1;
-        room.instructor = instructor;
-        if(!timetableEnabled)assigned=room.id;
+        if(room==null || room.kind!="class" || Teacher(instructor)==null || AssignmentHold(room,instructor).Length!=0)return;
+        var previous=rooms.Find(r=>r.kind=="class" && r.instructor==instructor);
+        if(previous!=null && previous!=room)previous.instructor=room.instructor;
+        room.instructor=instructor;
+        if(!timetableEnabled && string.IsNullOrEmpty(manualRoom))assigned=room.id;
         Save();
     }
 
@@ -343,6 +364,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     {
         if (Teacher(room.instructor)==null || diningMask!=0 || legacyRestMask!=0) return "";
         assigned = room.id;
+        soloNextBell=SlotForArrival(manualEnd);
         int count = Mathf.Min(GroupSize - attended, room.Seats);
         int income = NextPayout(room);
         Receive(CashLine.Tuition,income);
@@ -398,6 +420,10 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                         state.version=3;state.Save();
                     }
                     state.RestoreOwnedFloors();state.FillTeachingPosts();
+                    // A legacy save can point at a removed classroom with no one left to teach it.
+                    if(!string.IsNullOrEmpty(state.manualRoom) && (state.Get(state.manualRoom)?.instructor??-1)<0)
+                        state.manualRoom="";
+                    if(state.timetableEnabled && !state.TimetableRunning)state.PauseGroups();
                     if(!state.revenueImported){
                         if(state.earnedRevenue==0 && state.ledger!=null)
                             foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina;
