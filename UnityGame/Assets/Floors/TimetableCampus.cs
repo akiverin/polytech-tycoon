@@ -9,7 +9,7 @@ public sealed partial class CampusFloors
     internal string ManualLessonCaption=>CampusClock.CampusMinutes<State.manualStart?"Начало в "+AcademicState.SlotTime(State.manualStart):"Пара до "+AcademicState.SlotTime(State.manualEnd);
     void BeginManualLesson(RoomProgress room)
     {
-        if(lesson!=null || journey==null || !journey.Settled || journey.RoomId!=room.id || !State.AcceptManualClass(room))return;
+        if(lesson!=null || journey==null || journey.RoomId!=room.id || !State.AcceptManualClass(room))return;
         lesson=room;
         if(IsInside && journey.OnPlan(plan))CampusSound.Play("bell");
     }

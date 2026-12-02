@@ -203,7 +203,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             noticeUntil=Time.unscaledTime+4.5f;
             if(IsInside)Rebuild();
         }
-        if(lesson!=null || journey==null || !journey.Settled)return;
+        if(lesson!=null || journey==null)return;
         var active=State.Get(journey.RoomId);
         if(!State.CanAutoTeach(active))return;
         BeginManualLesson(active);
