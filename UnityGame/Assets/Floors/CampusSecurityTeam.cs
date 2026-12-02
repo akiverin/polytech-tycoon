@@ -2,11 +2,13 @@ using UnityEngine;
 
 internal sealed class CampusSecurityTeam
 {
-    const int FrameWidth=24,FrameHeight=33;
+    const int FrameCount=4, PoseCount=12;
+    const int Standing=4, Seated=5, WithDetector=8;
     readonly Transform scene;
     readonly Material ink;
     readonly CampusActor[] actors=new CampusActor[AcademicState.GuardNames.Length];
-    readonly Sprite[,,,] frames=new Sprite[AcademicState.GuardNames.Length,3,2,4];
+    readonly Sprite[,,] frames=new Sprite[AcademicState.GuardNames.Length,PoseCount,FrameCount];
+    Texture2D sheet;
 
     internal CampusSecurityTeam(Transform parent)
     {
@@ -16,7 +18,7 @@ internal sealed class CampusSecurityTeam
     }
 
     internal CampusActor Employee(int index)=>index>=0 && index<actors.Length?actors[index]:null;
-    internal Sprite Portrait(int index)=>GuardArt(index,false,false,1,false);
+    internal Sprite Portrait(int index)=>Frame(index,Standing,0);
 
     internal void Tick(AcademicState state,FloorPlan plan,Camera camera)
     {
@@ -51,9 +53,22 @@ internal sealed class CampusSecurityTeam
             actor.transform.rotation=Quaternion.Euler(0,camera.transform.eulerAngles.y,0);
             actor.transform.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,camera.transform.up.y),1.11f);
             var render=actor.GetComponent<SpriteRenderer>();
-            render.flipX=!seated && Vector3.Dot(camera.transform.right,heading)<0;
-            int frame=(int)(Time.time*(seated?1.6f:6.4f))&3;
-            render.sprite=GuardArt(i,seated,state.HasSecurity(SecurityUpgrade.HandheldDetectors),frame,seated && camera.transform.forward.z>0);
+            int pose;
+            if(seated){
+                Vector3 seatForward=post.Rotation*Vector3.forward;
+                float side=Vector3.Dot(camera.transform.right,seatForward);
+                bool profile=Mathf.Abs(side)>.72f;
+                pose=Seated+(profile?2:Vector3.Dot(camera.transform.forward,seatForward)>0?1:0);
+                render.flipX=profile?side<0:side<-.12f;
+            }else{
+                float side=Vector3.Dot(camera.transform.right,heading);
+                float forward=Vector3.Dot(camera.transform.forward,heading);
+                pose=Mathf.Abs(side)>Mathf.Abs(forward)?(side>=0?3:1):(forward>=0?2:0);
+                if(state.HasSecurity(SecurityUpgrade.HandheldDetectors))pose+=WithDetector;
+                render.flipX=false;
+            }
+            int frame=(int)(Time.time*(seated?1.6f:6.4f))%FrameCount;
+            render.sprite=Frame(i,pose,frame);
         }
     }
 
@@ -64,7 +79,7 @@ internal sealed class CampusSecurityTeam
         var renderer=obj.AddComponent<SpriteRenderer>();
         renderer.sharedMaterial=ink;
         renderer.spriteSortPoint=SpriteSortPoint.Pivot;
-        renderer.sprite=GuardArt(index,index==0,false,0,false);
+        renderer.sprite=Frame(index,index==0?Seated:Standing,0);
         var actor=obj.AddComponent<CampusActor>();
         actor.Job=CampusJob.Guard;
         actor.EmployeeId=index;
@@ -74,102 +89,24 @@ internal sealed class CampusSecurityTeam
         return actor;
     }
 
-    Sprite GuardArt(int index,bool sits,bool detector,int frame,bool back)
+    Sprite Frame(int index,int pose,int frame)
     {
-        int pose=back?2:sits?1:0,gear=detector?1:0;
-        var existing=frames[index,pose,gear,frame];
-        if(existing)return existing;
-
-        Color32 inkTone=new(40,39,53,255),shadow=new(42,62,81,255),uniform=new(55,87,104,255);
-        Color32 trim=new(96,132,142,255),shirt=new(199,196,164,255),badge=new(232,188,86,255);
-        Color32 skin=index==0?new(225,172,129,255):index==1?new(212,153,116,255):new(173,112,83,255);
-        Color32 skinShadow=Color32.Lerp(skin,new Color32(81,49,53,255),.34f);
-        var data=new Color32[FrameWidth*FrameHeight];
-        void Block(int x,int y,int width,int height,Color32 value){
-            for(int row=y;row<y+height;row++)
-                for(int col=x;col<x+width;col++)data[(FrameHeight-1-row)*FrameWidth+col]=value;
-        }
-
-        int lowering=sits?7:frame==1 || frame==3?1:0;
-        void Body(int x,int y,int width,int height,Color32 value)=>Block(x,y+lowering,width,height,value);
-        int gait=frame==0?-2:frame==2?2:0;
-        int leftFoot=sits?10:8+gait,rightFoot=sits?15:13-gait;
-        int legLength=sits?5:9;
-        Block(leftFoot-1,31-legLength,5,legLength+1,inkTone);
-        Block(rightFoot-1,31-legLength,5,legLength+1,inkTone);
-        Block(leftFoot,31-legLength,3,legLength-1,shadow);
-        Block(rightFoot,31-legLength,3,legLength-1,uniform);
-        Block(leftFoot-2,30,6,2,inkTone);
-        Block(rightFoot-1,30,6,2,inkTone);
-        if(sits){
-            Block(7,25,11,3,shadow);
-            Block(10,25,8,2,uniform);
-        }
-
-        Body(6,14,12,10,inkTone);
-        Body(7,15,10,8,uniform);
-        Body(7,15,10,2,trim);
-        Body(12,17,5,6,shadow);
-        Body(7,22,10,2,inkTone);
-        if(back){
-            Body(8,17,8,2,shadow);
-            Body(9,17,6,1,shirt);
-            Body(8,19,1,3,trim);
-            Body(15,19,1,3,trim);
-        }else{
-            Body(10,22,3,1,badge);
-            Body(11,14,2,4,shirt);
-            Body(14,17,2,2,badge);
-        }
-        int armShift=sits?2:gait/2;
-        Body(4,16,3,6+armShift,shadow);
-        Body(17,16,3,6-armShift,shadow);
-        Body(4,22+armShift,3,2,skin);
-        Body(17,22-armShift,3,2,skin);
-        if(detector){
-            Body(18,20-armShift,2,5,inkTone);
-            Body(17,20-armShift,4,1,shadow);
-            Body(19,21-armShift,1,1,trim);
-        }
-
-        Body(7,7,10,7,inkTone);
-        Body(8,8,8,5,skin);
-        if(back){
-            Body(9,8,6,4,inkTone);
-            Body(8,9,2,3,inkTone);
-            Body(14,9,2,3,inkTone);
-            Body(8,12,8,1,skinShadow);
-        }else{
-            Body(7,10,2,2,skinShadow);
-            Body(14,9,2,4,skinShadow);
-            if(frame!=3)Body(10,10,1,1,inkTone);
-            Body(13,10,1,1,inkTone);
-            Body(11,12,3,1,skinShadow);
-            if(index==0)Body(9,12,4,1,inkTone);
-        }
-        if(index==1)Body(6,9,2,5,inkTone);
-        Body(7,5,10,4,inkTone);
-        Body(8,4,8,3,uniform);
-        Body(8,5,7,1,trim);
-        Body(8,7,back?8:11,1,inkTone);
-        if(!back)Body(11,5,2,2,badge);
-
-        var sheet=new Texture2D(FrameWidth,FrameHeight,TextureFormat.RGBA32,false)
-        {
-            name="Пиксельный охранник",filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp
-        };
-        sheet.SetPixels32(data);
-        sheet.Apply(false,true);
-        return frames[index,pose,gear,frame]=Sprite.Create(sheet,new Rect(0,0,FrameWidth,FrameHeight),new Vector2(.5f,0),FrameHeight);
+        if(index<0 || index>=actors.Length)return null;
+        var sprite=frames[index,pose,frame];
+        if(sprite)return sprite;
+        if(!sheet)sheet=Resources.Load<Texture2D>("CampusArt/campus-security");
+        int width=sheet.width/(FrameCount*actors.Length),height=sheet.height/PoseCount;
+        int column=index*FrameCount+frame;
+        var rect=new Rect(column*width,(PoseCount-1-pose)*height,width,height);
+        bool seated=pose>=Seated && pose<WithDetector;
+        return frames[index,pose,frame]=Sprite.Create(sheet,rect,new Vector2(.5f,seated?.07f:0),
+            height,0,SpriteMeshType.FullRect);
     }
 
     internal void Dispose()
     {
-        foreach(var frame in frames){
-            if(!frame)continue;
-            Object.Destroy(frame.texture);
-            Object.Destroy(frame);
-        }
+        foreach(var frame in frames)
+            if(frame)Object.Destroy(frame);
         Object.Destroy(ink);
         Object.Destroy(scene.gameObject);
     }
