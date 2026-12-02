@@ -68,14 +68,18 @@ textarea { color: var(--ink); background: #fffaf0; width: 100%; resize: vertical
 [hidden] { display: none !important; }
 @media (max-width: 660px) {
   .container { width: calc(100% - 26px); }
-  .hero { display: block; padding-block: 25px 19px; }
-  .lineup { margin-top: 7px; max-width: 292px; }
-  .lineup canvas { height: 83px; width: 57px; }
-  .filter-bar { justify-content: start; }
-  .control-row { gap: 6px; }
-  .control-row > span { width: auto; min-width: 68px; }
+  .hero { display: block; padding-block: 20px 17px; }
+  .lineup { display: none; }
+  .controls { margin-block: 12px; padding: 9px; gap: 7px; }
+  .filter-bar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filter-bar label { display: block; font-size: 0; min-width: 0; }
+  .filter-bar select { width: 100%; font-size: .84rem; }
+  .control-row { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+  .control-row > span { width: auto; }
+  .control-row .choices { grid-column: 1 / -1; grid-row: 2; column-gap: 3px; }
   .choices button, .quiet, .primary { padding-inline: 8px; }
-  #pause { margin-left: 0; }
+  .control-row button { min-height: 34px; font-size: .75rem; }
+  #pause { grid-column: 2; grid-row: 1; min-height: 28px; padding-block: 3px; }
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar { flex-wrap: wrap; }
 }

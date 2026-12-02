@@ -3,7 +3,7 @@
   const { groups, people } = window.polytechAvatarCatalog;
   const key = 'polytech.avatar-review.v1';
   const get = id => document.getElementById(id);
-  const modes = { walk: 'Ходьба', idle: 'Ожидание', sit: 'Сидя', eat: 'Обед', signature: 'С предметом' };
+  const modes = { walk: 'Ходьба', idle: 'Ожидание', sit: 'Сидя', eat: 'Обед', signature: 'Предмет' };
   const directions = { front: 'Спереди', left: 'Слева', back: 'Сзади', right: 'Справа' };
   const rows = { walk: {front: 0, left: 1, back: 2, right: 3}, idle: {front: 4},
     sit: {front: 5, left: 6, back: 7, right: 6}, eat: {front: 8, left: 9, back: 10, right: 9}, signature: {front: 11} };
