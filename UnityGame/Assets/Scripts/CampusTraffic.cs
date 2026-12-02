@@ -199,15 +199,15 @@ internal sealed class CampusTraffic : MonoBehaviour
         string body=tram?((variant/2+variant/4)%2==0?"B64F41":"A35845"):((variant/2+variant/4)%2==0?"2E7D80":"4C6687");
         const string ink="283940", ivory="F1DEAB", glass="527C88";
         float length=tram?5.9f:BusLength;
-        float doorway=DoorZ(tram),end=length*.5f,opening=.37f;
+        float doorway=DoorZ(tram),halfLength=length*.5f,opening=.37f;
         void Skin(float from,float to,float x,float width){
             float centre=(from+to)*.5f;
             car.Box(x,.58f,centre,width,.49f,to-from,body);
             car.Box(x,1.13f,centre,width-.038f,.62f,to-from-.045f,ivory);
         }
         car.Box(0,.228f,0,1.14f,.24f,length-.23f,ink);
-        Skin(-end,doorway-opening,0,1.39f);
-        Skin(doorway+opening,end,0,1.39f);
+        Skin(-halfLength,doorway-opening,0,1.39f);
+        Skin(doorway+opening,halfLength,0,1.39f);
         // The entire doorway is cut from the body. The sill and lit cabin behind it
         // hide feet gradually while the rider steps from pavement to the aisle.
         Skin(doorway-opening-.015f,doorway+opening+.015f,-.425f,.54f);
