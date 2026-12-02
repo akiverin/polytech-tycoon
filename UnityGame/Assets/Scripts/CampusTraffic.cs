@@ -196,9 +196,9 @@ internal sealed class CampusTraffic : MonoBehaviour
     static Transform BuildDoor(Transform hull,Material ink,bool tram)
     {
         var leaf=new CampusPropMesh();
-        leaf.Box(0,0,0,.065f,1.14f,.288f,tram?"A65A46":"277276");
+        leaf.Box(0,0,0,.065f,1.14f,.288f,tram?"304D62":"277276");
         leaf.Box(.04f,.13f,0,.022f,.43f,.237f,"303F48");
-        leaf.Box(.053f,.15f,0,.011f,.34f,.188f,"78A4A5");
+        leaf.Box(.053f,tram?.065f:.15f,0,.011f,tram?.68f:.34f,.188f,tram?"527988":"78A4A5");
         leaf.Box(.062f,.23f,-.049f,.01f,.063f,.075f,"B1CDCA");
         leaf.Box(.058f,-.13f,0,.017f,.041f,.171f,"F5DB9D");
         return leaf.Build(hull,"Створка двери",ink,Vector3.zero);
@@ -224,14 +224,15 @@ internal sealed class CampusTraffic : MonoBehaviour
     static CampusPropMesh Carriage(bool tram,int variant)
     {
         var car=new CampusPropMesh();
-        string body=tram?((variant/2+variant/4)%2==0?"B64F41":"A35845"):((variant/2+variant/4)%2==0?"2E7D80":"4C6687");
-        const string ink="283940", ivory="F1DEAB", glass="527C88";
+        string body=tram?"2864A1":((variant/2+variant/4)%2==0?"2E7D80":"4C6687");
+        string ivory=tram?"BAC6CD":"F1DEAB";
+        const string ink="283940", glass="527C88";
         float length=tram?5.9f:BusLength;
         float doorway=DoorZ(tram),halfLength=length*.5f,opening=.37f;
         void Skin(float from,float to,float x,float width){
             float centre=(from+to)*.5f;
             car.Box(x,.58f,centre,width,.49f,to-from,body);
-            car.Box(x,1.13f,centre,width-.038f,.62f,to-from-.045f,ivory);
+            car.Box(x,1.13f,centre,width-.038f,.62f,to-from-.045f,tram?"354D5B":ivory);
         }
         car.Box(0,.228f,0,1.14f,.24f,length-.23f,ink);
         Skin(-halfLength,doorway-opening,0,1.39f);
@@ -243,12 +244,12 @@ internal sealed class CampusTraffic : MonoBehaviour
         car.Box(.32f,.326f,doorway,.79f,.031f,.67f,"A8875F");
         car.Box(.728f,.297f,doorway,.12f,.064f,.64f,"807565");
         car.Box(.748f,.245f,doorway,.171f,.048f,.60f,"DAC08F");
-        car.Box(-.13f,.61f,doorway,.28f,.14f,.57f,tram?"A2574B":"4A777C");
-        car.Box(-.13f,.84f,doorway-.24f,.28f,.46f,.09f,tram?"894B40":"406065");
+        car.Box(-.13f,.61f,doorway,.28f,.14f,.57f,tram?"4A6474":"4A777C");
+        car.Box(-.13f,.84f,doorway-.24f,.28f,.46f,.09f,tram?"465C68":"406065");
         car.Box(.588f,.89f,doorway+opening,.095f,1.11f,.058f,"A8865B");
         car.Box(.588f,.89f,doorway-opening,.095f,1.11f,.058f,"A8865B");
         car.Box(.08f,1.452f,doorway,1.16f,.064f,.74f,"E9C188");
-        car.Box(0,1.51f,0,1.34f,.13f,length-.12f,body);
+        car.Box(0,1.51f,0,1.34f,.13f,length-.12f,tram?"8196A3":body);
         car.Box(0,1.61f,0,1.20f,.10f,length-.26f,ivory);
         int bays=tram?9:6;
         for(int side=-1;side<=1;side+=2){
@@ -257,7 +258,7 @@ internal sealed class CampusTraffic : MonoBehaviour
                 bool door=side==1 && i==bays/2;
                 if(door)continue;
                 car.Box(side*.673f,1.10f,z,.034f,.50f,pitch-.055f,ink);
-                car.Box(side*.70f,1.08f,z,.012f,.28f,pitch-.12f,glass);
+                car.Box(side*.70f,tram?1.057f:1.08f,z,.012f,tram?.40f:.28f,pitch-.12f,glass);
                 car.Box(side*.712f,1.16f,z+.035f,.008f,.075f,pitch*.45f,"9BC0BE");
 
             }
@@ -268,11 +269,35 @@ internal sealed class CampusTraffic : MonoBehaviour
             car.Box(side*.49f,.65f,length*.5f,.21f,.12f,.035f,"FFE8A2");
             car.Box(side*.49f,.65f,-length*.5f,.17f,.11f,.035f,"EB7353");
         }
-        car.Box(0,1.05f,length*.5f,1.17f,.42f,.04f,ink);
-        car.Box(0,1.03f,length*.5f+.026f,1.02f,.23f,.016f,glass);
-        car.Box(0,1.22f,length*.5f+.024f,.50f,.08f,.021f,"E8BA65");
+        car.Box(0,tram?1.06f:1.05f,length*.5f,tram?1.16f:1.17f,tram?.69f:.42f,.04f,ink);
+        car.Box(0,1.03f,length*.5f+.026f,1.02f,tram?.39f:.23f,.016f,glass);
+        car.Box(0,tram?1.353f:1.22f,length*.5f+.024f,.50f,tram?.133f:.08f,.021f,tram?"2C3540":"E8BA65");
         car.Box(0,1.69f,-.5f,.75f,.14f,.92f,"7D8D8B");
         if(tram){
+            // Blue lower skirt, narrow white wave and recessed flexible joints.
+            foreach(int side in new[]{-1,1}){
+                foreach(float end in new[]{-1f,1f}){
+                    float z=end*halfLength*.54f;
+                    car.Box(side*.703f,.764f,z,.032f,.104f,halfLength*.83f,"C8D0CE");
+                    car.Box(side*.703f,.395f,z,.032f,.035f,halfLength*.81f,"CFAD62");
+                    for(int i=0;i<24;i++){
+                        float line=end*(.46f+.093f*i);
+                        float y=1.37f+Mathf.Sin((i%8)*Mathf.PI/4)*.034f;
+                        car.Box(side*.699f,y,line,.022f,.023f,.103f,"B8C6C8");
+                    }
+                    for(int rib=-2;rib<=2;rib++)
+                        car.Box(side*.720f,.961f,end*1.08f+rib*.046f,.042f,1.19f,.032f,rib%2==0?"34454F":"607079");
+                }
+                car.Box(side*.526f,.88f,halfLength+.023f,.075f,.29f,.026f,"D5E7E5");
+            }
+            car.Box(0,.52f,halfLength+.03f,1.12f,.135f,.04f,"3872AE");
+            string[] digits={"111001111100111","111001010010010"};
+            const float dot=.018f;
+            for(int i=0;i<digits.Length;i++)
+                for(int pixel=0;pixel<15;pixel++)
+                    if(digits[i][pixel]=='1')
+                        car.Box((4*i+pixel%3-3)*dot,1.365f+(2-pixel/3)*dot,
+                            halfLength+.051f,dot,.016f,.007f,"EAD39D");
             // Hinged roof pickup and contact bar, open space inside the diamond.
             Vector3 apex=new Vector3(0,2.08f,.63f);
             foreach(float side in new[]{-.11f,.11f}){
@@ -281,8 +306,8 @@ internal sealed class CampusTraffic : MonoBehaviour
                     Vector3 elbow=new Vector3(side,1.83f,.63f+end);
                     Vector3 bottom=new Vector3(side,1.63f,.63f);
                     var edge=new Vector3(0,.032f,0);
-                    car.Face(new Color32(56,60,63,255),bottom,elbow,elbow+edge,bottom+edge);
-                    car.Face(new Color32(56,60,63,255),elbow,p,p+edge,elbow+edge);
+                    car.Face(new Color32(169,79,63,255),bottom,elbow,elbow+edge,bottom+edge);
+                    car.Face(new Color32(169,79,63,255),elbow,p,p+edge,elbow+edge);
                 }
             }
             car.Box(0,2.10f,.63f,.73f,.045f,.06f,ink);

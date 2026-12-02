@@ -4,6 +4,7 @@ internal enum CampusRide { OnFoot, Bicycle, Scooter }
 
 internal static class CampusTravelArt
 {
+    internal static readonly Vector3 ScooterStand=new(-3.72f,.07f,-2.16f);
     const int PixelsPerUnit=52;
     const int RiderWidth=72,RiderHeight=66,RiderFrames=4;
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
@@ -58,6 +59,6 @@ internal static class CampusTravelArt
                 rack.Box(x,.191f,wheel,.078f,.09f,.133f,"343946");
             }
         }
-        rack.Build(parent,"Самокаты у входа",ink,new Vector3(1.75f,.07f,-1.30f));
+        rack.Build(parent,"Самокаты у входа",ink,ScooterStand);
     }
 }
