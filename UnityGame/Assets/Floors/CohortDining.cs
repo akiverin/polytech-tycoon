@@ -11,7 +11,6 @@ internal sealed partial class CohortJourney
     RoomProgress kitchen;
     int sitting,waiting,walkingIn,visitingMask,session;
     public bool DiningActive=>phase==Phase.Lunch;
-    public CampusRoom DiningHall=>cafeteria;
     public string DiningStatus=>(walkingIn>0?"В пути "+walkingIn+"   ·   ":"")+"Очередь "+waiting+"   ·   За столом "+sitting+" / "+kitchen.DiningSeats;
     public string DiningTakings=>state.diningServed+" порц.   +"+state.diningRevenue.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽";
     public string LastLunch {get; private set;}

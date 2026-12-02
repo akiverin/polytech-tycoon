@@ -107,9 +107,9 @@ public sealed partial class CampusFloors
         Label(new Rect(x+3,y,w-6,19),stats,13,true);
         if(!compact){
             string detail=ClassroomStatus(progress);
-            string forecast="При полной посадке";
-            Label(new Rect(x+3,y+18,w-112,16),detail,11,false,false,CampusPalette.Quiet);
-            CampusUI.Label(new Rect(x+w-107,y+18,104,16),forecast,11,CampusPalette.Quiet,false,TextAnchor.MiddleRight);
+            string forecast=Price(progress.Seats*State.Tuition(progress))+" · полная посадка";
+            Label(new Rect(x+3,y+18,w-150,16),detail,11,false,false,CampusPalette.Quiet);
+            CampusUI.Label(new Rect(x+w-146,y+18,143,16),forecast,11,CampusPalette.Quiet,false,TextAnchor.MiddleRight);
         }
         y+=compact?21:36;
         float row=compact?39:45;
