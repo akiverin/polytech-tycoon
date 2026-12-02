@@ -13,6 +13,9 @@ internal sealed class CampusCommute : MonoBehaviour
     CampusWorld world;
     AcademicState state;
     CampusActor[] students;
+    CampusVenue?[] eveningPlans;
+    bool[] eveningPlanned;
+    int plannedDay;
     internal static float Minute=>(float)(CampusClock.CampusMinutes%1440);
     internal static bool StudentsOnCampus=>Minute>=MorningHandoff && Minute<EveningWalk;
 
@@ -21,6 +24,8 @@ internal sealed class CampusCommute : MonoBehaviour
         instance=this;world=view;state=game;
         CampusTravelArt.BuildScooterStand(transform);
         students=new CampusActor[3*AcademicState.GroupSize];
+        eveningPlans=new CampusVenue?[students.Length];
+        eveningPlanned=new bool[students.Length];
         for(int i=0;i<students.Length;i++){
             students[i]=CampusSprites.Student(transform,i,Threshold,1.45f+(i%3)*.035f);
             students[i].Profile=i;
@@ -35,6 +40,12 @@ internal sealed class CampusCommute : MonoBehaviour
         if(students==null)return;
         float minute=Minute;
         int tier=state.TransitToday;
+        int day=CampusClock.DayIndex;
+        if(plannedDay!=day){
+            plannedDay=day;
+            System.Array.Clear(eveningPlanned,0,eveningPlanned.Length);
+            System.Array.Clear(eveningPlans,0,eveningPlans.Length);
+        }
         int size=Mathf.Clamp(state.StudyGroups,1,3)*AcademicState.GroupSize;
         for(int i=0;i<students.Length;i++){
             var rider=students[i];
@@ -49,7 +60,12 @@ internal sealed class CampusCommute : MonoBehaviour
                 CampusRide gear=publicRoute?CampusRide.OnFoot:CampusTravelArt.RideFor(rider.Look,CampusClock.DayIndex);
                 int bell=state.timetableEnabled?AcademicState.GroupEndMinute(group):EveningWalk;
                 float leave=state.timetableEnabled?bell+4.4f+person*.53f:EveningWalk;
-                CampusVenue? venue=state.timetableEnabled && (person+group*3+CampusClock.DayIndex)%5==0?EveningVenue(person,group):null;
+                if(!eveningPlanned[i] && minute>=bell){
+                    eveningPlanned[i]=true;
+                    if(state.timetableEnabled && (person+group*3+day)%5==0)
+                        eveningPlans[i]=EveningVenue(person,group);
+                }
+                var venue=eveningPlans[i];
                 float departure=venue.HasValue?leave+40+person*1.72f:leave;
                 if(venue.HasValue && SampleLeisure(venue.Value,person,leave,departure,out var leisure,out bool walking)){
                     visible=true;
@@ -152,8 +168,9 @@ internal sealed class CampusCommute : MonoBehaviour
             leave=morning?morningArrival+1.42f+shift:departure+shift*.70f;
             reachCrossing=morning?leave+BoardMinutes+approachMinutes:leave+16.4f;
             float mergeDelay=Mathf.Clamp(person,0,6)*.55f+(cohort%2)*.24f;
-            enterCrossing=across<1?reachCrossing:
-                CampusTraffic.PedestrianRelease(reachCrossing,crossingMinutes+mergeDelay+.22f)+mergeDelay;
+            float joinCrossing=reachCrossing+.58f;
+            enterCrossing=across<1?joinCrossing+mergeDelay*.33f:
+                CampusTraffic.PedestrianRelease(joinCrossing,crossingMinutes+mergeDelay+.22f)+mergeDelay;
             exitCrossing=enterCrossing+crossingMinutes;
             platform=morning?leave+BoardMinutes:exitCrossing+approachMinutes;
             float ready=platform+.32f+shift*.58f;
