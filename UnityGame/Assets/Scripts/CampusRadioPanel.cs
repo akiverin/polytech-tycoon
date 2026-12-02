@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 internal sealed class CampusRadioPanel
@@ -11,12 +12,29 @@ internal sealed class CampusRadioPanel
     string editingId, draft;
     TouchScreenKeyboard nameKeyboard;
     GUIStyle input;
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern void CampusRadioShowName(float x,float y,float width,float height,
+        float screenWidth,float screenHeight,int limit,string value);
+    [DllImport("__Internal")] static extern string CampusRadioReadName();
+    [DllImport("__Internal")] static extern void CampusRadioHideName();
+    bool webFieldOpen, restoreKeyboardCapture;
+    Rect webFieldBounds;
+    Vector2Int webFieldScreen;
+#endif
 
     CampusRadioState State=>CampusSound.Radio;
     CampusRadioList Editing=>State.Find(editingId);
 
     internal void Close()
     {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if(webFieldOpen)
+        {
+            CampusRadioHideName();
+            WebGLInput.captureAllKeyboardInput=restoreKeyboardCapture;
+            webFieldOpen=false;
+        }
+#endif
         if(nameKeyboard!=null)nameKeyboard.active=false;
         nameKeyboard=null;
         naming=deletePending=false;
@@ -253,18 +271,26 @@ internal sealed class CampusRadioPanel
     {
         CampusUI.Label(new Rect(0,y,width,25),creating?"Новый плейлист":"Название плейлиста",15,CampusUI.Ink,true);
         var field=new Rect(0,y+29,width,39);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        bool nativeField=Input.touchSupported;
+#else
         bool nativeField=Input.touchSupported && TouchScreenKeyboard.isSupported;
+#endif
         var ev=Event.current;
         bool submit=!nativeField && ev.type==EventType.KeyDown && (ev.keyCode==KeyCode.Return || ev.keyCode==KeyCode.KeypadEnter);
         if(submit)ev.Use();
         CampusUI.Fill(field,Tint,7);
         if(nativeField)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(ev.type==EventType.Repaint)ShowWebNameField(field);
+#else
             CampusUI.Label(new Rect(9,y+29,width-18,39),string.IsNullOrEmpty(draft)?"Название":draft,
                 15,string.IsNullOrEmpty(draft)?Dim:CampusUI.Ink);
-            if(GUI.Button(field,GUIContent.none,GUIStyle.none) && nameKeyboard==null)
+            if(ev.rawType==EventType.MouseUp && field.Contains(ev.mousePosition) && nameKeyboard==null)
                 nameKeyboard=TouchScreenKeyboard.Open(draft,TouchScreenKeyboardType.Default,
                     autocorrection:false,multiline:false,secure:false,alert:false,textPlaceholder:"Название",characterLimit:CampusRadioState.NameLimit);
+#endif
         }
         else
         {
@@ -289,11 +315,34 @@ internal sealed class CampusRadioPanel
         if(Button(new Rect(0,y+76,half,35),"Отмена",Tint,CampusUI.Ink))Close();
         if(Button(new Rect(half+5,y+76,half,35),creating?"Создать":"Сохранить",CampusUI.Gold,CampusUI.Ink) || submit)
         {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(webFieldOpen)draft=CampusRadioReadName()??draft;
+#endif
             if(creating)Open(State.Create(draft));
             else if(Editing!=null)State.Rename(Editing,draft);
             Close();
         }
     }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    void ShowWebNameField(Rect field)
+    {
+        var first=GUIUtility.GUIToScreenPoint(field.min);
+        var last=GUIUtility.GUIToScreenPoint(field.max);
+        var bounds=Rect.MinMaxRect(first.x,first.y,last.x,last.y);
+        var screen=new Vector2Int(Screen.width,Screen.height);
+        if(webFieldOpen && bounds==webFieldBounds && screen==webFieldScreen)return;
+        if(!webFieldOpen)
+        {
+            restoreKeyboardCapture=WebGLInput.captureAllKeyboardInput;
+            WebGLInput.captureAllKeyboardInput=false;
+        }
+        CampusRadioShowName(bounds.x,bounds.y,bounds.width,bounds.height,screen.x,screen.y,CampusRadioState.NameLimit,draft);
+        webFieldOpen=true;
+        webFieldBounds=bounds;
+        webFieldScreen=screen;
+    }
+#endif
 
     void BeginName(CampusRadioList list)
     {
