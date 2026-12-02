@@ -75,7 +75,7 @@ internal sealed partial class AcademicState
             long score=legacyExperienceCredit+Math.Min(24,lessons)*6+Math.Clamp(lessons-24,0,96)*3L+Math.Max(0,lessons-120);
             score+=UpgradedFacilities+Education+8*(StudyGroups-1)+Math.Max(0,staff.Count-1)*4;
             foreach(var teacher in staff)score+=4*teacher.grade;
-            score+=parkLevel*13L+yachtLevel*8L+engineeringLevel*27L+Math.Min(24,engineeringTrials)*3L;
+            score+=parkLevel*13L+courtLevel*14L+fishingLevel*10L+yachtLevel*8L+engineeringLevel*27L+Math.Min(24,engineeringTrials)*3L;
             score+=Math.Min(400,earnedRevenue/180000)+Math.Min(1200,Math.Max(0,earnedRevenue-72000000)/900000);
             return (int)Math.Clamp(score,0,int.MaxValue);
         }
@@ -151,7 +151,7 @@ internal sealed partial class AcademicState
             int comfort=Math.Max(0,Happiness-30)*5;
             int finances=(int)Math.Min(700,earnedRevenue/180000);
             int space=ClassroomCount*23+UpgradedFacilities*2+Math.Max(0,StudyGroups-1)*30;
-            int projects=engineeringLevel*42+Math.Min(24,engineeringTrials)*13+parkLevel*11+yachtLevel*14;
+            int projects=engineeringLevel*42+Math.Min(24,engineeringTrials)*13+parkLevel*11+courtLevel*16+fishingLevel*12+yachtLevel*14;
             return curriculum+comfort+finances+space+projects;
         }
     }

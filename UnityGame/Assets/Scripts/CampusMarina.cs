@@ -4,29 +4,26 @@ using UnityEngine;
 // The berth faces the water. Local +Z points towards the bow.
 public sealed class CampusMarina : MonoBehaviour
 {
-    static CampusMarina instance;
     CampusFloors floors;
-    CampusWorld world;
     sealed class Yacht
     {
         public Transform hull, pennant, wake;
         public CampusActor skipper, passenger;
     }
     readonly Yacht[] fleet=new Yacht[AcademicState.FleetLimit];
-    readonly Transform[] extensions=new Transform[3];
+    readonly Transform[] extensions=new Transform[4];
     static readonly string[] HullNames={"Ласточка","Чайка","Стриж","Альбатрос"};
     static readonly string[] Stripes={"D9684A","258688","9465A5","E2A33D"};
     Transform pier;
     Material palette;
-    bool opened;
-    int modelTier=-1, modelCount=-1, closedFrame=-1;
+    int modelTier=-1, modelCount=-1;
     string notice="";
     internal const float TripDuration=20f;
-    public static bool Opened => instance && (instance.opened || instance.closedFrame==Time.frameCount);
+    public static bool Opened=>CampusProjects.MarinaVisible;
 
     static Color32 Paint(string hex){ColorUtility.TryParseHtmlString("#"+hex,out var c);return c;}
     public void Init(Transform exterior,CampusFloors game,CampusWorld view){
-        instance=this;floors=game;world=view;palette=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
+        floors=game;palette=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         var dock=new CampusPropMesh();
         for(int i=0;i<14;i++)dock.Box(i*.22f,.01f,0,.205f,.16f,.92f,i%3==0?"B6855C":"CAA379");
         foreach(float x in new[]{.1f,2.7f})foreach(float z in new[]{-.45f,.45f})dock.Box(x,.08f,z,.13f,.61f,.13f,"50645C");
@@ -42,6 +39,17 @@ public sealed class CampusMarina : MonoBehaviour
         banner.Box(.27f,1.94f,0,.52f,.29f,.04f,"F5D79C");
         banner.Box(.22f,1.91f,-.025f,.30f,.065f,.02f,"CF6953");
         extensions[2]=banner.Build(pier,"Флаг регаты",palette,new Vector3(.3f,.14f,.38f));
+        var winch=new CampusPropMesh();
+        winch.Box(0,.15f,0,.9f,.22f,.73f,"485B5C");
+        winch.Box(.15f,.46f,0,.48f,.50f,.47f,"4A7B79");
+        winch.Box(.15f,.53f,-.243f,.32f,.24f,.025f,"304A57");
+        winch.Box(.08f,.51f,-.258f,.062f,.068f,.013f,"A2DED1");
+        winch.Box(.20f,.51f,-.258f,.062f,.068f,.013f,"EEC982");
+        winch.Box(-.29f,1.05f,0,.085f,1.9f,.091f,"5A6569");
+        winch.Box(.31f,1.99f,0,1.24f,.12f,.10f,"C6A46B");
+        winch.Box(.89f,1.58f,0,.039f,.81f,.043f,"706052");
+        winch.Box(.89f,1.14f,0,.15f,.138f,.095f,"916C51");
+        extensions[3]=winch.Build(pier,"Автоматический спуск яхт",palette,new Vector3(2.56f,.085f,.39f));
         SyncFleet();
     }
     Yacht BuildYacht(int index){
@@ -86,22 +94,9 @@ public sealed class CampusMarina : MonoBehaviour
             PoseBoat(i);
         }
     }
-    public void Open(){
-        opened=true;notice="";
-        var target=new Vector3(6.6f,.2f,-16.2f);
-        float size=Mathf.Max(8f,11.4f/world.Cam.aspect);
-        // Reserve the bottom of a phone screen for dispatch while keeping the route in view.
-        if(world.Cam.aspect<1.1f){
-            float covered=Mathf.Min(.48f,210f*CampusOptions.InterfaceScale/Screen.height);
-            target-=Quaternion.Euler(38,14,0)*Vector3.up*(size*covered);
-        }
-        world.Frame(target,size,14,38);
-        CampusSound.Play("tap");
-    }
-    void Close(){opened=false;closedFrame=Time.frameCount;}
+    public void Open()=>CampusProjects.OpenMarina();
     void Update(){
         if(!pier)return;
-        if(opened && Input.GetKeyDown(KeyCode.Escape))Close();
         var state=floors.GameState;
         if(modelTier!=floors.YachtLevel || modelCount!=state.FleetSize)SyncFleet();
         for(int i=0;i<modelCount;i++){
@@ -110,6 +105,7 @@ public sealed class CampusMarina : MonoBehaviour
                 int payout=state.SettleYacht(i);
                 notice=HullNames[i]+(payout>0?" вернулась · +"+Money(payout):" вернулась из-за дождя");
             }
+            if(state.DispatchYachtAutomatically(i))notice="Автоматический рейс · "+HullNames[i];
             PoseBoat(i);
         }
     }
@@ -132,55 +128,53 @@ public sealed class CampusMarina : MonoBehaviour
         yacht.skipper.SetPose(5,(int)(bob*1.6f));yacht.passenger.SetPose(5,(int)(bob*1.55f+1));
     }
     static string Money(int cash)=>cash.ToString("N0",CultureInfo.GetCultureInfo("ru-RU"))+" ₽";
-    void OnGUI(){
-        if(!opened || CampusOptions.Blocked)return;
-        var scale=CampusOptions.InterfaceScale;float w=Screen.width/scale,h=Screen.height/scale;
+    internal void DrawProject(float width,float height,string upgradeHint)
+    {
+        if(floors==null)return;
         var state=floors.GameState;
-        float width=Mathf.Min(382,w-16),height=modelCount==0?160:202;
-        var r=new Rect(8,h-height-8,width,height);
-        var m=GUI.matrix;var depth=GUI.depth;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
-        CampusUI.Fill(r,CampusPalette.Paper,10);GUI.BeginGroup(r);
-        CampusPalette.Tile(new Rect(0,0,width,42),CampusPalette.Navy);
-        CampusPalette.Icon(new Rect(12,10,22,22),CampusIcon.Sail,CampusPalette.Mint);
-        CampusUI.Label(new Rect(43,3,width-94,35),"Яхт-клуб  ·  ур. "+modelTier,18,CampusUI.Cream,true);
-        if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusUI.Cream,18))Close();
-        int atSea=0,next=-1;
-        for(int i=0;i<modelCount;i++){if(state.ReturnAt(i)>0)atSea++;else if(next<0)next=i;}
+        int tier=state.yachtLevel,count=state.FleetSize;
+        int outAtSea=0,next=-1;
+        for(int i=0;i<count;i++){if(state.ReturnAt(i)>0)outAtSea++;else if(next<0)next=i;}
         bool unlock=floors.UniversityLevel>=AcademicState.YachtUnlockLevel;
-        string status=CampusClock.Raining?"Дождь · плавание закрыто":modelCount==0?
-            (unlock?"Откройте понтон и получите первую яхту":"Яхт-клуб откроется на уровне 2"):
-            "В рейсе  "+atSea+" / "+modelCount+"    ·    "+Money(floors.YachtFare)+" за яхту";
-        CampusUI.Label(new Rect(12,48,width-24,21),status,14,CampusPalette.Navy,true);
-        string info=notice!=""?notice:modelCount==0?"Большой Садовый пруд":"Прогулка · 20 с при ×1 · +"+(6+modelTier*3)+" довольства";
-        CampusUI.Label(new Rect(12,70,width-24,22),info,12,CampusPalette.Teal);
-        if(modelCount>0){
-            bool canGo=next>=0 && !CampusClock.Raining;
-            string action=CampusClock.Raining?"Рейсы приостановлены":next<0?"Все яхты в рейсе":"В рейс · "+HullNames[next];
-            if(CampusUI.Button(new Rect(9,96,width-18,34),action,canGo?CampusPalette.Teal:CampusUI.Soft,
-                canGo?CampusPalette.Paper:CampusPalette.Quiet,14) && canGo && state.DispatchYacht(next)){
+        string status=CampusClock.Raining?"Дождь · плавание закрыто":count==0?
+            (unlock?"Большой Садовый пруд":"Доступно с уровня 2"):
+            "В рейсе  "+outAtSea+" / "+count+"    ·    "+Money(floors.YachtFare)+" за яхту";
+        CampusUI.Label(new Rect(13,114,width-26,21),status,13,CampusPalette.Navy,true);
+        string info=state.YachtAutomated?"Авто: бесплатно, 08:30–20:45, в сухую погоду":
+            tier==3?"Следующий уровень запускает яхты автоматически":upgradeHint;
+        CampusUI.Label(new Rect(13,135,width-26,18),info,width<330?11:12,CampusPalette.Teal);
+        if(count>0){
+            Rect route=new Rect(9,height-84,width-18,30);
+            bool canGo=next>=0 && !CampusClock.Raining && !state.YachtAutomated;
+            string action=CampusClock.Raining?"Рейсы приостановлены":state.YachtAutomated?
+                (notice==""?"Автоматические рейсы активны":notice):
+                next<0?"Все яхты в рейсе":"В рейс · "+HullNames[next];
+            if(CampusUI.Button(route,action,canGo?CampusPalette.Teal:CampusUI.Soft,
+                canGo?CampusPalette.Paper:CampusPalette.Navy,12) && canGo && state.DispatchYacht(next)){
                 notice="";CampusSound.Play("bell");
             }
         }
         int cost=floors.YachtPrice;
-        bool upgrade=unlock && cost>0 && floors.Treasury>=cost && atSea==0;
-        float bw=modelCount==0?width-18:(width-23)*.5f, bottom=height-62;
-        string label=modelCount==0?"Открыть клуб":"Улучшить клуб";
-        Ticket(new Rect(9,bottom,bw,52),cost<0?"Клуб высшей категории":label,cost,upgrade,()=>{
+        bool upgrade=unlock && cost>0 && floors.Treasury>=cost && outAtSea==0;
+        float bw=count==0?width-18:(width-23)*.5f,y=height-49;
+        string label=tier==0?"Открыть клуб":tier==3?"Автоматизация":"Улучшить клуб";
+        Ticket(new Rect(9,y,bw,40),cost<0?"Максимальный уровень":label,cost,upgrade,()=>{
             if(floors.ImproveYacht()){SyncFleet();notice="";CampusSound.Play("upgrade");}
         });
-        if(modelCount>0){
+        if(count>0){
             int hull=state.HullPrice;
-            Ticket(new Rect(14+bw,bottom,bw,52),hull<0?"Флот укомплектован":"Купить ещё яхту",hull,
+            Ticket(new Rect(14+bw,y,bw,40),hull<0?"Флот укомплектован":"Купить ещё яхту",hull,
                 hull>0 && floors.Treasury>=hull,()=>{
                     if(state.BuyHull()){SyncFleet();notice="Новая яхта · "+HullNames[modelCount-1];CampusSound.Play("buy");}
                 });
         }
-        GUI.EndGroup();GUI.matrix=m;GUI.depth=depth;
     }
+
     static void Ticket(Rect rect,string label,int cost,bool ready,System.Action click){
         CampusPalette.Tile(rect,ready?CampusPalette.Sun:CampusUI.Soft);
-        CampusUI.Label(new Rect(rect.x+3,rect.y+4,rect.width-6,20),label,12,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
-        CampusUI.Label(new Rect(rect.x+3,rect.y+23,rect.width-6,23),cost>0?Money(cost):"Максимум",14,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
+        float offset=cost<0?5:1;
+        CampusUI.Label(new Rect(rect.x+3,rect.y+offset,rect.width-6,cost<0?27:16),label,12,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
+        if(cost>0)CampusUI.Label(new Rect(rect.x+3,rect.y+16,rect.width-6,20),Money(cost),14,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
         if(GUI.Button(rect,GUIContent.none,GUIStyle.none) && ready)click();
     }
 }

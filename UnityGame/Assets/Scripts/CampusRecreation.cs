@@ -1,0 +1,205 @@
+using UnityEngine;
+
+internal sealed class CampusRecreation
+{
+    internal static readonly Vector3 Court=new(6,0,26.8f), Fishing=new(23.8f,0,-6.8f);
+    readonly Transform[] court=new Transform[3], fishing=new Transform[3];
+    readonly Transform[] rods=new Transform[4], floats=new Transform[4];
+    readonly CampusActor[] players=new CampusActor[6], anglers=new CampusActor[4];
+    readonly Transform ball;
+    readonly Transform closedCourt,closedFishing;
+    static readonly float[] Platforms={-2.64f,-.89f,.88f,2.63f};
+
+    internal CampusRecreation(Transform parent,Material ink)
+    {
+        closedCourt=LockedPlot(parent,ink,Court+new Vector3(0,0,-2.36f),false);
+        closedFishing=LockedPlot(parent,ink,Fishing+new Vector3(0,0,1.05f),true);
+        ball=BuildCourt(parent,ink);
+        BuildFishing(parent,ink);
+    }
+
+    static Transform LockedPlot(Transform parent,Material ink,Vector3 position,bool shore)
+    {
+        var lot=new CampusPropMesh();
+        int planks=shore?4:7;
+        for(int i=0;i<planks;i++){
+            float x=(i-(planks-1)*.5f)*.56f;
+            lot.Box(x,.66f,0,.51f,.82f,.09f,i%2==0?"B28C6B":"C29D74");
+            if(i%3==0)lot.Box(x,.58f,.02f,.10f,1.15f,.14f,"6D5140");
+        }
+        lot.Box(0,.66f,.066f,planks*.56f,.071f,.04f,"E0BC80");
+        lot.Box(0,1.29f,.015f,.99f,.61f,.09f,"424E55");
+        lot.Box(0,1.29f,-.037f,.83f,.46f,.04f,"DEC389");
+        lot.Box(0,1.29f,-.064f,.52f,.064f,.010f,"88613E");
+        lot.Box(0,1.44f,-.064f,.38f,.06f,.010f,"AA624E");
+        return lot.Build(parent,shore?"Место для рыбацкого клуба":"Закрытая спортплощадка",ink,position);
+    }
+
+    Transform BuildCourt(Transform parent,Material ink)
+    {
+        var baseMesh=new CampusPropMesh();
+        baseMesh.Box(0,.055f,0,10.33f,.21f,5.75f,"AA9B79");
+        baseMesh.Box(0,.163f,0,10.07f,.06f,5.39f,"385C62");
+        const string chalk="EFE3B3";
+        for(int row=0;row<8;row++){
+            float x=-4.224f+.608f*(row+.5f);
+            string left=row%2==0?"618F77":"557F70",right=row%2==0?"5F8F78":"608574";
+            baseMesh.Box(x-2.0f*.24f,.2f,0,.606f,.02f,4.34f,left);
+            baseMesh.Box(-x+2.0f*.24f,.2f,0,.606f,.02f,4.34f,right);
+        }
+        baseMesh.Box(0,.212f,0,.042f,.015f,4.38f,chalk);
+        foreach(float side in new[]{-1f,1f}){
+            baseMesh.Box(0,.21f,2.20f*side,9.42f,.016f,.047f,chalk);
+            baseMesh.Box(4.71f*side,.21f,0,.047f,.016f,4.42f,chalk);
+            baseMesh.Box(4.18f*side,.216f,0,.038f,.012f,2.02f,chalk);
+            foreach(float mark in new[]{-1f,1f})
+                baseMesh.Box(4.43f*side,.214f,1.0f*mark,.54f,.013f,.04f,chalk);
+            // The metal goal opens towards the center of the court.
+            float gx=side*4.68f;
+            foreach(float z in new[]{-.79f,.79f}){
+                baseMesh.Box(gx,.67f,z,.095f,.94f,.085f,"F5E7BA");
+                baseMesh.Box(gx+side*.21f,.31f,z,.44f,.13f,.071f,"BD886D");
+            }
+            baseMesh.Box(gx,1.13f,0,.095f,.088f,1.65f,"F5E7BA");
+            for(int j=-4;j<=4;j++)baseMesh.Box(gx+side*.23f,.64f,j*.167f,.034f,.70f,.026f,"849E91");
+            for(int j=0;j<5;j++)baseMesh.Box(gx+side*.238f,.28f+j*.14f,0,.029f,.024f,1.47f,"849E91");
+        }
+        for(int j=0;j<20;j++){
+            float angle=j*.31416f;
+            baseMesh.Box(Mathf.Cos(angle)*.56f,.216f,Mathf.Sin(angle)*.56f,.095f,.013f,.095f,chalk);
+        }
+        court[0]=baseMesh.Build(parent,"Поле для мини-футбола",ink,Court);
+
+        var training=new CampusPropMesh();
+        for(int i=0;i<4;i++){
+            float x=-3.6f+i*2.15f;
+            training.Box(x,.95f,2.68f,.08f,1.85f,.08f,"4B5864");
+            training.Box(x,.14f,2.68f,.19f,.15f,.19f,"877460");
+        }
+        training.Box(-.375f,1.84f,2.68f,6.6f,.071f,.069f,"4B5864");
+        for(int j=0;j<10;j++)training.Box(-2.77f+j*.17f,.26f,2.73f,.086f,.20f,.086f,j%2==0?"E38A54":"F0B866");
+        training.Box(1.09f,.37f,2.64f,1.36f,.61f,.43f,"795E56");
+        training.Box(1.09f,.69f,2.62f,1.46f,.089f,.52f,"E5C598");
+        court[1]=training.Build(parent,"Тренажёры и инвентарь",ink,Court);
+
+        var stand=new CampusPropMesh();
+        for(int row=0;row<3;row++){
+            float z=3.0f+row*.43f,h=.17f+row*.24f;
+            stand.Box(0,h,z,6.52f,.27f,.4f,"674D43");
+            for(int j=0;j<9;j++)stand.Box(-2.8f+j*.70f,h+.17f,z,.65f,.083f,.38f,j%2==0?"DFAB75":"B9845D");
+        }
+        for(int side=-1;side<=1;side+=2){
+            stand.Box(side*4.97f,1.44f,2.58f,.099f,2.86f,.10f,"4A5865");
+            stand.Box(side*4.97f,2.80f,2.47f,.54f,.186f,.43f,"333F4C");
+            for(int j=-1;j<=1;j++)stand.Box(side*4.97f+j*.14f,2.70f,2.39f,.104f,.044f,.19f,"F2DCA1");
+        }
+        stand.Box(0,1.65f,3.98f,1.88f,.69f,.12f,"45545F");
+        for(int j=0;j<4;j++)stand.Box(-.66f+j*.42f,1.65f,3.895f,.225f,.207f,.03f,j%2==0?"DABF82":"A7CAA2");
+        court[2]=stand.Build(parent,"Трибуна и табло",ink,Court);
+
+        var round=new CampusPropMesh();
+        round.Box(0,.035f,0,.135f,.16f,.158f,"FAEDD2");
+        round.Box(-.046f,.054f,-.049f,.059f,.068f,.065f,"494759");
+        round.Box(.061f,.037f,.043f,.03f,.056f,.062f,"535267");
+        for(int i=0;i<players.Length;i++)players[i]=CampusSprites.Student(court[0],14-i,Court,1.22f+(i%3)*.07f);
+        return round.Build(court[0],"Футбольный мяч",ink,Vector3.up*.29f);
+    }
+
+    void BuildFishing(Transform parent,Material ink)
+    {
+        var dock=new CampusPropMesh();
+        for(int i=0;i<15;i++)dock.Box(0,.09f,1.15f-i*.24f,1.18f,.18f,.226f,i%3==0?"B58C61":"CAA279");
+        for(int i=0;i<22;i++)dock.Box(-3.17f+i*.30f,.09f,-2.51f,.284f,.187f,1.33f,i%4==0?"B28A61":"D3AD80");
+        foreach(float side in new[]{-1f,1f}){
+            dock.Box(side*.60f,.18f,-.48f,.10f,.13f,3.63f,"795F52");
+            foreach(float z in new[]{1.12f,.01f,-1.16f})dock.Box(side*.60f,.115f,z,.145f,.92f,.145f,"6C5549");
+            foreach(float x in new[]{.88f,2.27f,3.0f})dock.Box(side*x,.115f,-3.00f,.16f,.92f,.16f,"6C5549");
+        }
+        for(int i=0;i<4;i++){
+            float x=Platforms[i];
+            dock.Box(x,.31f,-2.43f,.39f,.25f,.40f,i%2==0?"73867E":"A45849");
+            dock.Box(x,.44f,-2.43f,.39f,.048f,.40f,"C8B992");
+            dock.Box(x-.29f,.31f,-2.51f,.12f,.25f,.14f,"6E7F73");
+        }
+        fishing[0]=dock.Build(parent,"Рыбацкий причал",ink,Fishing);
+
+        var shed=new CampusPropMesh();
+        shed.Box(0,.67f,0,2.02f,1.43f,1.48f,"8F654B");
+        shed.Box(0,1.42f,0,2.13f,.16f,1.65f,"6D5141");
+        for(int row=0;row<7;row++)shed.Box(0,1.55f+Mathf.Sin(row*Mathf.PI/6)*.22f,-.78f+row*.26f,2.23f,.12f,.27f,
+            row%2==0?"2F6969":"43817C");
+        shed.Box(.44f,.84f,-.75f,.78f,.53f,.058f,"384D55");
+        shed.Box(.44f,.87f,-.789f,.69f,.36f,.03f,"9BB2AA");
+        shed.Box(.44f,.88f,-.811f,.054f,.40f,.02f,"E6C795");
+        shed.Box(-.54f,.63f,-.75f,.55f,1.06f,.053f,"624C40");
+        shed.Box(-.35f,.60f,-.787f,.062f,.071f,.032f,"F0CB78");
+        for(int i=0;i<7;i++)shed.Box(.46f,.57f+i*.097f,-.819f,.91f,.037f,.066f,i%2==0?"C49A70":"8D674A");
+        shed.Box(.42f,1.27f,-.829f,.93f,.17f,.047f,"D4B378");
+        for(int j=0;j<5;j++)shed.Box(.14f+j*.14f,1.28f,-.853f,.075f,.052f,.015f,"466661");
+        fishing[1]=shed.Build(parent,"Прокат снастей",ink,Fishing+new Vector3(2.27f,.07f,2.18f));
+
+        var awning=new CampusPropMesh();
+        foreach(float x in new[]{-1.42f,1.42f})foreach(float z in new[]{-.55f,.55f})
+            awning.Box(x,1.12f,z,.095f,2.19f,.10f,"715441");
+        for(int i=0;i<14;i++){
+            float x=-1.52f+i*.231f;
+            awning.Box(x,2.21f,0,.232f,.119f,1.48f,i%2==0?"D6B87D":"8D4F46");
+            awning.Box(x,2.12f,-.734f,.232f,.21f,.091f,i%2==0?"D6B87D":"8D4F46");
+        }
+        awning.Box(0,.34f,.40f,2.60f,.12f,.37f,"C3976C");
+        awning.Box(0,.65f,.55f,2.62f,.34f,.088f,"A67C58");
+        fishing[2]=awning.Build(parent,"Навес для рыболовов",ink,Fishing+new Vector3(-2.35f,0,.52f));
+
+        for(int i=0;i<anglers.Length;i++){
+            float x=Platforms[i];
+            anglers[i]=CampusSprites.Student(fishing[0],3+i*3,Fishing+new Vector3(x,.41f,-2.50f),1.18f);
+            var pole=new CampusPropMesh();
+            pole.Face(new Color32(106,72,48,255),new(0,0,0),new(.038f,.036f,0),new(.044f,.47f,-1.28f),new(.019f,.46f,-1.28f));
+            pole.Face(new Color32(210,172,111,255),new(.015f,.46f,-1.28f),new(.039f,.47f,-1.28f),new(.041f,.61f,-2.02f),new(.026f,.61f,-2.02f));
+            pole.Face(new Color32(223,225,199,225),new(.031f,.61f,-2.02f),new(.04f,.61f,-2.02f),new(.05f,-.93f,-2.23f),new(.04f,-.93f,-2.23f));
+            pole.Box(.016f,.028f,-.09f,.080f,.084f,.22f,"414956");
+            rods[i]=pole.Build(fishing[0],"Удочка рыболова",ink,new Vector3(x+.18f,.58f,-2.68f));
+            var bobber=new CampusPropMesh();
+            bobber.Box(0,.04f,0,.113f,.06f,.109f,"E25C55");
+            bobber.Box(0,.086f,0,.04f,.055f,.04f,"EFDD90");
+            bobber.Box(0,.009f,0,.26f,.006f,.017f,"B6C7AB");
+            floats[i]=bobber.Build(fishing[0],"Рябь у поплавка",ink,new Vector3(x+.22f,-.38f,-4.91f));
+        }
+    }
+
+    internal void Update(AcademicState state,Camera camera,bool leisure)
+    {
+        int sport=state.courtLevel, fish=state.fishingLevel;
+        bool play=sport>0 && leisure && !CampusClock.Raining, cast=fish>0 && leisure && !CampusClock.Raining;
+        closedCourt.gameObject.SetActive(sport==0);
+        closedFishing.gameObject.SetActive(fish==0);
+        for(int i=0;i<3;i++){court[i].gameObject.SetActive(i<sport);fishing[i].gameObject.SetActive(i<fish);}
+        ball.gameObject.SetActive(play);
+        float time=Time.time;
+        for(int i=0;i<players.Length;i++){
+            var player=players[i];
+            bool active=play && i<sport*2;
+            player.gameObject.SetActive(active);
+            if(!active)continue;
+            float a=time*(.39f+.06f*(i%3))+i*1.52f;
+            float side=(i%2==0?-1:1)*1.44f;
+            var point=Court+new Vector3(side+Mathf.Sin(a)*1.91f,.21f,Mathf.Cos(a)*1.53f);
+            CampusCommute.Step(player,point,"Играет на спортплощадке",camera,true);
+        }
+        ball.localPosition=new Vector3(Mathf.Sin(time*.53f)*2.65f,.22f+Mathf.Abs(Mathf.Sin(time*4))*0.23f,Mathf.Cos(time*.76f)*1.4f);
+        ball.Rotate(Vector3.right,Time.deltaTime*180);
+        for(int i=0;i<anglers.Length;i++){
+            bool active=cast && i<=fish;
+            anglers[i].gameObject.SetActive(active);
+            rods[i].gameObject.SetActive(active);
+            floats[i].gameObject.SetActive(active);
+            if(!active)continue;
+            anglers[i].Activity="Рыбачит с берега";
+            anglers[i].SetSeated(false,1,Vector3.back);
+            float motion=Mathf.Sin(time*1.29f+i*1.4f);
+            rods[i].localRotation=Quaternion.Euler(motion*1.75f,0,0);
+            var p=floats[i].localPosition;p.y=-.39f+motion*.025f;
+            floats[i].localPosition=p;
+        }
+    }
+}

@@ -1,6 +1,9 @@
+internal enum CampusVenue { Park, Court, Fishing, Marina, Circuit }
+
 internal sealed partial class AcademicState
 {
     public int parkLevel, engineeringLevel, engineeringTrials, commuteArrivals, commuteDepartures;
+    public int courtLevel, fishingLevel;
     public int transitDay, transitArrived, transitDeparted, trialDay, trialsToday;
     public double trialReturn;
 
@@ -14,12 +17,37 @@ internal sealed partial class AcademicState
     internal bool EngineeringReady=>Level>=EngineeringUnlock &&
         staff.Exists(t=>t.grade>=1) && rooms.Exists(r=>r.kind=="class" && r.equipment>=1);
 
-    internal bool BuildProject(bool circuit)
+    internal int RecreationComfort=>courtLevel*7+fishingLevel*6;
+    internal int VenueTier(CampusVenue venue)=>venue switch {
+        CampusVenue.Circuit=>engineeringLevel,CampusVenue.Court=>courtLevel,CampusVenue.Fishing=>fishingLevel,
+        CampusVenue.Marina=>yachtLevel,_=>parkLevel
+    };
+    internal int VenueCost(CampusVenue venue)=>venue switch {
+        CampusVenue.Circuit=>CircuitCost, CampusVenue.Marina=>YachtUpgradePrice,
+        CampusVenue.Court=>courtLevel switch {0=>520000,1=>940000,2=>2240000,_=>-1},
+        CampusVenue.Fishing=>fishingLevel switch {0=>430000,1=>790000,2=>1540000,_=>-1},
+        _=>ParkCost
+    };
+
+    internal bool VenueReady(CampusVenue venue)
     {
-        int cost=circuit?CircuitCost:ParkCost;
-        if((circuit?!EngineeringReady:Level<ParkUnlock) || trialReturn>0 && circuit || !Spend(CashLine.Construction,cost))return false;
-        if(circuit)engineeringLevel++;else parkLevel++;
-        Save();return true;
+        if(VenueTier(venue)>0)return true;
+        return venue==CampusVenue.Circuit?EngineeringReady:Level>=ParkUnlock;
+    }
+
+    internal bool BuildProject(CampusVenue venue)
+    {
+        if(venue==CampusVenue.Marina)return UpgradeYacht();
+        int cost=VenueCost(venue);
+        if(!VenueReady(venue) || venue==CampusVenue.Circuit && trialReturn>0 || !Spend(CashLine.Construction,cost))return false;
+        switch(venue){
+            case CampusVenue.Circuit:engineeringLevel++;break;
+            case CampusVenue.Court:courtLevel++;break;
+            case CampusVenue.Fishing:fishingLevel++;break;
+            default:parkLevel++;break;
+        }
+        Save();
+        return true;
     }
 
     internal const int TrialDuration=22;

@@ -103,11 +103,13 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         var t=Teacher(index);if(t==null || t.grade<2)return;
         t.automatic=on;Save();
     }
-    public int YachtUpgradePrice => yachtLevel==0 ? 360000 : yachtLevel==1 ? 800000 : yachtLevel==2 ? 1600000 : -1;
-    public int YachtIncome => yachtLevel==0 ? 0 : yachtLevel==1 ? 24000 : yachtLevel==2 ? 52000 : 96000;
+    internal const int YachtMaxLevel=4;
+    public int YachtUpgradePrice => yachtLevel switch {0=>360000,1=>800000,2=>1600000,3=>7800000,_=>-1};
+    internal bool YachtAutomated=>yachtLevel>=YachtMaxLevel;
+    public int YachtIncome => yachtLevel switch {0=>0,1=>24000,2=>52000,3=>96000,_=>120000};
     internal const int FleetLimit=4;
     public int extraYachts;
-    public double[] yachtReturns;
+    public double[] yachtReturns, nextAutomaticYacht;
     internal int FleetSize=>yachtLevel==0?0:1+Mathf.Clamp(extraYachts,0,FleetLimit-1);
     internal int HullPrice=>FleetSize==0 || FleetSize>=FleetLimit?-1:1200000*FleetSize;
     internal bool BuyHull()
@@ -116,12 +118,31 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if(cost<0 || !Spend(CashLine.Construction,cost))return false;
         extraYachts++;Save();return true;
     }
-    internal double ReturnAt(int hull)=>yachtReturns!=null && hull<yachtReturns.Length?yachtReturns[hull]:0;
+    internal double ReturnAt(int hull)=>yachtReturns!=null && hull>=0 && hull<yachtReturns.Length?yachtReturns[hull]:0;
+
+    internal bool AnyYachtAtSea()
+    {
+        for(int i=0;i<FleetSize;i++)if(ReturnAt(i)>0)return true;
+        return false;
+    }
+
+    internal bool DispatchYachtAutomatically(int hull)
+    {
+        if(!YachtAutomated || CampusClock.Raining || CampusClock.Hour<8.5f || CampusClock.Hour>20.75f ||
+            ReturnAt(hull)>0)return false;
+        if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
+        if(nextAutomaticYacht[hull]>CampusClock.OpenSeconds)return false;
+        return DispatchYacht(hull);
+    }
     internal bool DispatchYacht(int hull)
     {
         if(hull<0 || hull>=FleetSize || CampusClock.Raining || ReturnAt(hull)>0)return false;
         if(yachtReturns==null || yachtReturns.Length!=FleetLimit)Array.Resize(ref yachtReturns,FleetLimit);
         yachtReturns[hull]=CampusClock.OpenSeconds+CampusMarina.TripDuration;
+        if(YachtAutomated){
+            if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
+            nextAutomaticYacht[hull]=CampusClock.OpenSeconds+85+6*hull;
+        }
         Save();return true;
     }
     internal int SettleYacht(int hull)
@@ -136,7 +157,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool UpgradeYacht()
     {
         int cost=YachtUpgradePrice;
-        if(Level<YachtUnlockLevel || cost<0 || money<cost)return false;
+        if(Level<YachtUnlockLevel || cost<0 || money<cost || AnyYachtAtSea())return false;
         Spend(CashLine.Construction,cost);yachtLevel++;Save();return true;
     }
     public int CompleteSailing()
@@ -194,7 +215,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool revenueImported;
     public int sailingJoy;
     public long earnedRevenue;
-    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort));
+    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort));
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
     public int StudyGroups=>timetableEnabled?2:1;
 
