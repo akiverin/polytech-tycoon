@@ -178,9 +178,10 @@ internal static class CampusStreet
         float x=-side*.673f,y=2.015f,v=park?0:.5f;
         const float span=2.5f;
         var mesh=new Mesh{name="Название остановки"};
+        float left=-.78f+side*span*.5f,right=-.78f-side*span*.5f;
         mesh.vertices=new[]{
-            new Vector3(x,y,-.78f-side*span*.5f),new Vector3(x,y,-.78f+side*span*.5f),
-            new Vector3(x,y+.31f,-.78f+side*span*.5f),new Vector3(x,y+.31f,-.78f-side*span*.5f)
+            new Vector3(x,y,left),new Vector3(x,y,right),
+            new Vector3(x,y+.31f,right),new Vector3(x,y+.31f,left)
         };
         mesh.uv=new[]{new Vector2(0,v),new Vector2(1,v),new Vector2(1,v+.5f),new Vector2(0,v+.5f)};
         mesh.colors32=new Color32[]{new(255,255,255,255),new(255,255,255,255),new(255,255,255,255),new(255,255,255,255)};
