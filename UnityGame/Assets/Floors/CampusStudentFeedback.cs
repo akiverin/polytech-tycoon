@@ -114,9 +114,10 @@ internal static class CampusStudentFeedback
 
     static void AddCommute(List<StudentReport> reports,AcademicState state,int profile)
     {
-        int group=(profile%1000)/AcademicState.GroupSize;
-        int person=(profile%1000)%AcademicState.GroupSize;
-        if(!state.HadFirstBell(group) || !CampusCommute.TryLateArrival(state,profile,out int delay,out var stop))return;
+        int arrivalProfile=profile%1000;
+        int group=arrivalProfile/AcademicState.GroupSize;
+        int person=arrivalProfile%AcademicState.GroupSize;
+        if(!state.HadFirstBell(group) || !CampusCommute.TryLateArrival(state,arrivalProfile,out int delay,out var stop))return;
         int tier=state.TransitToday;
         bool stillComing=CampusCommute.Minute<AcademicState.CampusEntryMinute(tier,group,person);
         string amount=delay+" мин.";
