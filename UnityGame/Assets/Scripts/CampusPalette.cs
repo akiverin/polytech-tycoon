@@ -84,18 +84,19 @@ internal static class CampusPalette
     }
     public static bool Nav(Rect r,CampusIcon icon,string label,Color accent,bool active=false){
         bool clicked=GUI.Button(r,GUIContent.none,GUIStyle.none);float mid=r.center.x;
-        var tile=new Rect(r.x+1,r.y,r.width-2,r.height);
-        Color baseColor=Color.Lerp(new Color32(40,52,89,255),accent,r.Contains(Event.current.mousePosition)?.42f:.20f);
-        Tile(tile,active?accent:baseColor);
-        DockIcon(new Rect(mid-12,r.y+2,24,21),icon,active?Navy:accent);
-        CampusUI.Label(new Rect(r.x,r.y+20,r.width,16),label,12,active?Navy:Paper,true,TextAnchor.MiddleCenter);
+        var tile=new Rect(r.x+2,r.y+2,r.width-4,r.height-4);
+        Color baseColor=Color.Lerp(new Color32(45,50,82,255),accent,r.Contains(Event.current.mousePosition)?.27f:.12f);
+        CampusUI.Fill(tile,active?accent:baseColor,6);
+        DockIcon(new Rect(mid-12,r.y+4,24,19),icon,active?Navy:accent);
+        CampusUI.Label(new Rect(r.x,r.y+21,r.width,15),label,r.width<69?11:12,active?Navy:Paper,true,TextAnchor.MiddleCenter);
         return clicked;
     }
     public static void ModalBackground(float w,float h){CampusUI.Fill(new Rect(0,0,w,h),new Color(.06f,.085f,.14f,.57f),0);}
     public static void Header(float w,string title,string subtitle,CampusIcon icon,Color accent){
-        Tile(new Rect(0,0,w,66),new Color32(53,50,91,255));
-        Tile(new Rect(13,14,39,39),accent);Icon(new Rect(21,22,23,23),icon,Navy);
-        CampusUI.Label(new Rect(63,8,w-107,32),title,21,Paper,true);
-        CampusUI.Label(new Rect(64,39,w-108,19),subtitle,12,accent);
+        CampusUI.Fill(new Rect(3,3,w-6,63),new Color32(40,42,72,255),8);
+        CampusUI.Fill(new Rect(13,61,w-26,1),Color.Lerp(Navy,accent,.37f),0);
+        Tile(new Rect(14,14,39,39),accent);Icon(new Rect(22,22,23,23),icon,Navy);
+        CampusUI.Label(new Rect(64,8,w-108,31),title,w<295?18:22,Paper,true);
+        CampusUI.Label(new Rect(64,39,w-108,18),subtitle,w<295?11:12,accent);
     }
 }

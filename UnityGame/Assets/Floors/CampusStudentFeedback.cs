@@ -92,7 +92,7 @@ internal static class CampusStudentFeedback
                 "Когда в вестибюле много людей, хочется видеть дежурного.","Наймите охранника или усильте входную зону.",
                 "Вестибюль · корпус 1",new Vector3(-.72f,.24f,0),1,1));
         }
-        if(person.IsEnrolled && state.StudentValuesScholarships(person.Profile) && state.StudentScholarshipAmount(person.Profile)<=0){
+        if(person.IsEnrolled && AcademicState.StudentValuesScholarships(person.Profile) && state.StudentScholarshipAmount(person.Profile)<=0){
             var issue=state.ScholarshipFundingIssue;
             if(issue!=ScholarshipIssue.None){
                 string quote=issue switch {
@@ -150,7 +150,7 @@ internal static class CampusStudentFeedback
             var room=Array.Find(floor.rooms,candidate=>candidate.Key==note.room);
             if(room==null)continue;
             reports.Add(new StudentReport(StudentConcern.Lunch,StudentFollowUp.Room,"Очередь в столовой",
-                note.seats?"На обеде пришлось подождать, пока освободится стол.":"На перемене долго ждал у раздачи.",
+                note.seats?"На обеде пришлось подождать, пока освободится стол.":"На перемене пришлось долго ждать у раздачи.",
                 note.seats?"Увеличьте число мест за столами.":"Ускорьте раздачу в столовой.","Столовая · этаж "+floor.level,
                 CampusFloorMesh.DiningTill(room,0),floor.building,floor.level,room.Key));
             return;

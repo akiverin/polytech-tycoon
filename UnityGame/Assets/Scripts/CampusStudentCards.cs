@@ -102,32 +102,20 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         tex.SetPixels32(pixels);tex.Apply(false,true);faces[(int)mood]=tex;return tex;
     }
 
-    static Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,CampusActor person,out string opinion)
+    Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,CampusActor person,out string opinion)
     {
-        string lower=activity.ToLowerInvariant();
-        bool waiting=lower.Contains("очеред") || lower.Contains("жд") || lower.Contains("двер");
-        bool lunch=lower.Contains("обедает") || lower.Contains("за столом") || lower.Contains("обедаю");
-        int score=waiting?-2:lunch?2:seed%3-1;
-        opinion=campus[seed%campus.Length];
-        if(lunch)opinion="После обеда легче сосредоточиться.";
-        bool campusSafety=building>0 && person.Job==CampusJob.Student;
-        bool nervous=campusSafety && state.SecurityScore<35 && seed%4==0;
-        bool reassured=campusSafety && state.SecurityScore>=64;
-        if(nervous)score-=2;
-        if(reassured)score+=2;
-        int rubbish=state.ZoneAt(building,floor)?.Count??0;
-        if(building>0 && seed%3!=1 && rubbish>0){
-            score-=rubbish>2?4:2;
-            opinion="В коридоре мусор. Здесь нужна уборка.";
-        }else if(building>0 && seed%3!=0 && state.Get(building+"-"+floor+"-wc")==null){
-            score-=3;opinion="На этом этаже нужен открытый туалет.";
-        }else if(building==0 && CampusClock.Raining && seed%2==1){
+        bool lunch=activity.Contains("Обедает") || activity.Contains("столом");
+        int score=lunch?2:seed%3-1;
+        opinion=lunch?"После обеда легче сосредоточиться.":campus[seed%campus.Length];
+        foreach(var report in reports){
+            if(report.Concern==StudentConcern.Scholarship)continue;
+            score-=report.Concern==StudentConcern.Cleanliness || report.Concern==StudentConcern.Entrance?2:3;
+        }
+        if(building==0 && CampusClock.Raining && seed%2==1){
             score-=2;opinion="Дождь. Скорее бы добраться до корпуса.";
-        }else if(waiting)opinion="Хотелось бы меньше ждать у двери.";
-        else if(nervous)opinion="На входе хочется видеть дежурного.";
-        else if(reassured && seed%3==0)opinion="На входе спокойно. Можно не волноваться.";
-        else if(campusSafety && building==1 && floor==1 && state.Get(AcademicState.CloakroomId)!=null)
-            opinion="Хорошо, что можно оставить куртку внизу.";
+        }else if(person.IsEnrolled && building==1 && floor==1 && state.Get(AcademicState.CloakroomId)!=null){
+            score++;opinion="Хорошо, что можно оставить куртку внизу.";
+        }
         if(person.IsEnrolled)score+=state.StudentScholarshipMood(person.Profile);
         return score<=-3?Mood.Upset:score<0?Mood.Tired:score>=1?Mood.Happy:Mood.Calm;
     }

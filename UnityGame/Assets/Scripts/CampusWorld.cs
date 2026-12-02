@@ -182,16 +182,24 @@ public sealed class CampusWorld : MonoBehaviour
         if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || CampusTransitPanel.Blocked)return;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
-        float brand=Mathf.Min(192,w-188);
-        CampusPalette.Tile(new Rect(11,11,brand,46),CampusPalette.Navy);
-        CampusUI.Fill(new Rect(11,18,3,31),CampusPalette.Peach,1);
-        CampusUI.Label(new Rect(22,12,brand-16,23),"Polytech Tycoon",17,CampusUI.Cream,true);
-        CampusPalette.Progress(new Rect(22,47,brand-25,5),floors.GameState.LevelProgress);
-        CampusUI.Label(new Rect(22,31,brand-16,15),"Ур. "+floors.UniversityLevel+"  ·  "+floors.Role,11,CampusUI.Soft);
-        var funds=new Rect(w-177,11,122,36);
-        CampusPalette.Tile(funds,CampusPalette.Sun);CampusPalette.Coin(new Rect(funds.x-5,funds.y+6,23,23));
+        float brand=Mathf.Min(218,w-196);
+        var university=new Rect(10,11,brand,46);
+        CampusPalette.Tile(university,CampusPalette.Navy);
+        bool emblem=brand>=155;
+        float labelX=emblem?44:21;
+        if(emblem){
+            CampusUI.Fill(new Rect(18,18,22,22),CampusPalette.Mint,4);
+            CampusPalette.Icon(new Rect(22,22,14,14),CampusIcon.College,CampusPalette.Navy);
+        }
+        CampusUI.Label(new Rect(labelX,12,university.xMax-labelX-6,21),"Polytech Tycoon",brand<155?15:17,CampusUI.Cream,true);
+        CampusUI.Label(new Rect(labelX,31,university.xMax-labelX-6,14),"Ур. "+floors.UniversityLevel+" · "+floors.Role,11,CampusUI.Soft);
+        CampusPalette.Progress(new Rect(19,47,brand-18,5),floors.GameState.LevelProgress);
+        var funds=new Rect(w-183,11,128,44);
+        CampusPalette.Tile(funds,CampusUI.Cream);
+        CampusUI.Label(new Rect(funds.x+22,funds.y+3,funds.width-25,13),"Бухгалтерия",10,CampusUI.Green,true,TextAnchor.MiddleCenter);
+        CampusPalette.Coin(new Rect(funds.x+5,funds.y+14,21,21));
         if(GUI.Button(funds,GUIContent.none,GUIStyle.none))floors.OpenFinances();
-        floors.DrawTreasuryAmount(funds);
+        floors.DrawTreasuryAmount(new Rect(funds.x+8,funds.y+15,funds.width-12,26));
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
             Pin(new Vector3(-.6f,CampusArchitecture.MainRoof+.25f,4),"I  ·  Корпус",1,88,s);
             Pin(new Vector3(CampusPassage.CenterX,5.1f,20),"II  ·  Корпус",2,92,s);
@@ -201,7 +209,7 @@ public sealed class CampusWorld : MonoBehaviour
         CampusUI.Fill(new Rect(bx,by,bw,48),CampusPalette.Navy,11);
         float step=(bw-8)/4;
         Rect Cell(int i)=>new Rect(bx+4+step*i,by+4,step,40);
-        if(GUI.Button(new Rect(11,11,brand,46),GUIContent.none,GUIStyle.none))floors.ToggleRanking();
+        if(GUI.Button(university,GUIContent.none,GUIStyle.none))floors.ToggleRanking();
         if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,true)){Home();CampusSound.Play("tap");}
         if(CampusPalette.Nav(Cell(1),CampusIcon.Lab,"Проекты",CampusPalette.Sun))projects.Open();
         if(CampusPalette.Nav(Cell(2),CampusIcon.Staff,"Ректорат",CampusPalette.Violet))floors.ToggleStaff();
