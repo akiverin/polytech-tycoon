@@ -4,7 +4,7 @@ using UnityEngine;
 internal sealed partial class AcademicState
 {
     // Unlocks use the university's lifetime progress. The league separately compares this institution to rivals.
-    public int bestUniversityLevel, bestLeagueRank;
+    public int bestUniversityLevel, bestLeagueRank, legacyExperienceCredit;
     static readonly int[] LevelMarks={0,46,105,185,285,420,600,820,1100,1450,1890,2440};
     static readonly string[] LevelNames={
         "Первая кафедра","Учебный кампус","Городской кампус","Инженерный университет",
@@ -72,7 +72,7 @@ internal sealed partial class AcademicState
     {
         get
         {
-            long score=Math.Min(24,lessons)*6+Math.Clamp(lessons-24,0,96)*3L+Math.Max(0,lessons-120);
+            long score=legacyExperienceCredit+Math.Min(24,lessons)*6+Math.Clamp(lessons-24,0,96)*3L+Math.Max(0,lessons-120);
             score+=UpgradedFacilities+Education+8*(StudyGroups-1)+Math.Max(0,staff.Count-1)*4;
             foreach(var teacher in staff)score+=4*teacher.grade;
             score+=parkLevel*13L+yachtLevel*8L+engineeringLevel*27L+Math.Min(24,engineeringTrials)*3L;
@@ -122,6 +122,7 @@ internal sealed partial class AcademicState
         foreach(var teacher in staff)previous+=4*teacher.grade;
         previous+=(Happiness-40)/2+Education+earnedRevenue/120000+8*(StudyGroups-1);
         bestUniversityLevel=(int)Math.Clamp(1+previous/50,1,LevelMarks.Length);
+        legacyExperienceCredit=Math.Max(0,LevelMarks[bestUniversityLevel-1]-Experience);
     }
 
     internal void RecordUniversityProgress()
