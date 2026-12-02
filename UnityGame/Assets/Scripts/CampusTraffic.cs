@@ -5,7 +5,10 @@ internal sealed class CampusTraffic : MonoBehaviour
 {
     internal const float Slope=.16f, Crosswalk=-1.85f, DwellMinutes=17f;
     internal const float VehicleGround=.126f;
-    const float Cycle=120f, Portal=118f, SignalCycle=32f, SignalOffset=22f;
+    // Each direction has a three-hour headway; no two lines share a stop window.
+    const int ServiceCycle=180, ExtraConvoyOffset=90;
+    const float Portal=118f, SignalCycle=32f, SignalOffset=22f;
+    const float ExitAt=83f, ApproachMinutes=37f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
     const float TramCrossing=4.2f, RoadCrossing=4.9f, MaxHeadway=.61f;
     const float BusLength=4.15f, MaximumCarLength=3.19f;
@@ -14,11 +17,12 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
     static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
-    static readonly int[] Arrival={488,491,494,497};
+    static readonly int[] Arrival={482,502,554,604};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
     CarAppearance[] carAppearances;
     static CampusTraffic instance;
-    readonly Vehicle[] fleet=new Vehicle[8];
+    readonly Vehicle[] fleet=new Vehicle[4];
+    readonly Follower[][] extraConvoys=new Follower[2][];
     readonly Transform[] stops=new Transform[4];
     CampusStreet.Signals signals;
     AcademicState state;
@@ -74,8 +78,8 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal static int NextRideStart(int cohort,float ready)
     {
         int first=Arrival[Line(cohort)];
-        int arrival=first+Mathf.FloorToInt((ready-first)/60f)*60;
-        return ready<=arrival+DwellMinutes-1.6f?arrival:arrival+60;
+        int arrival=first+Mathf.FloorToInt((ready-first)/ServiceCycle)*ServiceCycle;
+        return ready<=arrival+DwellMinutes-1.6f?arrival:arrival+ServiceCycle;
     }
     static float LocalMinute=>(float)(CampusClock.CampusMinutes%1440);
     static float Platform(int line)=>Direction(line)*(IsTram(line)?2.44f:4.98f);
@@ -92,9 +96,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal static Vector3 CarriedPoint(bool morning,int cohort,int seat,int pickup=-1)
     {
         int line=Line(cohort);
-        int visit=(pickup<0?RideStart(morning,cohort):pickup)-Arrival[line];
-        int fleetIndex=line+((visit/60)&1)*4;
-        Transform hull=instance?instance.fleet[fleetIndex]?.hull:null;
+        Transform hull=instance?instance.fleet[line]?.hull:null;
         return hull?hull.TransformPoint(new Vector3(-.27f,.47f,(seat%4-1.5f)*.49f)):
             InteriorPoint(morning,cohort);
     }
@@ -170,9 +172,10 @@ internal sealed class CampusTraffic : MonoBehaviour
         if(minute<release)return lineHold;
         if(minute<crossed)return Approach(lineHold,after,(minute-release)/crossing,true,false);
 
-        const float turn=83f;
-        if(phase<turn)return Approach(after,direction*Portal,(minute-crossed)/(start+turn-crossed),false,false);
-        float arriving=(phase-turn)/(Cycle-turn);
+        if(phase<ExitAt)return Approach(after,direction*Portal,(minute-crossed)/(start+ExitAt-crossed),false,false);
+        const float enterAt=ServiceCycle-ApproachMinutes;
+        if(phase<enterAt)return direction*Portal;
+        float arriving=(phase-enterAt)/ApproachMinutes;
         if(tram)return Approach(-direction*Portal,stop,arriving,false,true);
         // Stay at cruising speed until the last part of the approach. This keeps the next
         // bus from reaching the back of the previous convoy when it waits through a signal.
@@ -185,7 +188,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     static float WithoutBus(int line,float phase,float minute)
     {
         float direction=Direction(line),start=minute-phase;
-        int trip=Mathf.FloorToInt(start/Cycle);
+        int trip=Mathf.FloorToInt(start/ServiceCycle);
         float hold=Crosswalk-direction*3.1f;
         float startDrive=7+Variation(trip*7919+line*113)*7;
         float reach=44+Variation(trip*2213+line*863)*4;
@@ -195,7 +198,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         float crossed=release+RoadCrossing;
         float past=Crosswalk+direction*31f;
         if(minute<crossed)return Approach(hold,past,(minute-release)/RoadCrossing,true,false);
-        float farSide=start+102;
+        float farSide=start+93;
         return Approach(past,direction*Portal,(minute-crossed)/(farSide-crossed),false,false);
     }
 
@@ -203,7 +206,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     {
         float lagged=minute-follower.lag;
         float direction=Direction(line);
-        float phase=Mathf.Repeat(lagged-Arrival[line]+offset,Cycle);
+        float phase=Mathf.Repeat(lagged-Arrival[line]+offset,ServiceCycle);
         float behind=bus?Sample(line,phase,lagged,out _):WithoutBus(line,phase,lagged);
         return Mathf.Repeat(behind-direction*follower.setback+Portal,2*Portal)-Portal;
     }
@@ -224,6 +227,7 @@ internal sealed class CampusTraffic : MonoBehaviour
             fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram),
                 followers=tram?System.Array.Empty<Follower>():BuildConvoy(i/2,hull.localRotation,ink)};
             CampusVehicleLights.Street(hull,tram);
+            if(!tram)extraConvoys[line/2]=BuildConvoy(line/2+2,hull.localRotation,ink);
         }
         Update();
     }
@@ -401,16 +405,10 @@ internal sealed class CampusTraffic : MonoBehaviour
             if(vehicle==null)continue;
             bool inService=Runs(routeStage,line);
             if(switchRoutes)vehicle.hull.gameObject.SetActive(inService);
-            float offset=i>=4?60f:0;
-            float phase=Mathf.Repeat(minute-Arrival[line]+offset,Cycle);
-            float absoluteMinute=(float)CampusClock.CampusMinutes;
-            int trip=Mathf.FloorToInt((absoluteMinute-Arrival[line]+offset)/Cycle);
-            foreach(var follower in vehicle.followers){
-                float followerZ=FollowPosition(line,minute,offset,follower,inService);
-                if(follower.trip==int.MinValue || Mathf.Abs(followerZ)>87)PickAppearance(follower,trip);
-                follower.hull.localPosition=Road(followerZ,Lanes[line],VehicleGround);
-            }
+            MoveConvoy(vehicle.followers,line,minute,0,inService);
+            if(!IsTram(line))MoveConvoy(extraConvoys[line/2],line,minute,ExtraConvoyOffset,false);
             if(!inService)continue;
+            float phase=Mathf.Repeat(minute-Arrival[line],ServiceCycle);
             float z=Sample(line,phase,minute,out float open);
             vehicle.hull.localPosition=Road(z,Lanes[line],VehicleGround);
             float door=DoorZ(IsTram(line)),slide=.145f+open*.38f;
@@ -418,4 +416,16 @@ internal sealed class CampusTraffic : MonoBehaviour
             vehicle.rightDoor.localPosition=new Vector3(.758f,.91f,door+slide);
         }
     }
+
+    void MoveConvoy(Follower[] convoy,int line,float minute,int offset,bool followsBus)
+    {
+        // Phase repeats at dawn. The appearance still rotates between days.
+        int trip=(CampusClock.DayIndex-1)*8+Mathf.FloorToInt((minute-Arrival[line]+offset)/ServiceCycle);
+        foreach(var follower in convoy){
+            float z=FollowPosition(line,minute,offset,follower,followsBus);
+            if(follower.trip==int.MinValue || Mathf.Abs(z)>87)PickAppearance(follower,trip);
+            follower.hull.localPosition=Road(z,Lanes[line],VehicleGround);
+        }
+    }
+
 }

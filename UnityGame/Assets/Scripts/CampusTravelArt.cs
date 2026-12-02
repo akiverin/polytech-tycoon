@@ -108,10 +108,15 @@ internal static class CampusTravelArt
         return ways;
     }
 
-    internal static Vector3 CycleCommute(float progress,int line,CampusRide mode,int person)=>
-        Approaches[(line<2?0:3)+(int)mode].At(progress,(person%4-1.5f)*.105f*Mathf.Min(1,(1-progress)*5));
+    internal static Vector3 CycleCommute(float progress,int line,CampusRide mode,int person,bool morning)
+    {
+        float lane=mode==CampusRide.OnFoot?CampusPathTraffic.WalkerLane(morning,person):
+            (morning?1:-1)*CampusPathTraffic.RollingLane;
+        return Approaches[(line<2?0:3)+(int)mode].At(progress,lane*Mathf.SmoothStep(0,1,(1-progress)*12));
+    }
 
-    internal static Vector3 WalkFromParking(float progress,CampusRide mode)=>Dismount[(int)mode].At(progress,0);
+    internal static Vector3 WalkFromParking(float progress,CampusRide mode,int person,bool morning)
+        =>Dismount[(int)mode].At(progress,CampusPathTraffic.WalkerLane(morning,person)*Mathf.Sin(progress*Mathf.PI));
 
     // The original bikes occupy this narrow grass verge in two baked materials.
     // Filter by all three coordinates and by the component's height and paint.
