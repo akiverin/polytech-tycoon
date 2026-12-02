@@ -69,10 +69,11 @@ internal sealed partial class AcademicState
             default:return faculty==3 || faculty==7;
         }
     }
-    public int TuitionFor(RoomProgress room,int instructor)
+    public int TuitionFor(RoomProgress room,int instructor)=>TuitionFor(room,instructor,room.interior,room.equipment);
+    int TuitionFor(RoomProgress room,int instructor,int interior,int equipment)
     {
         var t=Teacher(instructor);
-        int rate=30000+5000*room.interior+8500*room.equipment+(CampusStudios.For(room.id)?.Premium??0);
+        int rate=30000+5000*interior+8500*equipment+(CampusStudios.For(room.id)?.Premium??0);
         if(t!=null){
             bool match=Fits(instructor,room.id);
             rate+=6500*t.grade+PracticeBonus(t)+(match?ProfilePremium(instructor):0);
@@ -81,6 +82,15 @@ internal sealed partial class AcademicState
         return rate*(100-TeachingPenalty)/100;
     }
     public int Tuition(RoomProgress room)=>TuitionFor(room,room.instructor);
+    public (int seats,int lesson) ClassroomUpgradeGain(RoomProgress room,RoomUpgrade upgrade)
+    {
+        if(UpgradePrice(room,upgrade)<0)return (0,0);
+        int addedSeats=upgrade==RoomUpgrade.Seats?2:0;
+        int previous=Tuition(room);
+        int next=TuitionFor(room,room.instructor,room.interior+(upgrade==RoomUpgrade.Interior?1:0),
+            room.equipment+(upgrade==RoomUpgrade.Equipment?1:0));
+        return (addedSeats,(room.Seats+addedSeats)*next-room.Seats*previous);
+    }
     public void RecordTeaching(RoomProgress room)
     {
         var teacher=Teacher(room.instructor);

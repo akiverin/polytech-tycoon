@@ -64,10 +64,8 @@ internal sealed partial class CohortJourney
     readonly bool stem;
     readonly CohortLift[] cabs=new CohortLift[2];
     Phase phase;
-    Vector3 focus;
     float elapsed, animation;
     int attended, seats;
-    bool presented;
     public string RoomId => room.Key;
     public bool Settled => phase==Phase.Ready;
     public bool OnPlan(FloorPlan other) => other==plan;
@@ -91,10 +89,10 @@ internal sealed partial class CohortJourney
     int SeatCount => Mathf.Min(students.Length-attended,seats);
 
     public CohortJourney(CampusWorld world, Material material, FloorPlan plan, CampusRoom room,
-                         RoomProgress progress,AcademicState state,bool firstArrival,bool follow,int scheduledGroup=-1)
+                         RoomProgress progress,AcademicState state,bool firstArrival,bool walkFromLift,int scheduledGroup=-1)
     {
         this.world=world; this.material=material; this.plan=plan; this.room=room;
-        this.state=state;group=scheduledGroup;this.attended=group<0?state.attended:0; seats=progress.Seats; presented=follow;
+        this.state=state;group=scheduledGroup;this.attended=group<0?state.attended:0; seats=progress.Seats;
         lifts=System.Array.FindAll(plan.rooms,r=>r.kind=="lift");
         doorSide=CampusFloorMesh.DoorSide(room);
         stem=plan.building==2 && room.z < -4;
@@ -104,23 +102,17 @@ internal sealed partial class CohortJourney
         if(group>=0){Settle();return;}
         if((state.diningMask!=0 || state.legacyRestMask!=0) && BeginLunch(true))return;
         if(firstArrival)Entrance();
-        else if(follow)WalkFromLift();
+        else if(walkFromLift)WalkFromLift();
         else Settle();
     }
 
     void Change(Phase next){phase=next;elapsed=0;}
-    void Shot(Vector3 target,float size,float yaw,float pitch)
-    {
-        focus=target;
-        if(presented && group<0)world.Frame(target,size,yaw,pitch);
-    }
     void Layers(int layer)
     {
         foreach(var student in students)student.actor.gameObject.layer=layer;
     }
     public void Show(bool value)
     {
-        presented=value;
         root.gameObject.SetActive(value);
     }
     public void Dispose()
@@ -138,8 +130,6 @@ internal sealed partial class CohortJourney
     void Entrance()
     {
         Change(Phase.Entrance); Layers(8);
-        if(presented) world.ShowExterior(true);
-        Shot(new Vector3(-1.5f,1.05f,-.2f),Mathf.Max(3.55f,4.4f/world.Cam.aspect),13,24);
         for(int i=0;i<students.Length;i++)
         {
             float lane=i%2==0?-.44f:.35f;
@@ -163,9 +153,7 @@ internal sealed partial class CohortJourney
     void Board()
     {
         Change(Phase.Boarding); Layers(0);
-        if(presented)world.ShowExterior(false);
         for(int i=0;i<cabs.Length;i++){cabs[i]=new CohortLift(root,material,i);cabs[i].Pose(0,1);}
-        Shot(CohortLift.Origin+new Vector3(-.5f,1.58f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
         CampusSound.Play("door");
         for(int i=0;i<students.Length;i++)
         {
@@ -189,7 +177,6 @@ internal sealed partial class CohortJourney
             var w=students[i];w.actor.transform.position=CabPlace(i-attended)+Vector3.up*height;
             w.actor.SetPose(4,(int)(animation*1.7f+i));
         }
-        Shot(CohortLift.Origin+new Vector3(-.47f,1.5f+height*.86f,0),Mathf.Max(2.8f,3.8f/world.Cam.aspect),5,14);
     }
 
     Vector3 LiftDoor(int index)=>lifts[Mathf.Min(index/4,lifts.Length-1)].Local(0,Ground,.31f);
@@ -231,9 +218,6 @@ internal sealed partial class CohortJourney
     {
         Change(Phase.ToClass); Layers(0);
         ReleaseCars();
-        if(presented)world.ShowExterior(false);
-        var bankCenter=(LiftDoor(0)+LiftDoor(7))*.5f;
-        Shot(bankCenter+Vector3.up*.48f,Mathf.Max(3.1f,3.45f/world.Cam.aspect),0,49);
         for(int i=0;i<students.Length;i++)
         {
             var w=students[i];w.actor.transform.localScale=Vector3.one*1.08f;
@@ -265,19 +249,6 @@ internal sealed partial class CohortJourney
             w.Step(0,world.Cam,animation+i);
         }
     }
-    public void Finish()
-    {
-        if(DiningActive){fastLunch=!fastLunch;return;}
-        Settle();
-        if(presented) { world.ShowExterior(false); ClassroomShot(); }
-    }
-    void ClassroomShot()
-    {
-        var center=Vector3.Lerp(room.Position,AtDoor(.6f,.37f),.30f)+Vector3.up*.45f;
-        center+=new Vector3(world.Cam.aspect>1?-.82f:0,0,-.32f);
-        Shot(center,Mathf.Max(3.65f,3.65f/world.Cam.aspect),0,51);
-    }
-
     public void Capacity(int newSeats)
     {
         if(newSeats==seats)return;
@@ -358,7 +329,7 @@ internal sealed partial class CohortJourney
     public bool Tick(float dt)
     {
         animation+=dt; elapsed+=dt;
-        if(DiningActive){TickLunch(Mathf.Min(dt*(fastLunch?3:1),.3f));return false;}
+        if(DiningActive){TickLunch(Mathf.Min(dt,.3f));return false;}
         string activity=phase==Phase.Ascent || phase==Phase.Boarding ? "Едет на лифте" : phase==Phase.Entrance ? "Идёт на первую пару" : "Идёт по коридору";
         foreach(var w in students)w.actor.Activity=phase==Phase.Ready && w.next>=w.path.Count ? (w.finalPose==5?"На занятии":"Ждёт у аудитории") : activity;
         if(phase==Phase.Ascent)
@@ -368,7 +339,6 @@ internal sealed partial class CohortJourney
             return false;
         }
         bool done=true, readyToTeach=true;
-        Vector3 groupCenter=Vector3.zero;int groupCount=0;
         for(int i=0;i<students.Length;i++)
         {
             var w=students[i];
@@ -377,18 +347,11 @@ internal sealed partial class CohortJourney
             bool arrived=w.Step(dt,world.Cam,animation+i*.31f);
             done &= arrived;
             if(i>=attended)readyToTeach &= arrived;
-            if(w.visible && w.actor.gameObject.activeSelf){groupCenter+=w.Position;groupCount++;}
-        }
-        if(phase==Phase.ToClass && presented && groupCount>0)
-        {
-            var target=groupCenter/groupCount+Vector3.up*.5f;
-            Shot(Vector3.Lerp(focus,target,1-Mathf.Exp(-dt*5)),Mathf.Max(3.5f,3.8f/world.Cam.aspect),0,48);
         }
         // The next students can study while the previous students walk back to the lift.
         if(phase==Phase.Filling && readyToTeach)
         {
             Change(Phase.Ready);
-            if(presented)ClassroomShot();
             return true;
         }
         if(!done)return false;
@@ -397,7 +360,7 @@ internal sealed partial class CohortJourney
             case Phase.Entrance:Board();break;
             case Phase.Boarding:Change(Phase.Ascent);CampusSound.Play("elevator");break;
             case Phase.Leaving:WalkFromLift();break;
-            case Phase.ToClass:Finish();return true;
+            case Phase.ToClass:Settle();return true;
         }
         return false;
     }

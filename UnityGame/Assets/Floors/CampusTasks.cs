@@ -35,23 +35,31 @@ internal sealed class CampusTasks : MonoBehaviour
     Vector2 scroll;
     static float Width=>Mathf.Clamp(Screen.width/CampusOptions.InterfaceScale-206,99,148);
     public static bool Blocked=>instance && (instance.open || instance.closedFrame==Time.frameCount);
+    static Rect TaskButton
+    {
+        get
+        {
+            float ratio=Mathf.Clamp(Mathf.Min(Screen.width,Screen.height)/CampusOptions.PixelRatio/500f,.9f,1.35f);
+            return new Rect(10,instance && instance.floors && instance.floors.IsInside?Mathf.Max(60,54*ratio):60,Width,25);
+        }
+    }
     public static bool Over(Vector2 mouse){
         float s=CampusOptions.InterfaceScale;
-        return new Rect(10,60,Width,25).Contains(new Vector2(mouse.x/s,(Screen.height-mouse.y)/s));
+        return TaskButton.Contains(new Vector2(mouse.x/s,(Screen.height-mouse.y)/s));
     }
     void Awake(){instance=this;floors=GetComponent<CampusFloors>();}
     void OnDestroy(){if(instance==this)instance=null;}
     void Close(){open=false;closedFrame=Time.frameCount;}
     void Update(){if(open && Input.GetKeyDown(KeyCode.Escape))Close();}
     void OnGUI(){
-        if(!floors || CampusOptions.Blocked || CampusMarina.Opened || CampusAgenda.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible || floors.InTransit)return;
+        if(!floors || CampusOptions.Blocked || CampusMarina.Opened || CampusAgenda.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
         var state=floors.GameState;int current=state.claimedTasks;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previous=GUI.matrix;int depth=GUI.depth;
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));GUI.depth=-69;
         bool ready=current<AcademicState.TaskGoals.Length && state.TaskCount(current)>=AcademicState.TaskGoals[current];
         if(!open){
-            if(CampusUI.Button(new Rect(10,60,Width,25),ready?"Задачи  +"+(AcademicState.TaskRewards[current]/1000)+" тыс.":"Задачи  "+current+"/8",ready?CampusPalette.Sun:CampusPalette.Navy,ready?CampusPalette.Navy:CampusPalette.Paper,12)){
+            if(CampusUI.Button(TaskButton,ready?"Задачи  +"+(AcademicState.TaskRewards[current]/1000)+" тыс.":"Задачи  "+current+"/8",ready?CampusPalette.Sun:CampusPalette.Navy,ready?CampusPalette.Navy:CampusPalette.Paper,12)){
                 open=true;scroll=new Vector2(0,Math.Max(0,current-1)*74);
             }
         }else{

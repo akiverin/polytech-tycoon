@@ -11,7 +11,7 @@ public sealed class CampusWorld : MonoBehaviour
     Vector3 focus;
     float yaw,pitch;
     Vector2 press,previous;
-    bool dragging,rotating,multi,allowPick;
+    bool dragging,rotating,multi,allowPick,multiOnHud;
     int previousTouches, firstFinger, secondFinger;
     Vector2 lastA,lastB;
 
@@ -93,11 +93,12 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void Update(){
         int n=Input.touchCount;
-        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible || floors.InTransit){allowPick=false;previousTouches=n;return;}
+        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
         if(n>=2){
             var a=Input.GetTouch(0);var b=Input.GetTouch(1);
             if(a.fingerId>b.fingerId){var temp=a;a=b;b=temp;}
-            if(previousTouches>=2 && a.fingerId==firstFinger && b.fingerId==secondFinger &&
+            if(previousTouches<2)multiOnHud=Hud(a.position)||Hud(b.position);
+            if(!multiOnHud && previousTouches>=2 && a.fingerId==firstFinger && b.fingerId==secondFinger &&
                     (a.position!=lastA || b.position!=lastB)){
                 Vector2 old=lastB-lastA,now=b.position-a.position;
                 Anchor((lastA+lastB)*.5f,(a.position+b.position)*.5f,
