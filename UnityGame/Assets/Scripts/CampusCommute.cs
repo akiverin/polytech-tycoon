@@ -266,21 +266,26 @@ internal sealed class CampusCommute : MonoBehaviour
         bool shore=venue==CampusVenue.Marina || venue==CampusVenue.Fishing;
         float side=(person%3-1)*.52f;
         Vector3 destination=venue switch {
-            CampusVenue.Marina=>new Vector3(4.5f+side,.16f,-6.14f),
+            CampusVenue.Marina=>new Vector3(3.58f+side,.16f,-7.25f),
             CampusVenue.Fishing=>new Vector3(22.7f+side,.16f,-5.48f),
-            CampusVenue.Court=>new Vector3(6.6f+side,.15f,23.44f),
+            CampusVenue.Court=>new Vector3(6.1f+side,.15f,24.36f),
             _=>new Vector3(23f+side,.15f,29.3f)
         };
         float trip=venue==CampusVenue.Marina?9f:15f;
         float amount=Mathf.Clamp01(Mathf.Min(now-start,end-now)/trip);
         moving=amount<.999f;
         if(shore){
-            var along=new Vector3(destination.x,.16f,-5.42f);
-            spot=Route(amount,Threshold,Entrance,Promenade,new Vector3(2,.14f,-5.28f),along,destination);
+            var mainGate=new Vector3(-.72f,.14f,-6.78f);
+            var along=new Vector3(destination.x,.16f,-6.90f);
+            spot=Route(amount,Threshold,Entrance,Promenade,mainGate,along,destination);
         }else{
-            var sidePath=new Vector3(14f,.15f,-6.2f);
-            var turn=new Vector3(15f,.15f,18.3f);
-            spot=Route(amount,Threshold,Entrance,Promenade,sidePath,turn,destination);
+            var sidePath=new Vector3(14.86f,.15f,-5.40f);
+            if(venue==CampusVenue.Court)
+                spot=Route(amount,Threshold,Entrance,sidePath,new Vector3(14.86f,.15f,22.85f),
+                    new Vector3(6.1f,.15f,22.85f),destination);
+            else
+                spot=Route(amount,Threshold,Entrance,sidePath,new Vector3(14.86f,.15f,11.86f),
+                    new Vector3(17.25f,.15f,11.86f),destination);
         }
         return true;
     }
