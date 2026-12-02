@@ -6,9 +6,9 @@ internal enum CashLine { Tuition, Meals, Marina, Food, Construction, Personnel, 
 [Serializable] internal sealed class CampusDay
 {
     public int day;
-    public long opening, tuition, meals, marina, engineering, food, construction, personnel, operations, wages, grants;
+    public long opening, tuition, meals, marina, engineering, food, construction, personnel, operations, teachingCosts, wages, grants;
     public long Income => tuition+meals+marina+engineering+grants;
-    public long Expenses => food+construction+personnel+operations+wages;
+    public long Expenses => food+construction+personnel+operations+teachingCosts+wages;
     public long Closing => opening+Income-Expenses;
 }
 
@@ -23,7 +23,7 @@ internal sealed partial class AcademicState
     public int FacultyPayroll {
         get { int total=0;foreach(var teacher in staff)total+=DailySalary(teacher.faculty);return total; }
     }
-    public int DailyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll;
+    public int DailyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll+GuardPayroll;
 
     public CampusDay CurrentDay {
         get {
@@ -61,16 +61,20 @@ internal sealed partial class AcademicState
 
     void AccruePayroll(long wages)
     {
-        unpaidPayroll+=wages;
-        PayOwedWages();
+        unpaidPayroll+=Math.Min(wages,long.MaxValue-unpaidPayroll);
+        PayOwedWages(wages);
     }
-    void PayOwedWages()
+    long PayOwedWages(long limit)
     {
-        if(unpaidPayroll<=0 || money<=0)return;
-        long payment=Math.Min(unpaidPayroll,money);
+        if(unpaidPayroll<=0 || money<=0 || limit<=0)return 0;
+        long payment=Math.Min(limit,Math.Min(unpaidPayroll,money));
         CurrentDay.wages+=payment;money-=payment;unpaidPayroll-=payment;
+        return payment;
     }
-    public void Receive(CashLine line,int rubles)
+    public void Receive(CashLine line,int rubles) => RecordIncome(line,rubles,0);
+    internal void ReceiveTuition(int revenue,int deliveryCost) => RecordIncome(CashLine.Tuition,revenue,deliveryCost);
+
+    void RecordIncome(CashLine line,int rubles,int teachingCost)
     {
         long accepted=Math.Min(rubles,long.MaxValue-money);
         if(accepted<=0)return;
@@ -84,9 +88,14 @@ internal sealed partial class AcademicState
             default:throw new ArgumentOutOfRangeException(nameof(line));
         }
         if(line!=CashLine.Grant)earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
-        money+=accepted;PayOwedWages();
+        long expense=Math.Min(accepted,teachingCost);
+        book.teachingCosts+=expense;
+        long net=accepted-expense;
+        money+=net;
+        // Rebuild working capital while the previous payroll debt is recovered from new receipts.
+        long lateWages=PayOwedWages(net*CampusEconomy.Data.payrollRecoveryPercent/100);
         if(receiptFrame!=UnityEngine.Time.frameCount || receiptSource!=line)receiptSum=0;
-        receiptSum+=accepted;
+        receiptSum+=net-lateWages;
         receiptFrame=UnityEngine.Time.frameCount;receiptSource=line;receiptUntil=UnityEngine.Time.unscaledTime+4f;
     }
     bool Spend(CashLine line,int cost)

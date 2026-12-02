@@ -74,14 +74,16 @@ public static class CampusSprites
     public static Sprite Frame(int look,int row,int frame)=>look==LookCount?cookFrames[frame&3]:frames[look,Mathf.Clamp(row,0,PoseCount-1),frame&3];
 }
 
-internal enum CampusJob { Student, Faculty, Cleaner, Cook }
+internal enum CampusJob { Student, Faculty, Cleaner, Cook, Guard }
 
 [RequireComponent(typeof(SpriteRenderer))]
 public sealed class CampusActor : MonoBehaviour
 {
     SpriteRenderer display;
     static Material pixelInk;
-    int look,chairFrame;
+    int look,chairFrame,poseRow,poseFrame;
+    CampusRide riding;
+    SpriteRenderer accessory, rider;
     bool sitting,eating;
     Vector3 seatForward;
     public int Look => look;
@@ -105,6 +107,7 @@ public sealed class CampusActor : MonoBehaviour
             return;
         }
         sitting=false;
+        poseRow=row;poseFrame=frame;
         display.sprite=CampusSprites.Frame(look,row,frame);
         display.flipX=flip;
     }
@@ -112,8 +115,61 @@ public sealed class CampusActor : MonoBehaviour
     {
         sitting=true;eating=meal;chairFrame=frame;seatForward=toward;
     }
+    internal void SetRide(CampusRide mode)=>riding=mode;
+
+    SpriteRenderer AttachArt(string title,Vector3 position)
+    {
+        var obj=new GameObject(title){layer=gameObject.layer};
+        obj.transform.SetParent(transform,false);
+        obj.transform.localPosition=position;
+        var layer=obj.AddComponent<SpriteRenderer>();
+        layer.sharedMaterial=display.sharedMaterial;
+        layer.spriteSortPoint=SpriteSortPoint.Pivot;
+        return layer;
+    }
+
+    void UpdateTravelArt()
+    {
+        if(!display)display=GetComponent<SpriteRenderer>();
+        bool outdoors=gameObject.layer==8;
+        bool umbrella=outdoors && CampusClock.Raining;
+        bool cycle=outdoors && !umbrella && !sitting && riding!=CampusRide.OnFoot && Job!=CampusJob.Cleaner;
+        if(!umbrella && !cycle){
+            display.enabled=true;
+            if(accessory)accessory.enabled=false;
+            if(rider)rider.enabled=false;
+            return;
+        }
+        if(!accessory)accessory=AttachArt("Уличное снаряжение",Vector3.zero);
+        accessory.gameObject.layer=gameObject.layer;
+        accessory.enabled=true;
+        display.enabled=!cycle;
+        if(umbrella){
+            if(rider)rider.enabled=false;
+            accessory.transform.localPosition=Vector3.back*.05f;
+            accessory.flipX=poseRow==1 || display.flipX;
+            accessory.sprite=CampusTravelArt.Umbrella(look,(int)(Time.time*4f)+look);
+            return;
+        }
+
+        bool side=poseRow==1 || poseRow==3, flipped=poseRow==1;
+        int frame=(int)(Time.time*13f)+look;
+        accessory.transform.localPosition=Vector3.forward*.015f;
+        accessory.flipX=flipped;
+        accessory.sprite=CampusTravelArt.Ride(riding,side,frame,look);
+        if(!rider)rider=AttachArt("Поза при езде",Vector3.zero);
+        rider.enabled=true;rider.gameObject.layer=gameObject.layer;
+        bool bicycle=riding==CampusRide.Bicycle;
+        int direction=side?2:poseRow==2?1:0;
+        rider.sprite=bicycle?CampusSprites.ChairFrame(look,false,direction,frame>>1):
+            CampusSprites.Frame(look,poseRow,side?poseFrame&2:0);
+        rider.flipX=bicycle?flipped:display.flipX;
+        rider.transform.localPosition=new Vector3(side?(flipped?.075f:-.075f):0,bicycle?.19f:.095f,-.027f);
+        rider.transform.localRotation=Quaternion.Euler(0,0,side?(flipped?5:-5):0);
+    }
+
     void LateUpdate(){
-        if(Job==CampusJob.Cleaner)return;
+        if(Job==CampusJob.Cleaner || Job==CampusJob.Guard){UpdateTravelArt();return;}
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;
         if(!cam)return;
@@ -129,5 +185,6 @@ public sealed class CampusActor : MonoBehaviour
         transform.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
         var size=transform.localScale.x;
         transform.localScale=new Vector3(size,size/Mathf.Max(.53f,cam.transform.up.y),size);
+        UpdateTravelArt();
     }
 }

@@ -137,6 +137,7 @@ internal sealed partial class CohortJourney
         bool done=true;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
+            if(state.timetableStage!=2 && WaitAtCampusGate(w,i,true))continue;
             if(w.visible && !w.actor.gameObject.activeSelf && w.delay<=0)w.actor.gameObject.SetActive(true);
             bool arrived;
             if(DiningActive){

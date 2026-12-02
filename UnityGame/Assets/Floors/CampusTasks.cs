@@ -47,8 +47,8 @@ internal sealed partial class AcademicState
         new(Services,"two-restrooms","Удобный кампус","Откройте два санузла на доступных этажах.",2,95000,s=>s.CountRooms(r=>r.kind=="wc"),"restroom"),
         new(Services,"crew-training","Опытная смена","Повысьте квалификацию хотя бы одного сотрудника службы уборки.",1,65000,s=>s.cleaners?.Exists(c=>c.grade>=1)==true?1:0,"clean-sweep"),
 
-        new(Grounds,"arrive","Доброе утро, кампус","Дождитесь, пока первые пассажиры выйдут на остановке.",1,35000,s=>s.commuteArrivals),
-        new(Grounds,"return","До завтра","К вечеру пассажиры отправятся домой от пруда.",1,45000,s=>s.commuteDepartures),
+        new(Grounds,"arrive","Доброе утро, кампус","Дождитесь первых студентов у входа в университет.",1,35000,s=>s.commuteArrivals),
+        new(Grounds,"return","До завтра","Понаблюдайте, как вечером студенты отправляются домой.",1,45000,s=>s.commuteDepartures),
         new(Grounds,"park","Осенний маршрут","Откройте лесной парк на карте с уровня 2.",1,95000,s=>s.parkLevel,"first-bell"),
         new(Grounds,"park-lights","Прогулка после пар","Улучшите лесной парк до второго уровня.",2,155000,s=>s.parkLevel,"park"),
         new(Grounds,"club","Поднять парус","Откройте яхт-клуб на берегу пруда.",1,95000,s=>s.yachtLevel,"first-bell"),
@@ -136,7 +136,7 @@ internal sealed class CampusTasks : MonoBehaviour
 
     void OnGUI()
     {
-        if(!floors || CampusOptions.Blocked || CampusProjects.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
+        if(!floors || CampusOptions.Blocked || CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
         var state=floors.GameState;
         int paid=0,ready=0;
         CampusGoal first=null;

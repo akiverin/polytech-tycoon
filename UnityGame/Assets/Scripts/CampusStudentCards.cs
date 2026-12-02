@@ -102,7 +102,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         tex.SetPixels32(pixels);tex.Apply(false,true);faces[(int)mood]=tex;return tex;
     }
 
-    static Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,out string opinion)
+    static Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,bool student,out string opinion)
     {
         string lower=activity.ToLowerInvariant();
         bool waiting=lower.Contains("очеред") || lower.Contains("жд") || lower.Contains("двер");
@@ -110,6 +110,11 @@ public sealed class CampusStudentCards : MonoBehaviour
         int score=waiting?-2:lunch?2:seed%3-1;
         opinion=campus[seed%campus.Length];
         if(lunch)opinion="После обеда легче сосредоточиться.";
+        bool campusSafety=building>0 && student;
+        bool nervous=campusSafety && state.SecurityScore<35 && seed%4==0;
+        bool reassured=campusSafety && state.SecurityScore>=64;
+        if(nervous)score-=2;
+        if(reassured)score+=2;
         int rubbish=state.ZoneAt(building,floor)?.Count??0;
         if(building>0 && seed%3!=1 && rubbish>0){
             score-=rubbish>2?4:2;
@@ -119,6 +124,10 @@ public sealed class CampusStudentCards : MonoBehaviour
         }else if(building==0 && CampusClock.Raining && seed%2==1){
             score-=2;opinion="Дождь. Скорее бы добраться до корпуса.";
         }else if(waiting)opinion="Хотелось бы меньше ждать у двери.";
+        else if(nervous)opinion="На входе хочется видеть дежурного.";
+        else if(reassured && seed%3==0)opinion="На входе спокойно. Можно не волноваться.";
+        else if(campusSafety && building==1 && floor==1 && state.Get(AcademicState.CloakroomId)!=null)
+            opinion="Хорошо, что можно оставить куртку внизу.";
         return score<=-3?Mood.Upset:score<0?Mood.Tired:score>=1?Mood.Happy:Mood.Calm;
     }
     void OnGUI()
@@ -138,6 +147,9 @@ public sealed class CampusStudentCards : MonoBehaviour
             case CampusJob.Cleaner:
                 title="СЛУЖБА КАМПУСА";name=AcademicState.CleanerNames[person.EmployeeId];
                 experience="Уборка учебных этажей";break;
+            case CampusJob.Guard:
+                title="ОХРАНА КАМПУСА";name=AcademicState.GuardNames[person.EmployeeId];
+                experience="Дежурный корпуса 1";break;
             case CampusJob.Cook:
                 title="СТОЛОВАЯ";name="Повар смены";experience="Готовит для студентов и преподавателей";break;
             default:
@@ -145,18 +157,18 @@ public sealed class CampusStudentCards : MonoBehaviour
                 name=names[look%names.Length]+" "+surnames[(number+look*3)%surnames.Length]+(look%2==0?"а":"");
                 experience=study[(look+number)%study.Length];break;
         }
-        bool employee=person.Job==CampusJob.Faculty || person.Job==CampusJob.Cleaner;
+        bool employee=person.Job==CampusJob.Faculty || person.Job==CampusJob.Cleaner || person.Job==CampusJob.Guard;
         bool outside=person.gameObject.layer==8;
         int building=employee?person.Building:outside?0:floors.ViewedFloor?.building??0;
         int floor=employee?person.Floor:outside?0:floors.ViewedFloor?.level??0;
         string activity=string.IsNullOrEmpty(person.Activity)?"В кампусе":person.Activity;
         int seed=employee?person.EmployeeId+2+(person.Job==CampusJob.Cleaner?8:0):look+number;
-        var mood=Sentiment(floors.GameState,building,floor,seed,activity,out var opinion);
+        var mood=Sentiment(floors.GameState,building,floor,seed,activity,person.Job==CampusJob.Student,out var opinion);
         float width=Mathf.Min(374,w-16),height=observing?132:employee?193:170;
         var rect=new Rect((w-width)*.5f,h-height-9,width,height);
         CampusPalette.Tile(rect,CampusPalette.Paper);GUI.BeginGroup(rect);
         CampusPalette.Tile(new Rect(8,9,48,54),CampusPalette.Mint);
-        DrawPortrait(new Rect(8,10,48,51),person.Portrait);
+        DrawPortrait(new Rect(8,10,48,51),person.Job==CampusJob.Guard?CampusServices.GuardPortrait(person.EmployeeId):person.Portrait);
         GUI.DrawTexture(new Rect(40,47,19,19),Face(mood),ScaleMode.ScaleToFit);
         CampusUI.Label(new Rect(65,7,width-113,16),observing?"НАБЛЮДЕНИЕ":title,10,CampusUI.Green,true);
         CampusUI.Label(new Rect(65,22,width-110,24),name,19,CampusUI.Ink,true);

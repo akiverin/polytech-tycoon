@@ -160,23 +160,30 @@ internal sealed partial class AcademicState
         activeLessons.Clear();
         foreach(var classroom in rooms){
             if(classroom.kind!="class" || Teacher(classroom.instructor)==null)continue;
-            activeLessons.Add(new CampusLesson{room=classroom.id,teacher=classroom.instructor,attendance=Math.Min(GroupSize,classroom.Seats)});
+            int present=GroupSize-TransitLateCount(GroupForRoom(classroom.id),timetableStart);
+            activeLessons.Add(new CampusLesson{room=classroom.id,teacher=classroom.instructor,attendance=Math.Min(present,classroom.Seats)});
         }
         timetableStage=1;Save();
     }
-    int PayScheduledClass(CampusLesson lesson)
+    (int revenue,int teachingCost) PriceScheduledClass(CampusLesson lesson)
     {
         var room=Get(lesson.room);
-        if(room==null || room.instructor!=lesson.teacher || Teacher(lesson.teacher)==null)return 0;
+        if(room==null || room.instructor!=lesson.teacher || Teacher(lesson.teacher)==null)return (0,0);
         // Defer wear until the whole parallel bell has been priced.
-        return Math.Min(room.Seats,lesson.attendance)*Tuition(room);
+        int count=Math.Clamp(lesson.attendance,0,room.Seats);
+        int revenue=count*Tuition(room);
+        return (revenue,Math.Min(revenue,LessonOperatingCost(count,room.equipment)));
     }
     internal void RingScheduledBell()
     {
         if(timetableStage!=1 || CampusMinute<timetableStart+TimetableLessonMinutes)return;
-        timetableLastIncome=0;
-        foreach(var lesson in activeLessons)timetableLastIncome+=PayScheduledClass(lesson);
-        Receive(CashLine.Tuition,timetableLastIncome);
+        int revenue=0,teachingCost=0;
+        foreach(var lesson in activeLessons){
+            var price=PriceScheduledClass(lesson);
+            revenue+=price.revenue;teachingCost+=price.teachingCost;
+        }
+        timetableLastIncome=Math.Max(0,revenue-teachingCost);
+        ReceiveTuition(revenue,teachingCost);
         foreach(var lesson in activeLessons){
             var room=Get(lesson.room);
             if(room?.instructor==lesson.teacher)RecordTeaching(room);

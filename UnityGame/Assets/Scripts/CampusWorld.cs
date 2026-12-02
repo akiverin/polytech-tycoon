@@ -45,6 +45,7 @@ public sealed class CampusWorld : MonoBehaviour
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
         gameObject.AddComponent<CampusTasks>();gameObject.AddComponent<CampusServices>();
+        gameObject.AddComponent<CampusTransitPanel>().Init(this,floors.GameState);
         projects=exterior.gameObject.AddComponent<CampusProjects>();projects.Init(this,floors.GameState);
         commute=exterior.gameObject.AddComponent<CampusCommute>();commute.Init(this,floors.GameState);
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
@@ -121,7 +122,7 @@ public sealed class CampusWorld : MonoBehaviour
     void Update(){
         if(!Mathf.Approximately(lastAspect,Cam.aspect))ConstrainCamera();
         int n=Input.touchCount;
-        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
+        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || CampusTransitPanel.Blocked || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
         if(n>=2){
             var a=Input.GetTouch(0);var b=Input.GetTouch(1);
             if(a.fingerId>b.fingerId){var temp=a;a=b;b=temp;}
@@ -166,7 +167,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void OnGUI()
     {
-        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked)return;
+        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || CampusTransitPanel.Blocked)return;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float brand=Mathf.Min(192,w-188);

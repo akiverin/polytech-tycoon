@@ -37,7 +37,8 @@ internal sealed partial class AcademicState
     public static string PreferredRoom(int id)=>Preferred[ProfileId(id)];
     public static int ProfilePremium(int id)=>ProfileRates[ProfileId(id)];
     public static int Stars(int faculty)=>1+(int)Bios[ProfileId(faculty)].degree+(int)Bios[ProfileId(faculty)].title;
-    public static int PracticeBonus(TeacherProgress t)=>t==null?0:(t.lessons>=18?3500:t.lessons>=6?1500:0);
+    public static int PracticeBonus(TeacherProgress t)=>t==null?0:
+        (t.lessons>=18?3500:t.lessons>=6?1500:0)*CampusEconomy.Data.experienceBonusPercent/100;
 
     public static string RoomProfile(string id)
     {
@@ -73,24 +74,38 @@ internal sealed partial class AcademicState
     public int TuitionFor(RoomProgress room,int instructor)=>TuitionFor(room,instructor,room.interior,room.equipment);
     int TuitionFor(RoomProgress room,int instructor,int interior,int equipment)
     {
+        var balance=CampusEconomy.Data;
         var t=Teacher(instructor);
-        int rate=30000+5000*interior+8500*equipment+(CampusStudios.For(room.id)?.Premium??0)+DepartmentTuition(room.id);
+        int rate=balance.baseTuition+balance.interiorTuition*interior+balance.equipmentTuition*equipment;
+        rate+=(CampusStudios.For(room.id)?.Premium??0)*balance.studioBonusPercent/100;
+        rate+=DepartmentTuition(room.id);
         if(t!=null){
             bool match=Fits(instructor,room.id);
-            rate+=6500*t.grade+PracticeBonus(t)+(match?ProfilePremium(instructor):0);
-            rate+=t.elective==1?3000:t.elective==2 && match?8500:0;
+            rate+=balance.trainingTuition*t.grade+PracticeBonus(t);
+            if(match)rate+=ProfilePremium(instructor)*balance.profileBonusPercent/100;
+            rate+=t.elective==1?balance.mentoringTuition:t.elective==2 && match?balance.practiceTuition:0;
         }
         return rate*(100-TeachingPenalty)/100;
     }
     public int Tuition(RoomProgress room)=>TuitionFor(room,room.instructor);
+
+    internal static int LessonOperatingCost(int attendance,int equipment)
+    {
+        var balance=CampusEconomy.Data;
+        return attendance<=0?0:balance.baseTeachingCost+balance.teachingCostPerStudent*attendance+
+            balance.equipmentCost*equipment;
+    }
+
+    internal int ClassroomMargin(RoomProgress room)=>Math.Max(0,room.Seats*Tuition(room)-LessonOperatingCost(room.Seats,room.equipment));
     public (int seats,int lesson) ClassroomUpgradeGain(RoomProgress room,RoomUpgrade upgrade)
     {
         if(UpgradePrice(room,upgrade)<0)return (0,0);
         int addedSeats=upgrade==RoomUpgrade.Seats?2:0;
-        int previous=Tuition(room);
-        int next=TuitionFor(room,room.instructor,room.interior+(upgrade==RoomUpgrade.Interior?1:0),
-            room.equipment+(upgrade==RoomUpgrade.Equipment?1:0));
-        return (addedSeats,(room.Seats+addedSeats)*next-room.Seats*previous);
+        int nextEquipment=room.equipment+(upgrade==RoomUpgrade.Equipment?1:0);
+        int nextTuition=TuitionFor(room,room.instructor,room.interior+(upgrade==RoomUpgrade.Interior?1:0),nextEquipment);
+        int nextAttendance=room.Seats+addedSeats;
+        int nextMargin=Math.Max(0,nextAttendance*nextTuition-LessonOperatingCost(nextAttendance,nextEquipment));
+        return (addedSeats,nextMargin-ClassroomMargin(room));
     }
     public void RecordTeaching(RoomProgress room)
     {
