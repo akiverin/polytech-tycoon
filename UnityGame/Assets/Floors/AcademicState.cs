@@ -191,32 +191,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
     public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
 
-    // The local league measures teaching and investment. Fictional rivals use the same score scale.
-    public static readonly string[] Rivals = {
-        "Инженерная академия", "Северный институт", "Университет искусств",
-        "Волжская высшая школа", "Институт архитектуры", "Колледж наук", "Академия ремёсел"
-    };
-    public static readonly int[] RivalPoints = {500, 300, 180, 110, 65, 36, 16};
-
     public bool revenueImported;
     public int sailingJoy;
     public long earnedRevenue;
-    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort));
+    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+parkLevel*4));
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
     public int StudyGroups=>timetableEnabled?2:1;
-    public int Reputation {
-        get {
-            long score = (long)lessons * 6;
-            foreach (var r in rooms) score += (r.kind=="wc" ? 9+8*r.interior : 6+3*r.capacity+5*r.interior)+6*r.equipment+5*(r.service+r.menu);
-            score+=yachtLevel*8+Math.Max(0,staff.Count-1)*4;
-            foreach(var t in staff)score+=4*t.grade;
-            return (int)Math.Min(int.MaxValue, Math.Max(0,score+(Happiness-40)/2+Education+earnedRevenue/120000+8*(StudyGroups-1)));
-        }
-    }
-    public int Level => 1 + Reputation / 50;
-    public int Rank {
-        get { int rank=1, score=Reputation; foreach (int rival in RivalPoints) if(rival>score)rank++; return rank; }
-    }
 
     public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
     public bool Restock(RoomProgress room,int recipe)
@@ -385,6 +365,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     const string SaveKey = "polytech.unity.academic.1";
     void Save()
     {
+        RecordUniversityProgress();
         CampusClock.WriteTime();
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(this));
         PlayerPrefs.Save();
@@ -407,6 +388,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                 if (state != null && (state.version >= 1 && state.version <= 3) && state.rooms != null && state.money >= 0 &&
                     state.lessons >= 0 && state.attended >= 0 && state.attended < GroupSize)
                 {
+                    bool imported=state.version<3 || state.bestUniversityLevel==0 || !state.revenueImported;
                     if(state.version==1) {
                         state.money*=RubleScale;
                         var source=Resources.Load<TextAsset>("Plans/CampusFloors");
@@ -421,18 +403,20 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                         state.staff=new List<TeacherProgress>{new TeacherProgress {faculty=0}};
                         if(state.lessons>=5 || state.rooms.Exists(r=>r.instructor==1))state.staff.Add(new TeacherProgress {faculty=1});
                         foreach(var r in state.rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
-                        state.version=3;state.Save();
+                        state.version=3;
                     }
                     state.RestoreOwnedFloors();state.FillTeachingPosts();
+                    if(!state.revenueImported){
+                        if(state.earnedRevenue==0 && state.ledger!=null)
+                            foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina;
+                        state.revenueImported=true;
+                    }
+                    state.RestoreUniversityLevel();
                     // A legacy save can point at a removed classroom with no one left to teach it.
                     if(!string.IsNullOrEmpty(state.manualRoom) && (state.Get(state.manualRoom)?.instructor??-1)<0)
                         state.manualRoom="";
                     if(state.timetableEnabled && !state.TimetableRunning)state.PauseGroups();
-                    if(!state.revenueImported){
-                        if(state.earnedRevenue==0 && state.ledger!=null)
-                            foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina;
-                        state.revenueImported=true;state.Save();
-                    }
+                    else if(imported)state.Save();
                     return state;
                 }
             }

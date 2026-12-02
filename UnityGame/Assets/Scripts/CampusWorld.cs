@@ -173,7 +173,7 @@ public sealed class CampusWorld : MonoBehaviour
         CampusPalette.Tile(new Rect(11,11,brand,46),CampusPalette.Navy);
         CampusUI.Fill(new Rect(11,18,3,31),CampusPalette.Peach,1);
         CampusUI.Label(new Rect(22,12,brand-16,23),"Polytech Tycoon",17,CampusUI.Cream,true);
-        CampusPalette.Progress(new Rect(22,47,brand-25,5),floors.GameState.Reputation);
+        CampusPalette.Progress(new Rect(22,47,brand-25,5),floors.GameState.LevelProgress);
         CampusUI.Label(new Rect(22,31,brand-16,15),"Ур. "+floors.UniversityLevel+"  ·  "+floors.Role,11,CampusUI.Soft);
         var funds=new Rect(w-177,11,122,36);
         CampusPalette.Tile(funds,CampusPalette.Sun);CampusPalette.Coin(new Rect(funds.x-5,funds.y+6,23,23));

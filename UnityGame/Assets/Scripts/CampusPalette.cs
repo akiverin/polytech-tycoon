@@ -44,10 +44,10 @@ internal static class CampusPalette
         Cut(inner,color,2);
         CampusUI.Fill(new Rect(inner.x+3,inner.y,inner.width-6,1),Color.Lerp(color,Color.white,.58f),0);
     }
-    public static void Progress(Rect r,int points){
+    public static void Progress(Rect r,float fraction){
         CampusUI.Fill(r,Navy,0);
         float unit=(r.width-2)/10f;
-        for(int i=0;i<10;i++)CampusUI.Fill(new Rect(r.x+1+i*unit,r.y+1,unit-1,r.height-2),i<(points%50)/5f?Mint:new Color32(79,74,111,255),0);
+        for(int i=0;i<10;i++)CampusUI.Fill(new Rect(r.x+1+i*unit,r.y+1,unit-1,r.height-2),i<Mathf.Clamp01(fraction)*10?Mint:new Color32(79,74,111,255),0);
     }
     public static void Coin(Rect r){
         Cut(r,new Color32(87,48,67,255),4);

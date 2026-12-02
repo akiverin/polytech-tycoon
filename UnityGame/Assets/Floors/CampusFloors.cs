@@ -384,7 +384,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawDesk()
     {
         Fill(new Rect(0,0,Width,Height),new Color32(10,30,34,168));
-        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?335:desk==DeskTab.Finance?339:337;
+        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?335:desk==DeskTab.Finance?339:LeaguePanelHeight;
         float w=Mathf.Min(412,Width-18),h=Mathf.Min(contentHeight+114,Height-20);
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
@@ -431,7 +431,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             GuideItem(w,0,"Ур. 3–4","Новые специалисты","Медиатехнологии, архитектура и робототехника.",State.Level>=3);
             GuideItem(w,1,"Пары","Этажи корпуса I","Первые три этажа доступны сразу. Условия остальных указаны в меню этажей.",State.lessons>=2);
             GuideItem(w,2,"10 пар","Полномочия ректора","Можно выкупить первый этаж корпуса II.",State.lessons>=10);
-            GuideItem(w,3,"Цикл","Уровень и время","50 баллов дают уровень. День длится 10 минут. Кнопка у часов удваивает скорость.",true);
+            GuideItem(w,3,"Цикл","Уровень и время","Развивайте учебные комнаты и кампус. Ориентиры и условия роста смотрите в лиге.",true);
         }else if(guidePage==2){
             GuideItem(w,0,"Пары","Два потока","Откройте 1302 и наймите второго педагога. Группы распределятся автоматически.",State.Level>=2);
             GuideItem(w,1,"Касса","Ведомость за семь дней","В конце суток бюджет оплачивает оклады. При нехватке денег долг покроют будущие доходы.",true);
@@ -464,24 +464,6 @@ public sealed partial class CampusFloors : MonoBehaviour
     }
 
     bool StepButton(Rect r,string value){if(!Button(r,value))return false;CampusSound.Play("tap");return true;}
-
-    void DrawLeague(float w)
-    {
-        int rival=0;
-        for(int i=1;i<=AcademicState.Rivals.Length+1;i++){
-            bool self=i==State.Rank;var line=new Rect(0,(i-1)*29,w,27);
-            if(self)Fill(line,Teal,5);
-            Label(new Rect(7,line.y,24,27),i.ToString(),12,true,false,self?Cream:Slate);
-            Label(new Rect(33,line.y,w-98,27),self?"Ваш Политех":AcademicState.Rivals[rival],13,self,false,self?Cream:Navy);
-            Label(new Rect(w-58,line.y,53,27),(self?State.Reputation:AcademicState.RivalPoints[rival]).ToString(),12,true,true,self?Cream:Navy);
-            if(!self)rival++;
-        }
-        Label(new Rect(4,276,w-8,20),"Довольство "+State.Happiness+"/100    ·    Образование "+State.Education+" б.",12,true,false,Slate);
-        Label(new Rect(4,298,w-8,20),"Групп "+State.StudyGroups+"    ·    Аудиторий "+State.rooms.FindAll(room=>room.kind=="class").Count+"    ·    Выручка "+(State.earnedRevenue/1000)+" тыс. ₽",12,false,false,Slate);
-        Label(new Rect(4,239,w-8,20),(50-State.Reputation%50)+" баллов до следующего уровня",12,true,false,Slate);
-        Fill(new Rect(4,263,w-8,4),Trim,2);
-        if(State.Reputation%50>0)Fill(new Rect(4,263,(w-8)*(State.Reputation%50)/50f,4),Gold,2);
-    }
 
     void DrawNavigation()
     {
