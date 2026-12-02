@@ -2,15 +2,13 @@ using UnityEngine;
 
 internal static class CampusPromenade
 {
-    static readonly float[] Lamps={-18f,-10f,-3f,6f,14f};
     const string Metal="465B61",Edge="66787C",Joint="2D4349";
 
     internal static void BuildLamps(Transform parent,Shader shader)
     {
         var frames=new CampusPropMesh();
         var lenses=new CampusPropMesh();
-        foreach(float x in Lamps){
-            var spot=new Vector3(x,-.01f,-5.8f);
+        foreach(var spot in CampusLakeside.LampPositions){
             frames.Place(spot,Quaternion.identity);
             lenses.Place(spot,Quaternion.identity);
             AddLamp(frames,lenses);

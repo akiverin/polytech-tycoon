@@ -46,14 +46,17 @@ public static class CampusGround
             CampusArchitecture.RaiseMainBuilding(tex,pos);
             var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             triangles=CampusTravelArt.RemoveBakedCycles(tex,pos,colors,triangles);
+            triangles=CampusLakeside.RemoveBakedPaths(tex,pos,triangles);
+            CampusLakeside.ShiftPathPlanters(tex,pos);
             m.vertices=pos;m.uv=uv;m.colors32=colors;m.triangles=CampusBenches.RemoveBakedSeats(tex,pos,triangles);m.UploadMeshData(true);
-            var ink=Surface(tex==12?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear);
+            var ink=Surface(tex is 12 or 16?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear);
             if(tex==10)ink.SetFloat("_CampusFacade",2);
             if(tex is 0 or 1 or 3 or 4)ink.SetFloat("_CampusCircuitTile",tex<2?tex:tex-1);
             AddMesh(parent,m.name,m,ink);
         }
         CampusArchitecture.Build(parent,shader);
         CampusPassage.Build(parent,shader);
+        CampusLakeside.Build(parent,shader);
         AddPark(parent,shader);
         CampusBenches.Build(parent,shader);
         CampusPromenade.BuildLamps(parent,shader);
@@ -72,9 +75,10 @@ public static class CampusGround
             var anchors=new List<Vector3>();var offsets=new List<Vector2>();var uvs=new List<Vector2>();var colors=new List<Color32>();var tris=new List<int>();
             foreach(var p in plants){
                 if(p.k!=kind || !CampusProjects.KeepTree(p.x,p.y,p.k))continue;
-                int first=anchors.Count;float w=p.h*texture.width/texture.height;
                 float floor=p.y< -42?-.40f:-.075f;
                 var foot=CampusFence.PlantFoot(p.x,floor,p.y,kind>=8);
+                if(!CampusLakeside.IsVegetationClear(foot,kind>=8?.27f:.39f))continue;
+                int first=anchors.Count;float w=p.h*texture.width/texture.height;
                 byte tone=(byte)(242+Mathf.Abs(p.x*3.1f+p.y)%14);
                 for(int i=0;i<4;i++){bool right=(i&1)!=0,top=i>=2;
                     anchors.Add(foot);offsets.Add(new Vector2((right?.5f:-.5f)*w,top?p.h:0));

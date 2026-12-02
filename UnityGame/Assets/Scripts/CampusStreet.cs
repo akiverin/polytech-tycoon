@@ -36,7 +36,7 @@ internal static class CampusStreet
         Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,"surface13",8.5f);
         Surface(parent,ink,"Бетонные плиты трамвайных путей",-End,End,-2.83f,2.83f,.115f,"tram-concrete",3.9f);
         foreach(int side in new[]{-1,1}){
-            float a=side*4.76f,b=side*6.28f;
+            float a=side*4.76f,b=side*7.08f;
             Surface(parent,ink,side>0?"Пешеходная дорожка вдоль пруда":"Парковый тротуар",
                 -End,End,Mathf.Min(a,b),Mathf.Max(a,b),.164f,"surface14",4f);
         }
@@ -44,7 +44,7 @@ internal static class CampusStreet
         var board=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/street-stop")};
         foreach(int side in new[]{-1,1}){
             // Low masonry retains the walkway on the water side without obscuring it.
-            markings.Box(side*6.25f,-.175f,0,.18f,.65f,End*2,"9A886D");
+            markings.Box(side*7.05f,-.175f,0,.18f,.65f,End*2,"9A886D");
             markings.Box(side*4.75f,.115f,0,.125f,.095f,End*2,"D2C2A4");
             markings.Box(side*2.85f,.127f,0,.064f,.019f,End*2,"AEA48E");
             markings.Box(side*4.46f,.113f,0,.06f,.020f,End*2,"A9AEA4");
@@ -73,7 +73,6 @@ internal static class CampusStreet
         pavement.localRotation=Along;
         CampusStreetLighting.Build(parent,ink,Road(0,0,0),Along);
 
-        Link(parent,ink,CampusTraffic.PathPoint(CampusTraffic.Crosswalk),CampusTraffic.WalkPoint(true,0));
         Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.20f));
         Link(parent,ink,CampusTraffic.PathPoint(31.7f),new Vector3(-14.3f,.17f,29.3f));
 

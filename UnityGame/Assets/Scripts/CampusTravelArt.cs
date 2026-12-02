@@ -84,11 +84,10 @@ internal static class CampusTravelArt
             for(int mode=0;mode<RackApproaches.Length;mode++){
                 var path=new List<Vector3>{
                     CampusTraffic.PathPoint(side==0?-96f:102f),
-                    CampusTraffic.PathPoint(CampusTraffic.Crosswalk),
-                    CampusTraffic.WalkPoint(true,0),
-                    new(-13.0f,.101f,-4.70f),new(-8f,.101f,-5.25f),new(-4f,.101f,-5.6f),
-                    PromenadeJoin,ForecourtJoin
+                    CampusTraffic.PathPoint(CampusTraffic.Crosswalk)
                 };
+                path.AddRange(CampusLakeside.WestGate);
+                path.Add(ForecourtJoin);
                 if(mode>0)path.Add(RackApproaches[mode]);
                 ways[side*3+mode]=new Way(path.ToArray());
             }

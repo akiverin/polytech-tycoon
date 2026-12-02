@@ -24,82 +24,7 @@ public sealed class CampusMarina : MonoBehaviour
     static Color32 Paint(string hex){ColorUtility.TryParseHtmlString("#"+hex,out var c);return c;}
     public void Init(Transform exterior,CampusFloors game,CampusWorld view){
         floors=game;palette=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
-        var dock=new CampusPropMesh();
-        dock.Box(1.43f,-.21f,0,3.22f,.30f,.84f,"4C6161");
-        for(int i=0;i<14;i++){
-            float x=i*.22f;
-            dock.Box(x,.01f,0,.205f,.16f,.92f,i%3==0?"AC825D":"CBA279");
-            dock.Box(x-.037f,.094f,(i%3-1)*.172f,.027f,.009f,.44f,"E0BB8A");
-            foreach(float side in new[]{-1f,1f})
-                dock.Box(x,.093f,side*.36f,.023f,.009f,.025f,"70695D");
-        }
-        foreach(float side in new[]{-1f,1f}){
-            dock.Box(1.43f,.018f,.466f*side,3.10f,.105f,.080f,"766449");
-            dock.Box(1.43f,.08f,.482f*side,3.11f,.039f,.077f,"AB8A62");
-            foreach(float x in new[]{.1f,2.7f}){
-                dock.Box(x,.081f,.488f*side,.143f,.61f,.139f,"536B63");
-                dock.Box(x,.395f,.488f*side,.154f,.056f,.150f,"839586");
-                dock.Box(x,.331f,.488f*side,.148f,.104f,.145f,"DDD0A4");
-            }
-        }
-        pier=dock.Build(exterior,"Понтон яхт-клуба",palette,new Vector3(4.8f,0,-10.75f));
-        var hut=new CampusPropMesh();
-        hut.Box(0,.087f,0,1.78f,.15f,1.31f,"838B7C");
-        hut.Box(0,.65f,0,1.47f,1.25f,1.03f,"407F80");
-        hut.Box(0,1.38f,0,1.71f,.15f,1.27f,"587276");
-        for(int i=0;i<8;i++){
-            float x=-.713f+i*.204f;
-            hut.Box(x,1.471f,0,.196f,.034f,1.30f,i%2==0?"8A9990":"728986");
-            hut.Box(x,1.285f,-.659f,.194f,.071f,.322f,i%2==0?"4F8587":"DBD0B2");
-        }
-        hut.Box(0,.92f,-.525f,1.109f,.54f,.047f,"374F55");
-        hut.Box(.002f,.935f,-.552f,.977f,.43f,.021f,"819C9B");
-        hut.Box(.139f,.933f,-.568f,.043f,.43f,.022f,"C6C3A8");
-        hut.Box(-.14f,.952f,-.567f,.46f,.047f,.018f,"ADC3B1");
-        hut.Box(.06f,.64f,-.64f,1.41f,.09f,.31f,"DFC394");
-        for(int i=0;i<6;i++)hut.Box(0,.18f+i*.081f,-.529f,1.45f,.021f,.020f,i%2==0?"73A19A":"608E88");
-        foreach(float side in new[]{-1f,1f}){
-            hut.Box(.69f*side,.714f,-.55f,.13f,1.11f,.12f,"7D9D96");
-            hut.Box(.744f*side,.740f,.029f,.029f,.62f,.66f,"58787C");
-            hut.Box(.764f*side,.761f,.046f,.024f,.46f,.49f,"97AAA3");
-        }
-        var sail=new[]{"...X..","..XX..",".XXX..","XXXX..","......","XXXXX."};
-        hut.Box(.69f,1.66f,-.025f,.54f,.35f,.078f,"526B6B");
-        for(int i=0;i<sail.Length;i++)for(int j=0;j<sail[i].Length;j++)
-            if(sail[i][j]=='X')hut.Box(.56f+j*.050f,1.781f-i*.046f,-.069f,.049f,.042f,.012f,"E9DAB1");
-        extensions[0]=hut.Build(exterior,"Касса регаты",palette,new Vector3(4.95f,.08f,-6.95f));
-        var rack=new CampusPropMesh();
-        for(int i=0;i<5;i++){
-            float x=i*.18f;
-            rack.Box(x,.52f,0,.05f,.85f,.06f,"C49158");
-            rack.Box(x,.92f,0,.13f,.28f,.07f,i%2==0?"E0AB6F":"BA7766");
-            rack.Box(x,.94f,-.037f,.045f,.21f,.01f,"ECD1A4");
-        }
-        rack.Box(.36f,.59f,.034f,1.11f,.12f,.221f,"547B73");
-        rack.Box(.36f,.101f,.045f,1.08f,.152f,.40f,"658982");
-        foreach(float x in new[]{-.10f,.82f})rack.Box(x,.28f,.067f,.061f,.52f,.14f,"557371");
-        extensions[1]=rack.Build(pier,"Стойка вёсел",palette,new Vector3(2,.16f,.2f));
-        var banner=new CampusPropMesh();
-        banner.Box(0,1.1f,0,.065f,2.2f,.065f,"705847");
-        banner.Box(.27f,1.94f,0,.52f,.29f,.04f,"F5D79C");
-        banner.Box(.22f,1.91f,-.025f,.30f,.065f,.02f,"CF6953");
-        extensions[2]=banner.Build(pier,"Флаг регаты",palette,new Vector3(.3f,.14f,.38f));
-        var winch=new CampusPropMesh();
-        winch.Box(0,.15f,0,.9f,.22f,.73f,"485B5C");
-        winch.Box(.15f,.46f,0,.48f,.50f,.47f,"4A7B79");
-        winch.Box(.15f,.73f,0,.52f,.057f,.51f,"80A091");
-        winch.Box(.15f,.53f,-.243f,.32f,.24f,.025f,"304A57");
-        winch.Box(.08f,.51f,-.258f,.062f,.068f,.013f,"A2DED1");
-        winch.Box(.20f,.51f,-.258f,.062f,.068f,.013f,"EEC982");
-        winch.Box(-.29f,1.05f,0,.085f,1.9f,.091f,"5A6569");
-        winch.Box(.31f,1.99f,0,1.24f,.12f,.10f,"C6A46B");
-        winch.Box(.89f,1.58f,0,.039f,.81f,.043f,"706052");
-        winch.Box(.89f,1.14f,0,.15f,.138f,.095f,"916C51");
-        for(int i=0;i<5;i++){
-            winch.Box(-.15f+i*.234f,2.056f,0,.109f,.023f,.098f,i%2==0?"E4BC7A":"7E7863");
-            winch.Box(.401f,.37f+i*.059f,0,.036f,.013f,.34f,"79968A");
-        }
-        extensions[3]=winch.Build(pier,"Автоматический спуск яхт",palette,new Vector3(2.56f,.085f,.39f));
+        pier=CampusMarinaModels.Build(exterior,palette,extensions);
         SyncFleet();
     }
     Yacht BuildYacht(int index){
@@ -123,6 +48,19 @@ public sealed class CampusMarina : MonoBehaviour
         boat.Face(Paint("FFF0CD"),top,q,r);boat.Face(Paint(Stripes[index]),q,q2,r2,r);boat.Face(Paint("F6D7A1"),q2,aft,basePt,r2);
         boat.Face(Paint("FFF5DA"),new(.01f,2.06f,.17f),new(.03f,.71f,1.21f),new(.10f,.81f,.31f));
         boat.Face(Paint("BC9B71"),new(.01f,2.431f,.129f),new(.023f,2.421f,.104f),new(.117f,.735f,-.895f),new(.105f,.720f,-.886f));
+        // Fenders and coiled lines give each boat the equipment visible at the berth.
+        for(int i=0;i<4;i++){
+            float z=-1.05f+i*.29f;
+            boat.Box(index%2==0?-.36f:.37f,.397f,z,.078f,.055f,.102f,i%2==0?"E7E1CA":Stripes[index]);
+        }
+        boat.Box(0,.35f,1.078f,.33f,.027f,.152f,"B6906A");
+        boat.Box(-.072f,.376f,.986f,.126f,.031f,.113f,"D3BC8A");
+        boat.Box(.076f,.376f,.986f,.126f,.031f,.113f,"D3BC8A");
+        boat.Box(0,.403f,-1.17f,.223f,.066f,.047f,"584B42");
+        for(int side=-1;side<=1;side+=2){
+            boat.Box(side*.29f,.442f,-1.1f,.036f,.152f,.052f,"A8B1A2");
+            boat.Box(side*.37f,.433f,.6f,.027f,.128f,.045f,"A8B1A2");
+        }
         boat.Box(0,.372f,1.085f,.097f,.067f,.124f,"798D85");
         boat.Box(.026f,.383f,1.085f,.068f,.061f,.150f,"A2ADA0");
         foreach(float side in new[]{-1f,1f}){

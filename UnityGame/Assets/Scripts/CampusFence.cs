@@ -4,17 +4,18 @@ internal static class CampusFence
 {
     const string Iron="3E5356", Cap="6B8180", Stone="A58D76", Mortar="C5AA88";
     static readonly Vector3[] Outline={
-        new(-15.4f,0,-7.3f), new(-11.0f,0,-7.3f), new(-6.0f,0,-6.40f),
-        new(12.85f,0,-6.40f), new(15.7f,0,-2.3f), new(15.7f,0,22.95f),
+        new(-15.4f,0,-7.3f), new(-11.0f,0,-7.3f), new(-6.0f,0,-6.83f),
+        new(12.85f,0,-6.83f), new(15.7f,0,-2.3f), new(15.7f,0,22.95f),
         new(12.3f,0,23.50f), new(-10.7f,0,23.50f),new(-13.2f,0,13.3f)
     };
 
-    static float Gateway(int segment,float length,float dz)=>segment switch{
-        2=>-.72f-Outline[segment].x,4=>length*.56f,6=>Outline[segment].x-6f,
-        8=>(-3.1f-Outline[segment].z)/dz,_=>-1
-    };
+    static readonly System.Collections.Generic.List<Vector2>[] GateGaps=BuildGateGaps();
 
-    static float GateWidth(int segment)=>segment==2?4.7f:segment==6?3.2f:2.55f;
+    static System.Collections.Generic.List<Vector2>[] BuildGateGaps(){
+        var gaps=new System.Collections.Generic.List<Vector2>[Outline.Length];
+        for(int i=0;i<Outline.Length;i++)gaps[i]=CampusLakeside.Openings(Outline[i],Outline[(i+1)%Outline.Length]);
+        return gaps;
+    }
 
     internal static Vector3 PlantFoot(float x,float y,float z,bool shrub)
     {
@@ -26,8 +27,11 @@ internal static class CampusFence
             direction/=length;
             float along=Vector3.Dot(spot-a,direction);
             if(along<0 || along>length)continue;
-            float gate=Gateway(i,length,direction.z);
-            if(gate>0 && Mathf.Abs(along-gate)<GateWidth(i)*.5f+.18f)continue;
+            bool opening=false;
+            foreach(var gap in GateGaps[i]){
+                if(along>=gap.x-.21f && along<=gap.y+.21f){opening=true;break;}
+            }
+            if(opening)continue;
             var inward=Vector3.Cross(direction,Vector3.up);
             float distance=Vector3.Dot(spot-a,inward);
             if(Mathf.Abs(distance)>=clearance)continue;
@@ -44,18 +48,43 @@ internal static class CampusFence
             Vector3 forward=(b-a).normalized;
             float length=Vector3.Distance(a,b);
             mesh.Place(a,Quaternion.LookRotation(forward));
-            Pillar(mesh,0,false);
-            float center=Gateway(i,length,forward.z);
-            float opening=GateWidth(i);
-            if(center<=0){Rail(mesh,0,length);continue;}
-            float left=center-opening*.5f,right=center+opening*.5f;
-            Rail(mesh,0,left);Rail(mesh,right,length);
-            Pillar(mesh,left,true);Pillar(mesh,right,true);
+            var rotation=Quaternion.LookRotation(forward);
+            float next=0;
+            foreach(var gap in GateGaps[i]){
+                mesh.Place(a,rotation);
+                if(gap.x>next+.13f){
+                    if(next==0)Pillar(mesh,0,false);
+                    Rail(mesh,next,gap.x);
+                }
+                if(gap.x>.13f)Gate(mesh,a,forward,rotation,gap.x,1);
+                if(gap.y<length-.13f)Gate(mesh,a,forward,rotation,gap.y,-1);
+                next=gap.y;
+            }
+            mesh.Place(a,rotation);
+            if(next==0)Pillar(mesh,0,false);
+            if(next<length-.13f)Rail(mesh,next,length);
         }
         var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         Transform fence=mesh.Build(parent,"Кирпичные столбы и металлическая ограда",ink,Vector3.zero);
         fence.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
         return fence;
+    }
+
+    static void Gate(CampusPropMesh mesh,Vector3 start,Vector3 forward,Quaternion rotation,float at,int hand)
+    {
+        mesh.Place(start,rotation);
+        Pillar(mesh,at,true);
+        Vector3 inward=Vector3.Cross(forward,Vector3.up);
+        var pivot=start+forward*(at+hand*.14f)+inward*.165f;
+        mesh.Place(pivot,Quaternion.LookRotation(inward));
+        const float span=.78f;
+        mesh.Box(0,.35f,span*.50f,.075f,.074f,span,"544D46");
+        mesh.Box(0,1.055f,span*.50f,.081f,.075f,span,"455C58");
+        mesh.Box(0,.71f,span-.02f,.068f,.78f,.066f,"5A7168");
+        for(int bar=1;bar<=4;bar++)
+            mesh.Box(0,.705f,bar*.145f,.037f,.68f,.038f,"536865");
+        mesh.Box(0,.824f,span+.022f,.088f,.060f,.061f,"D5AD75");
+        mesh.Box(0,.90f,.045f,.095f,.076f,.098f,"8F8F78");
     }
 
     static void Rail(CampusPropMesh mesh,float a,float b)

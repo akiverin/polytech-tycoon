@@ -105,8 +105,11 @@ internal sealed class CampusProjects : MonoBehaviour
         foreach(float side in new[]{-1f,1f}){
             float margin=side*.50f;
             Ring(clearing,3.55f+margin,3.25f+margin,.038f,.134f,"B5A285","E7D0A7");
-            clearing.Box(side*1.72f,.107f,2.52f,1.98f,.15f,.93f,"B8A88C");
-            CampusBenches.Append(clearing,side*1.72f,.165f,2.59f);
+            clearing.Place(new Vector3(side*4.74f,0,.64f),Quaternion.Euler(0,side*-88,0));
+            clearing.Box(0,.082f,.16f,2.16f,.18f,1.14f,"B5A68B");
+            clearing.Box(0,.174f,.16f,2.12f,.023f,1.10f,"C8B99D");
+            CampusBenches.Append(clearing,0,.182f,0);
+            clearing.Place(Vector3.zero,Quaternion.identity);
             clearing.Box(side*1.21f,.54f,-2.61f,.28f,.91f,.28f,"858271");
             clearing.Box(side*1.21f,1.32f,-2.61f,.124f,2.45f,.156f,"425955");
             clearing.Box(side*1.21f,2.55f,-2.61f,.20f,.072f,.23f,"718582");

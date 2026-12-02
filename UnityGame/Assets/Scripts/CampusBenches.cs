@@ -4,12 +4,25 @@ using UnityEngine;
 
 internal static class CampusBenches
 {
-    static readonly float[] Centres={-8,-1,8,16,-16};
-    static readonly float[] Shoreline={-6.02f,-6.23f,-5.24f,-4.57f,-3.69f};
-    static readonly float[] Tangents={-.10f,.089f,.125f,.015f,-.08f};
-    internal static int Count=>Centres.Length;
-    internal static Vector3 Seat(int i)=>new(Centres[i],.32f,Shoreline[i]);
-    static Quaternion Turn(int i)=>Quaternion.Euler(0,-Mathf.Atan(Tangents[i])*Mathf.Rad2Deg,0);
+    static readonly float[] OldCentres={-8,-1,8,16,-16};
+    static readonly Vector3[] Seats={
+        new(-8.23f,.40f,-3.21f),new(-3.06f,.40f,-7.74f),new(8.17f,.40f,-2.16f),
+        new(18.35f,.40f,-1.47f),new(-13.1f,.40f,-6.61f),
+        new(20.20f,.40f,22.72f),new(20.85f,.40f,26.34f)
+    };
+    static readonly float[] Yaw={174,177,174,181,11,270,300};
+    internal static int Count=>Seats.Length;
+    internal static Vector3 Seat(int i)=>Seats[i];
+    static Quaternion Turn(int i)=>Quaternion.Euler(0,Yaw[i],0);
+
+    internal static bool IsPlantClear(Vector3 point,float margin)
+    {
+        for(int i=0;i<Seats.Length;i++){
+            Vector3 local=Quaternion.Inverse(Turn(i))*(point-Seats[i]);
+            if(Mathf.Abs(local.x)<1.17f+margin && Mathf.Abs(local.z)<.62f+margin)return false;
+        }
+        return true;
+    }
     internal static Vector3 Facing(int i)=>Turn(i)*Vector3.forward;
 
     internal static int[] RemoveBakedSeats(int surface,Vector3[] vertices,int[] triangles)
@@ -17,7 +30,7 @@ internal static class CampusBenches
         if(surface!=7 && surface!=9)return triangles;
         var oldSeat=Array.ConvertAll(vertices,p=>
             p.y>.019f && p.y<.927f && Mathf.Abs(p.z+5.8f)<.344f ?
-            Array.FindIndex(Centres,x=>Mathf.Abs(p.x-x)<.895f) : -1);
+            Array.FindIndex(OldCentres,x=>Mathf.Abs(p.x-x)<.895f) : -1);
         var result=new List<int>(triangles.Length);
         for(int i=0;i<triangles.Length;i+=3){
             int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
@@ -32,7 +45,11 @@ internal static class CampusBenches
         var ink=new Material(shader);
         for(int i=0;i<Count;i++){
             var bench=new CampusPropMesh();
-            Append(bench,0,-.018f,0);
+            bench.Box(0,-.055f,.06f,2.18f,.214f,1.05f,"A39579");
+            bench.Box(0,.061f,.063f,2.15f,.031f,1.025f,"D4C1A1");
+            for(int paver=-1;paver<=1;paver++)
+                bench.Box(paver*.69f,.079f,.482f,.657f,.006f,.096f,"BBAB8A");
+            Append(bench,0,.066f,0);
             var position=Seat(i);
             position.y=0;
             var installed=bench.Build(parent,"Скамейка с реечным сиденьем",ink,position);
