@@ -13,7 +13,14 @@ public sealed class CampusClock : MonoBehaviour
     public static double CampusMinutes => (DayIndex-1)*1440d+Opening*60+(calendar%SecondsPerDay)*60/SecondsPerHour;
     public static int DayIndex => 1+(int)(calendar/SecondsPerDay);
     static readonly int[] forecast={0,1,2,1,0,0,1,2};
-    static int Sky => forecast[(int)(((DayIndex-1)*4L+((int)Hour-8)/4)%8)];
+    static int SkyAt(double seconds)
+    {
+        long day=(long)(seconds/SecondsPerDay);
+        int period=(int)((seconds%SecondsPerDay)/(4*SecondsPerHour));
+        return forecast[(int)((day*4+period)%forecast.Length)];
+    }
+    static int Sky=>SkyAt(calendar);
+    internal static bool RainAt(double seconds)=>SkyAt(seconds)==2;
     public static bool Raining=>Sky==2;
     public static string Weather=>Raining?"Дождь":Sky==1?"Облачно":"Ясно";
     public static string TimeLabel {get;private set;}

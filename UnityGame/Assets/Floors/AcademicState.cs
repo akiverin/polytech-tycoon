@@ -129,8 +129,9 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         double due=ReturnAt(hull);
         if(due<=0 || (!CampusClock.Raining && due>CampusClock.OpenSeconds))return 0;
         yachtReturns[hull]=0;
-        if(CampusClock.Raining){Save();return 0;}
-        return CompleteSailing();
+        // A tab may resume in the rain after the boat already completed a dry trip.
+        if(CampusClock.RainAt(Math.Min(due,CampusClock.OpenSeconds))){Save();return 0;}
+        return CreditSailing();
     }
     public bool UpgradeYacht()
     {
@@ -140,7 +141,10 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
     public int CompleteSailing()
     {
-        if(CampusClock.Raining)return 0;
+        return CampusClock.Raining?0:CreditSailing();
+    }
+    int CreditSailing()
+    {
         int income=YachtIncome;if(income>0){sailingJoy=Math.Min(100,sailingJoy+6+3*yachtLevel);Receive(CashLine.Marina,income);Save();}return income;
     }
 
