@@ -53,6 +53,7 @@ public static class CampusGround
         CampusPassage.Build(parent,shader);
         AddPark(parent,shader);
         CampusBenches.Build(parent,shader);
+        CampusPromenade.BuildLamps(parent,shader);
         CampusWayfinding.Build(parent,shader);
     }
     [System.Serializable] class Plant {public float x,y,h;public int k;public bool flip;}

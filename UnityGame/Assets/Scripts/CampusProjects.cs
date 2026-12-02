@@ -28,6 +28,7 @@ internal sealed class CampusProjects : MonoBehaviour
     internal static bool MarinaVisible=>instance && instance.open && instance.selection==CampusVenue.Marina;
     int closed=-1,parkTier=-1,circuitTier=-1;
     readonly Transform[] park=new Transform[3], track=new Transform[3], cars=new Transform[3];
+    Transform closedPark,closedTrack;
     CampusActor[] walkers;
     Material ink;
 
@@ -65,49 +66,116 @@ internal sealed class CampusProjects : MonoBehaviour
             }
         }
     }
-    static void Bench(CampusPropMesh mesh,float x,float z)
+    static void Sign(CampusPropMesh mesh,float x,float y,float z,string[] pixels,string panel,string accent)
     {
-        for(int j=0;j<3;j++)mesh.Box(x,.38f,z+j*.12f,1.58f,.077f,.112f,j==2?"AA764C":"CD9F67");
-        mesh.Box(x,.67f,z+.26f,1.58f,.26f,.08f,"B98153");
-        foreach(float side in new[]{-.63f,.63f}){
-            mesh.Box(x+side,.19f,z+.10f,.10f,.36f,.42f,"373F48");
-            mesh.Box(x+side,.50f,z+.27f,.071f,.45f,.075f,"373F48");
-        }
+        float width=pixels[0].Length*.075f+.22f,height=pixels.Length*.075f+.16f;
+        mesh.Box(x,y,z,width,height,.09f,panel);
+        mesh.Box(x,y+height*.5f,z,width+.04f,.046f,.109f,"738784");
+        for(int row=0;row<pixels.Length;row++)
+            for(int col=0;col<pixels[row].Length;col++)
+                if(pixels[row][col]!='.')
+                    mesh.Box(x+(col-(pixels[row].Length-1)*.5f)*.075f,y+((pixels.Length-1)*.5f-row)*.075f,z-.048f,.072f,.072f,.013f,accent);
     }
+
+    Transform ProjectSite(Vector3 origin,bool engineering)
+    {
+        var lot=new CampusPropMesh();
+        const string steel="596763",timber="A17B5B",paper="DCC09A";
+        string[] leaf={"..XX.",".XXX.","XXXXX","..X..","..X.."};
+        string[] wrench={"...X.","..XX.","..XX.",".XXX.","XX..."};
+        for(int i=-2;i<=2;i++){
+            float x=i*.49f;
+            lot.Box(x,.36f,.25f,.044f,.53f,.125f,steel);
+            lot.Box(x,.58f,.25f,.091f,.035f,.138f,"7D8B7D");
+        }
+        lot.Box(0,.34f,.25f,2.13f,.106f,.087f,engineering?"B77559":timber);
+        lot.Box(0,.47f,.25f,2.13f,.074f,.093f,paper);
+        lot.Box(0,.50f,-.21f,.075f,.81f,.104f,steel);
+        lot.Box(0,.093f,-.21f,.22f,.13f,.24f,"8B9380");
+        Sign(lot,0,.92f,-.21f,engineering?wrench:leaf,engineering?"674F48":"486861",paper);
+        return lot.Build(transform,engineering?"Участок будущего полигона":"Участок прогулочного парка",ink,origin);
+    }
+
     void BuildPark()
     {
+        closedPark=ProjectSite(Park,false);
         var clearing=new CampusPropMesh();
-        Ring(clearing,3.55f,3.25f,.53f,.12f,"C6A273","CDAA7B");
-        for(int i=0;i<30;i++){
-            var p=Loop(i*.319f,3.45f+(i%3)*.14f,3.12f+(i%3)*.14f,.126f);
-            clearing.Box(p.x,p.y,p.z,.12f,.01f,.09f,i%2==0?"DDC18D":"8E694A");
-        }
-        Bench(clearing,-1.7f,2.38f);Bench(clearing,1.7f,2.38f);
+        Ring(clearing,3.55f,3.25f,.62f,.108f,"A18D73","B79774");
+        Ring(clearing,3.55f,3.25f,.52f,.121f,"C8AD83","DBC298");
         foreach(float side in new[]{-1f,1f}){
-            clearing.Box(1.05f*side,1.22f,-2.62f,.11f,2.3f,.14f,"654C3A");
-            clearing.Box(1.05f*side,.23f,-2.62f,.23f,.16f,.24f,"BDB495");
+            float margin=side*.50f;
+            Ring(clearing,3.55f+margin,3.25f+margin,.038f,.134f,"B5A285","E7D0A7");
+            clearing.Box(side*1.72f,.107f,2.52f,1.98f,.15f,.93f,"B8A88C");
+            CampusBenches.Append(clearing,side*1.72f,.165f,2.59f);
+            clearing.Box(side*1.21f,.54f,-2.61f,.28f,.91f,.28f,"858271");
+            clearing.Box(side*1.21f,1.32f,-2.61f,.124f,2.45f,.156f,"425955");
+            clearing.Box(side*1.21f,2.55f,-2.61f,.20f,.072f,.23f,"718582");
+            // Thin stainless inlays lift the dark uprights from the trees.
+            clearing.Box(side*1.21f+.026f,1.68f,-2.694f,.015f,1.49f,.011f,"8B9385");
         }
-        clearing.Box(0,2.21f,-2.62f,2.48f,.44f,.14f,"3C6661");
-        for(int i=0;i<8;i++)clearing.Box(-.92f+i*.26f,2.24f,-2.72f,.17f,.085f,.06f,"E7C782");
+        for(int i=0;i<46;i++){
+            float angle=i*2.39996f,offset=(i%7-3)*.14f;
+            var p=Loop(angle,3.55f+offset,3.25f+offset,.131f);
+            clearing.Box(p.x,p.y,p.z,.075f+(i%4)*.03f,.008f,.075f,i%3==0?"D28952":i%3==1?"E6C795":"AC946F");
+        }
+        clearing.Box(0,2.37f,-2.61f,2.61f,.48f,.142f,"3A605A");
+        clearing.Box(-.56f,2.42f,-2.692f,.89f,.080f,.02f,"E7CF9B");
+        clearing.Box(-.37f,2.29f,-2.692f,1.31f,.031f,.02f,"99B099");
+        Sign(clearing,.80f,2.37f,-2.70f,new[]{"..X..",".XXX.","XXXXX",".XXX.","..X.."},"46645C","F2C878");
+        clearing.Box(0,.134f,-2.80f,1.97f,.025f,1.13f,"C8B29A");
+        for(int i=0;i<5;i++)clearing.Box(0,.150f,-3.26f+i*.24f,1.98f,.009f,.023f,"A29279");
         park[0]=clearing.Build(transform,"Вход в прогулочный парк",ink,Park);
+
         var pavilion=new CampusPropMesh();
-        pavilion.Box(0,.15f,0,2.9f,.22f,2.48f,"8E694A");
-        for(int row=0;row<14;row++)pavilion.Box(0,.27f,-1.12f+row*.17f,2.9f,.045f,.158f,row%3==0?"9D7352":"CAA577");
-        foreach(float x in new[]{-1.28f,1.28f})foreach(float z in new[]{-1.05f,1.05f}){
-            pavilion.Box(x,1.37f,z,.13f,2.45f,.13f,"5A4939");
-            pavilion.Box(x,2.07f,z,.2f,.17f,.20f,"DBAE72");
+        pavilion.Box(0,.125f,0,3.13f,.23f,2.80f,"64746E");
+        pavilion.Box(0,.185f,-1.52f,1.68f,.18f,.31f,"9AA398");
+        for(int row=0;row<14;row++){
+            float z=-1.24f+row*.19f;
+            pavilion.Box(0,.268f,z,3.16f,.055f,.179f,row%4==0?"A97956":"C7996C");
+            pavilion.Box((row%3-1)*.34f,.298f,z+.052f,1.13f,.008f,.015f,"DFAD78");
         }
-        for(int row=0;row<9;row++)pavilion.Box(0,2.57f+(4-Mathf.Abs(4-row))*.12f,-1.48f+row*.37f,3.36f,.17f,.39f,row%2==0?"825248":"A25C4B");
-        Bench(pavilion,0,.63f);
+        foreach(float x in new[]{-1.43f,1.43f})foreach(float z in new[]{-1.13f,1.13f}){
+            pavilion.Box(x,1.38f,z,.19f,2.28f,.19f,"3D5655");
+            pavilion.Box(x+.066f,1.48f,z-.035f,.055f,1.95f,.102f,"728078");
+            pavilion.Box(x,.347f,z,.28f,.14f,.28f,"839087");
+        }
+        foreach(float z in new[]{-1.14f,1.14f}){
+            pavilion.Box(0,2.47f,z,3.28f,.17f,.17f,"425E5C");
+            pavilion.Box(0,2.44f,z+.092f,2.64f,.027f,.032f,"C7A96E");
+        }
+        for(int i=0;i<13;i++){
+            float x=-1.56f+i*.26f;
+            pavilion.Box(x,2.60f,0,.148f,.115f,2.79f,i%3==0?"A77251":"C39261");
+            pavilion.Box(x,2.665f,0,.11f,.016f,2.68f,"E5B683");
+        }
+        for(int i=0;i<7;i++){
+            float x=-1.22f+i*.40f;
+            pavilion.Box(x,1.38f,1.14f,.073f,1.82f,.071f,"688079");
+        }
+        CampusBenches.Append(pavilion,0,.29f,-.21f);
+        for(int side=-1;side<=1;side+=2){
+            pavilion.Box(side*1.15f,.49f,.78f,.36f,.42f,.42f,"57726B");
+            pavilion.Box(side*1.15f,.70f,.78f,.40f,.051f,.47f,"8D9A83");
+            pavilion.Box(side*1.15f,.82f,.78f,.24f,.22f,.33f,"728950");
+            pavilion.Box(side*1.15f+.067f,.95f,.75f,.15f,.095f,.19f,"A5A757");
+        }
         park[1]=pavilion.Build(transform,"Читальная беседка",ink,Park);
+
         var garden=new CampusPropMesh();
-        for(int i=0;i<9;i++){
-            float x=i*.34f-1.38f;
-            garden.Box(x,.24f,0,.32f,.46f,.65f,"915F4A");
-            garden.Box(x,.485f,0,.27f,.06f,.60f,"5B5038");
-            for(int j=0;j<3;j++){
-                garden.Box(x+(j-1)*.065f,.57f+j*.018f,(j-1)*.17f,.05f,.15f,.05f,"698457");
-                garden.Box(x+(j-1)*.065f,.65f+j*.018f,(j-1)*.17f,.10f,.07f,.10f,(i+j)%2==0?"E7AB54":"BC5962");
+        foreach(float center in new[]{-1.28f,1.28f}){
+            garden.Box(center,.227f,0,1.57f,.44f,.84f,"A0795F");
+            garden.Box(center,.456f,0,1.50f,.056f,.80f,"654F3B");
+            foreach(float side in new[]{-1f,1f}){
+                garden.Box(center,.468f,side*.405f,1.64f,.065f,.075f,"CC9A76");
+                garden.Box(center+side*.785f,.468f,0,.073f,.065f,.85f,"CC9A76");
+            }
+            for(int i=0;i<18;i++){
+                float x=center-.62f+i%6*.243f,z=-.26f+i/6*.24f,h=.17f+(i%4)*.06f;
+                garden.Box(x,.50f+h*.5f,z,.047f,h,.049f,"646F46");
+                garden.Box(x-.06f,.556f,z,.13f,.041f,.062f,"87935A");
+                garden.Box(x+.043f,.596f,z+.021f,.118f,.038f,.070f,"A5A15B");
+                garden.Box(x,.52f+h,z,.12f,.069f,.124f,i%3==0?"F2B056":i%3==1?"B85E62":"D47856");
+                garden.Box(x,.56f+h,z,.047f,.020f,.055f,"F5D080");
             }
         }
         park[2]=garden.Build(transform,"Клумбы и злаки",ink,Park+new Vector3(0,0,4.0f));
@@ -118,8 +186,16 @@ internal sealed class CampusProjects : MonoBehaviour
 
     void BuildTrack()
     {
+        closedTrack=ProjectSite(Circuit,true);
         var asphalt=new CampusPropMesh();
         Ring(asphalt,8.0f,4.64f,1.37f,.125f,"4B575D","505B61",true);
+        Ring(asphalt,9.43f,6.07f,.060f,.135f,"707476","858986");
+        Ring(asphalt,6.40f,3.04f,.068f,.128f,"69716D","80877B");
+        for(int i=0;i<24;i++){
+            float a=2*Mathf.PI*i/24,b=a+.073f;
+            asphalt.Face(Paint("AAB3A7"),Loop(a,8.01f,4.65f,.14f),Loop(b,8.01f,4.65f,.14f),
+                Loop(b,7.99f,4.63f,.14f),Loop(a,7.99f,4.63f,.14f));
+        }
         for(int i=0;i<94;i++){
             float a=i*2.39996f,offset=(i%13-6)*.17f;
             Vector3 p=Loop(a,8+offset,4.64f+offset,.131f);
@@ -135,6 +211,16 @@ internal sealed class CampusProjects : MonoBehaviour
             asphalt.Box(x,.28f,6.35f,.48f,.41f,.49f,i%2==0?"B4513C":"E7D7AE");
             asphalt.Box(x,.52f,6.35f,.42f,.07f,.52f,i%2==0?"D96F4B":"F3DDA7");
         }
+        // Stacked rubber walls on the braking side read in silhouette.
+        for(int i=0;i<10;i++){
+            float x=-5.85f+i*.48f,z=-1.15f-Mathf.Sqrt(i*.188f);
+            for(int layer=0;layer<2;layer++){
+                asphalt.Box(x,.197f+layer*.145f,z,.42f,.13f,.41f,layer==0?"323943":"4A5358");
+                asphalt.Box(x,.270f+layer*.145f,z,.30f,.022f,.29f,"3A4349");
+            }
+        }
+        asphalt.Box(3.76f,.83f,1.49f,.096f,1.48f,.119f,"495D61");
+        Sign(asphalt,3.76f,1.55f,1.49f,new[]{".X..X.","XX.XX.","XXXXX.",".X..X."},"344653","FFCC83");
         var path=new CampusPropMesh();
         for(int i=0;i<12;i++)
             path.Box(0,.075f,6.4f+i*.48f,1.32f,.07f,.44f,i%3==0?"C4A87C":"D5B992");
@@ -143,34 +229,84 @@ internal sealed class CampusProjects : MonoBehaviour
         var pits=new CampusPropMesh();
         for(int i=0;i<3;i++){
             float x=-2.2f+i*2.15f;
-            pits.Box(x,.19f,0,1.83f,.24f,2.40f,"8B806E");
-            pits.Box(x,.42f,.75f,1.68f,.27f,.31f,i==0?"417479":"BB7253");
-            pits.Box(x,1.58f,0,1.88f,.16f,2.36f,"A56049");
-            for(int j=0;j<3;j++)pits.Box(x+(.45f*j-.45f),1.69f,0,.067f,.038f,2.41f,"DBAA77");
-            pits.Box(x-.76f,.91f,-.89f,.085f,1.42f,.11f,"383C47");
-            pits.Box(x+.76f,.91f,-.89f,.085f,1.42f,.11f,"383C47");
+            string stripe=i==0?"D98D51":i==1?"609C93":"B9786A";
+            pits.Box(x,.19f,0,1.97f,.24f,2.58f,"908775");
+            pits.Box(x,.896f,1.12f,1.77f,1.28f,.135f,"6C7976");
+            pits.Box(x,1.58f,0,1.89f,.16f,2.38f,"405B60");
+            pits.Box(x,1.535f,-1.23f,1.90f,.094f,.066f,stripe);
+            for(int j=0;j<7;j++)pits.Box(x,1.674f,-1.05f+.35f*j,1.82f,.022f,.151f,j%2==0?"678082":"526B70");
+            foreach(float side in new[]{-1f,1f}){
+                pits.Box(x+side*.84f,.926f,-1.02f,.092f,1.30f,.11f,"383E4B");
+                pits.Box(x+side*.77f,.319f,-.58f,.052f,.025f,.69f,stripe);
+                pits.Box(x+side*.82f,1.19f,0,.079f,.062f,2.08f,"697D7F");
+            }
+            pits.Box(x,.474f,.60f,1.48f,.32f,.35f,"354E55");
+            pits.Box(x,.653f,.59f,1.56f,.056f,.43f,"B19A77");
+            pits.Box(x-.43f,.743f,.59f,.26f,.13f,.21f,stripe);
+            pits.Box(x+.41f,.825f,.64f,.35f,.31f,.066f,"333F4C");
+            pits.Box(x+.41f,.864f,.602f,.25f,.157f,.014f,"9BC2B1");
+            pits.Box(x,1.40f,-1.117f,.24f,.37f,.11f,stripe);
+            for(int j=0;j<=i;j++)
+                pits.Box(x,.31f+.064f*j,.877f,.48f,.037f,.14f,"A07B58");
         }
         track[1]=pits.Build(transform,"Пит-лейн учебной команды",ink,Circuit);
         var stand=new CampusPropMesh();
         for(int i=0;i<4;i++){
             float z=.3f*i;
             stand.Box(0,.22f+.12f*i,z,3.7f,.28f+.24f*i,.31f,"526769");
-            stand.Box(0,.392f+.24f*i,z,3.81f,.057f,.27f,"C08F59");
+            for(int seat=0;seat<8;seat++){
+                float x=(seat-3.5f)*.48f;
+                stand.Box(x,.392f+.24f*i,z,.43f,.074f,.279f,i%2==0?"A98258":"C49A65");
+                stand.Box(x,.447f+.24f*i,z+.104f,.43f,.097f,.058f,i%2==0?"BD9866":"D4AF78");
+            }
         }
         stand.Box(0,1.48f,1.25f,3.93f,.58f,.13f,"35445F");
-        for(int i=0;i<7;i++)stand.Box(-1.6f+i*.49f,1.53f,1.15f,.27f,.13f,.043f,i%2==0?"A5DB85":"FFCB71");
+        stand.Box(0,1.50f,1.173f,3.66f,.43f,.033f,"263949");
+        for(int i=0;i<7;i++){
+            float x=-1.6f+i*.49f;
+            for(int j=0;j<3;j++)
+                stand.Box(x,1.399f+j*.094f,1.145f,.14f,.041f,.020f,j!=1?"D9C789":"A5C9AE");
+            stand.Box(x+.086f,1.50f,1.145f,.028f,.19f,.021f,"D9C789");
+        }
+        foreach(float side in new[]{-1f,1f}){
+            stand.Box(side*1.98f,.79f,.54f,.076f,1.15f,1.45f,"4C6264");
+            stand.Box(side*2.02f,1.39f,.50f,.069f,.066f,1.49f,"81938D");
+            stand.Box(side*2.03f,1.66f,1.15f,.087f,1.06f,.12f,"485C61");
+        }
+        for(int i=0;i<7;i++){
+            float x=(i-3)*.65f;
+            stand.Box(x,2.11f,1.11f,.59f,.055f,.53f,i%2==0?"667F82":"577375");
+            stand.Box(x,2.13f,.836f,.58f,.041f,.042f,"A1AA91");
+        }
         track[2]=stand.Build(transform,"Трибуна и табло",ink,Circuit+new Vector3(0,0,7.0f));
         string[] colors={"D4904A","3D9395","BF5344"};
         for(int i=0;i<cars.Length;i++){
             var car=new CampusPropMesh();
-            car.Box(0,.27f,0,.79f,.25f,1.54f,colors[i]);
-            car.Box(0,.39f,.48f,.68f,.087f,.44f,"F5D99A");
-            car.Box(0,.58f,-.19f,.54f,.41f,.70f,"313B4B");
-            car.Box(0,.64f,-.03f,.42f,.12f,.44f,"5C9298");
-            car.Box(0,.53f,-.66f,.81f,.08f,.30f,colors[i]);
+            car.Box(0,.193f,0,.68f,.16f,1.46f,"303C46");
+            car.Box(0,.29f,0,i==1?.84f:.75f,.235f,1.54f,colors[i]);
+            car.Box(0,.377f,.64f,.59f,.092f,.27f,colors[i]);
+            car.Box(0,.432f,.45f,.13f,.03f,.47f,"F5D99A");
+            car.Box(0,.321f,.768f,.49f,.049f,.035f,"364852");
+            car.Box(0,.324f,-.773f,.56f,.062f,.034f,"685153");
+            car.Box(0,.511f,-.18f,.48f,.123f,.61f,"384658");
+            if(i==1){
+                car.Box(0,.626f,-.29f,.54f,.237f,.61f,"4F8E8B");
+                car.Box(0,.621f,.025f,.43f,.14f,.037f,"82AAA1");
+                car.Box(0,.752f,-.29f,.47f,.041f,.49f,"A3BAA5");
+            }else{
+                car.Box(0,.604f,-.39f,.37f,.13f,.23f,"485665");
+                car.Box(0,.554f,.095f,.42f,.12f,.077f,"83A9A7");
+            }
+            if(i==2){
+                car.Box(0,.63f,-.69f,.70f,.057f,.23f,"EBBA7F");
+                for(int side=-1;side<=1;side+=2)
+                    car.Box(side*.28f,.547f,-.67f,.047f,.179f,.048f,"495969");
+            }
             foreach(float x in new[]{-.42f,.42f})foreach(float z in new[]{-.48f,.46f}){
                 car.Box(x,.23f,z,.21f,.31f,.33f,"29343B");
-                car.Box(x*1.27f,.23f,z,.036f,.16f,.17f,"817D72");
+                car.Box(x*1.27f,.23f,z,.036f,.16f,.17f,"7C8B83");
+                car.Box(x*1.31f,.238f,z,.026f,.057f,.06f,"C5BEA2");
+                car.Box(x*.88f,.405f,z,.20f,.065f,.37f,colors[i]);
             }
             cars[i]=car.Build(transform,new[]{"Учебный болид «Гайка»","Электрокар «Искра»","Прототип «Выдра»"}[i],ink,Circuit);
             CampusVehicleLights.Car(cars[i],.26f,.78f,.36f,2.6f);
@@ -179,6 +315,8 @@ internal sealed class CampusProjects : MonoBehaviour
     void Sync()
     {
         parkTier=state.parkLevel;circuitTier=state.engineeringLevel;
+        closedPark.gameObject.SetActive(parkTier==0);
+        closedTrack.gameObject.SetActive(circuitTier==0);
         for(int i=0;i<3;i++){
             park[i].gameObject.SetActive(i<parkTier);
             track[i].gameObject.SetActive(i<circuitTier);

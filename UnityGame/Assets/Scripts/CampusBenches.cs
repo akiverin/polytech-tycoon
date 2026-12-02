@@ -32,23 +32,39 @@ internal static class CampusBenches
         var ink=new Material(shader);
         for(int i=0;i<Count;i++){
             var bench=new CampusPropMesh();
-            foreach(float side in new[]{-.60f,.60f}){
-                bench.Box(side,.035f,.0f,.19f,.095f,.58f,"474B43");
-                bench.Box(side,.245f,.189f,.100f,.425f,.085f,"3A514F");
-                bench.Box(side,.435f,-.229f,.103f,.81f,.087f,"3A514F");
-                bench.Box(side,.398f,0,.129f,.068f,.50f,"61736A");
-                bench.Box(side,.65f,.033f,.08f,.062f,.43f,"62766B");
-                bench.Box(side,.53f,.204f,.063f,.26f,.059f,"405551");
-            }
-            for(int j=0;j<4;j++)bench.Box(0,.448f,-.177f+.115f*j,1.77f,.068f,.101f,j%2==0?"CE9B68":"BB8553");
-            for(int j=0;j<3;j++){
-                bench.Box(0,.614f+.106f*j,-.225f,1.77f,.083f,.067f,j%2==0?"C48957":"A77550");
-                foreach(float side in new[]{-.60f,.60f})bench.Box(side,.62f+.106f*j,-.185f,.035f,.035f,.013f,"D4B382");
-            }
+            Append(bench,0,-.018f,0);
             var position=Seat(i);
-            position.y=-.018f;
-            var installed=bench.Build(parent,"Скамейка вдоль дорожки",ink,position);
+            position.y=0;
+            var installed=bench.Build(parent,"Скамейка с реечным сиденьем",ink,position);
             installed.localRotation=Turn(i);
+        }
+    }
+
+    internal static void Append(CampusPropMesh mesh,float x,float y,float z)
+    {
+        const string frame="40535B",edge="65737A",wood="C89869",woodDark="A87554",woodLight="E0AC75";
+        foreach(float side in new[]{-.69f,.69f}){
+            float leg=x+side;
+            mesh.Box(leg,y+.022f,z,.13f,.043f,.60f,"323F48");
+            mesh.Box(leg,y+.178f,z+.22f,.093f,.32f,.107f,frame);
+            mesh.Box(leg,y+.30f,z-.235f,.093f,.58f,.096f,frame);
+            mesh.Box(leg,y+.36f,z,.108f,.15f,.54f,frame);
+            mesh.Box(leg,y+.628f,z+.014f,.10f,.053f,.455f,edge);
+            mesh.Box(leg,y+.523f,z+.207f,.071f,.19f,.077f,frame);
+            mesh.Box(leg,y+.666f,z-.232f,.072f,.32f,.077f,frame);
+            mesh.Box(leg,y+.675f,z+.208f,.028f,.018f,.06f,"84928D");
+        }
+        for(int i=0;i<5;i++){
+            float slat=z-.204f+i*.097f;
+            mesh.Box(x,y+.446f,slat,1.71f,.083f,.09f,i%2==0?wood:woodDark);
+            mesh.Box(x+.18f*(i%3-1),y+.49f,slat+.019f,.88f,.008f,.016f,woodLight);
+        }
+        for(int i=0;i<3;i++){
+            float backY=y+.579f+i*.094f,backZ=z-.193f-.028f*i;
+            mesh.Box(x,backY,backZ,1.73f,.079f,.083f,i==1?woodDark:wood);
+            mesh.Box(x,backY+.041f,backZ-.011f,1.57f,.008f,.033f,woodLight);
+            foreach(float side in new[]{-.69f,.69f})
+                mesh.Box(x+side,backY,backZ+.044f,.026f,.027f,.008f,edge);
         }
     }
 }
