@@ -96,7 +96,7 @@ public sealed partial class CampusFloors
         Plate(panel,CampusPalette.Paper);
         CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,38),CampusPalette.Navy);
         CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),CampusPalette.Mint);
-        CampusPalette.Icon(new Rect(panel.x+12,panel.y+10,15,15),CampusIcon.Seats,CampusPalette.Navy);
+        CampusPalette.Icon(new Rect(panel.x+6,panel.y+5,26,26),CampusIcon.Lounge);
         Label(new Rect(panel.x+39,panel.y+4,panel.width-83,29),"Коворкинг · этаж "+plan.level,17,true,false,CampusPalette.Paper);
         if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){CloseRoomCard();return;}
         float x=panel.x+10,y=panel.y+42,w=panel.width-20;

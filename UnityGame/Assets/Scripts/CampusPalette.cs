@@ -1,101 +1,124 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-internal enum CampusIcon { College, Sail, Staff, Guide, Calendar, Broom, Wallet, Sun, Room, Floors, Seats, Paint, Lab, Tree, Ball, Fish, Transit }
+// Row-major cell order in CampusArt/enamel-icons. Each four rows share one illustration sheet.
+internal enum CampusIcon
+{
+    College, Projects, Staff, Guide,
+    Wallet, Tasks, Radio, Settings,
+    Sail, Dock, Seats, Paint,
+    Lab, Coin, Sun, Rain,
+    Calendar, Broom, Room, Floors,
+    Tree, Ball, Fish, Transit,
+    Trophy, Cloud, Moon, Speed,
+    Guard, Scholarship, Design, Feedback,
+    Turnstile, Detector, Siren, Fire,
+    Fence, Camera, Scanner, Graduate,
+    Dining, Lounge, RaceCar, Art,
+    Desks, Backpack, Headphones, Map,
+    Upset, Tired, Calm, Happy,
+    BusStop, Bus, Restroom, Star,
+    Speaker, Graphics, PhotoCamera, Controller,
+    Soup, Chalkboard, Coat, Robot
+}
 
 internal static class CampusPalette
 {
-    internal static readonly Color32 Navy=new(36,32,63,255), Teal=new(25,109,137,255), Paper=new(255,245,219,255),
-        Peach=new(255,154,99,255), Mint=new(112,241,199,255), Violet=new(191,166,255,255), Sun=new(255,207,69,255), Line=new(218,215,196,255), Quiet=new(75,92,98,255);
-    static readonly string[] pixels={
-        "....1..../...111.../..11111../.1111111./........./..1.1.1../..1.1.1../..1.1.1../.1111111.",
-        "....1..../...11..../..111.1../.1111.11./11111.111/....1..../.1111111./..11111../.........",
-        "...11..../...11.11./......11./..111..../.11111.1./.11111.11/.11111.11/........./.........",
-        "........./111...111/1..1.1..1/1...1...1/1...1...1/1...1...1/111.1.111/...111.../....1....",
-        "..1...1../.1111111./.1.....1./.1111111./.1.....1./.1.11..1./.1..1..1./.1111111./.........",
-        "......11./.....11../....11.../...11..../..111..../.11111.../11111..../1.11...../.........",
-        "........./..11111../.1.....1./111111111/1.......1/1....1111/1....1.11/1.......1/111111111",
-        "....1..../.1..1..1./..1...1../...111.../11.111.11/...111.../..1...1../.1..1..1./....1....",
-        ".1111111./.1.....1./.1.....1./.1...1.1./.1.....1./.1.....1./.1.....1./.1111111./.........",
-        "....1..../..11111../111111111/..11111../....1..../11.....11/..11111../....1..../.........",
-        ".111...../.1......./.1...111./.1...1.../.111.1.../.111.111./.1.1.111./.1.1.1.1./.....1.1.",
-        ".111111../.1....1../.111111../......1../...1111../...1...../..111..../..111..../..111....",
-        "...111.../...1.1.../...1.1.../..11.11../..1...1../.1111111./.1..1..1./.1111111./.........",
-        "....1..../...111.../..11111../.1111111./..11111../...111.../....1..../....1..../...111...",
-        "...111.../..1...1../.11...11./1..111..1/1..111..1/1.1...1.1/.11...11./..1...1../...111...",
-        "........./........./..111..../.11.11..1/111111111/.11111..1/..111..../........./.........",
-        "........./..11111../.1111111./.1..1..1./.1..1..1./.1111111./.11...11./.1111111./..1...1.."
-    };
-    static readonly Dictionary<CampusIcon,Texture2D> cache=new();
-    public static void Icon(Rect r,CampusIcon key,Color color){
-        if(!cache.TryGetValue(key,out var tex)){
-            string[] rows=pixels[(int)key].Split('/');
-            tex=new Texture2D(9,9,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-            var p=new Color32[81];for(int y=0;y<9;y++)for(int x=0;x<9;x++)if(rows[y][x]=='1')p[(8-y)*9+x]=new Color32(255,255,255,255);
-            tex.SetPixels32(p);tex.Apply(false,true);cache[key]=tex;
+    internal static readonly Color32 Navy=new(24,38,61,255), Teal=new(25,107,117,255), Paper=new(255,244,218,255),
+        Peach=new(247,157,110,255), Mint=new(106,237,196,255), Violet=new(190,182,242,255), Sun=new(255,191,66,255),
+        Line=new(214,216,201,255), Quiet=new(71,87,97,255);
+    static readonly Color32 Edge=new(17,26,47,255), Cobalt=new(48,68,101,255);
+    static Texture2D illustrations;
+
+    public static void Icon(Rect r,CampusIcon key)
+    {
+        if(Event.current.type!=EventType.Repaint)return;
+        if(!illustrations)illustrations=Resources.Load<Texture2D>("CampusArt/enamel-icons");
+        if(!illustrations)return;
+        const int columns=4, rows=16;
+        int cell=(int)key;
+        var uv=new Rect((cell%columns)/(float)columns,1-(cell/columns+1)/(float)rows,1f/columns,1f/rows);
+        float side=Mathf.Min(r.width,r.height);
+        GUI.DrawTextureWithTexCoords(new Rect(r.center.x-side/2,r.center.y-side/2,side,side),illustrations,uv,true);
+    }
+
+    // A small nine-slice keeps the chamfer, glint and lower lip at the same pixel size on every panel.
+    static readonly Dictionary<Color32,GUIStyle> enamel=new();
+    static GUIStyle Enamel(Color32 color)
+    {
+        if(enamel.TryGetValue(color,out var style))return style;
+        const int size=19;
+        Color face=color;
+        bool dark=face.grayscale<.49f;
+        Color highlight=Color.Lerp(face,dark?new Color32(157,226,223,255):Paper,dark?.64f:.77f);
+        Color lip=Color.Lerp(face,Edge,.48f);
+        var texture=new Texture2D(size,size,TextureFormat.RGBA32,false){
+            filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp,hideFlags=HideFlags.HideAndDontSave};
+        var pixels=new Color32[size*size];
+        for(int y=0;y<size;y++)for(int x=0;x<size;x++){
+            int horizontal=Mathf.Min(x,size-1-x),vertical=Mathf.Min(y,size-1-y);
+            int corner=horizontal+vertical;
+            Color pixel=face;
+            if(corner<4)pixel=Color.clear;
+            else if(horizontal==0 || vertical==0 || corner==4)pixel=Edge;
+            else if(y>=size-3)pixel=lip;
+            else if(y==1 || (x<5 && corner==5))pixel=highlight;
+            else if(x==1)pixel=Color.Lerp(face,highlight,.55f);
+            else if(horizontal==1 || y==size-4)pixel=Color.Lerp(face,lip,.55f);
+            else if(y<5)pixel=Color.Lerp(face,highlight,.15f);
+            pixels[(size-1-y)*size+x]=pixel;
         }
-        GUI.DrawTexture(r,tex,ScaleMode.ScaleToFit,true,0,color,0,0);
+        texture.SetPixels32(pixels);texture.Apply(false,true);
+        style=new GUIStyle {border=new RectOffset(6,6,6,6)};
+        style.normal.background=texture;
+        enamel.Add(color,style);
+        return style;
     }
-    static void Cut(Rect r,Color color,int step){
-        CampusUI.Fill(new Rect(r.x+step,r.y,r.width-2*step,r.height),color,0);
-        CampusUI.Fill(new Rect(r.x,r.y+step,r.width,r.height-2*step),color,0);
+
+    public static void Tile(Rect r,Color color)
+    {
+        if(Event.current.type==EventType.Repaint)
+            Enamel(color).Draw(r,GUIContent.none,false,false,false,false);
     }
-    public static void Tile(Rect r,Color color){
-        Cut(r,new Color32(38,28,61,255),3);
-        Rect inner=new Rect(r.x+2,r.y+2,r.width-4,r.height-5);
-        Cut(inner,Color.Lerp(color,new Color32(51,32,78,255),.34f),2);
-        inner.height-=3;
-        Cut(inner,color,2);
-        CampusUI.Fill(new Rect(inner.x+3,inner.y,inner.width-6,1),Color.Lerp(color,Color.white,.58f),0);
-    }
-    public static void Progress(Rect r,float fraction){
-        CampusUI.Fill(r,Navy,0);
-        float unit=(r.width-2)/10f;
-        for(int i=0;i<10;i++)CampusUI.Fill(new Rect(r.x+1+i*unit,r.y+1,unit-1,r.height-2),i<Mathf.Clamp01(fraction)*10?Mint:new Color32(79,74,111,255),0);
-    }
-    public static void Coin(Rect r){
-        Cut(r,new Color32(87,48,67,255),4);
-        Cut(new Rect(r.x+2,r.y+2,r.width-4,r.height-4),new Color32(230,136,35,255),3);
-        Cut(new Rect(r.x+3,r.y+2,r.width-7,r.height-7),Sun,2);
-        CampusUI.Label(r,"₽",13,Navy,true,TextAnchor.MiddleCenter);
-    }
-    // Two-tone pixel objects sit on the dock at a fixed size even when the map zooms.
-    static readonly string[] dockArt={
-        "......gg......./......gyy....../.....vvv......./....vvvvv....../...vwwwwwv...../..vwwgggwwv..../.vvvvvvvvvvv.../...ywwwwwy...../...yckckcy...../...ywwwwwy...../...yckckcy...../...ywwkwwy...../..yyyyyyyyy..../.vvvvvvvvvvv...",
-        ".......gg....../.......gyy...../......wk......./.....wwkc....../....wwpkcc...../...wwppkccc..../..wwpppkcccc.../.wpppppkccccc../.......k......./.yyyyyyyyyyyy../..pppppppppp.../...vvvvvvvv..../.cc..ccc..ccc../..cccccc.cc....",
-        "....ggg......../...gyyyg..vv.../...gwyyg.vyyv../....yyy..vyyv../....pwp...yy.../...cccc..vwwv../..ccwccc.vvvv../..cwwwccvvvvvv./..ccwccc.vvvv../..cccccc..vvv../...kkkk...kkk../...kk.k...k.k../...kk.kk..kk.k./...............",
-        ".............../..vvvv...vvvv../.vwwwwv.vyyyyv./.vwwwwwvyyyyyv./.vwwkkwvygkgyv./.vwwwwwvyyyyyv./.vwwkkwvygkgyv./.vwwwwwvyyyyyv./.vwwkkwvyyyyyv./.vwwwwwvyyyyyv./.vcccccvgppppv./..vvvvvvvvvvv../......vvv....../...............",
-        "....k.....k..../..ggwgggggwgg../.gppwpppppwppg./.gpppppppppppg./.gwwwwwwwwwwwg./.gwccwccwccwwg./.gwccwccwccwwg./.gwwwwwwwwwwwg./.gwccwyywccwwg./.gwccwyywccwwg./.gwwwwwwwwwwwg./.ggggggggggggg./..vvvvvvvvvvv../..............."
-    };
-    static readonly Texture2D[] dockTextures=new Texture2D[5];
-    static void DockIcon(Rect rect,CampusIcon key,Color accent){
-        int i=(int)key;
-        if(i>=dockArt.Length){Icon(rect,key,accent);return;}
-        if(!dockTextures[i]){
-            var rows=dockArt[i].Split('/');var tex=new Texture2D(15,14,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-            var colors=new Color32[210];
-            for(int y=0;y<14;y++)for(int x=0;x<rows[y].Length && x<15;x++){
-                char c=rows[y][x];
-                colors[(13-y)*15+x]=c switch{'g'=>new Color32(167,103,54,255),'y'=>Sun,'w'=>Paper,'p'=>Peach,'c'=>Mint,'v'=>Violet,'k'=>Navy,_=>new Color32(0,0,0,0)};
-            }
-            tex.SetPixels32(colors);tex.Apply(false,true);dockTextures[i]=tex;
+
+    public static void Progress(Rect r,float fraction,int steps=10)
+    {
+        if(Event.current.type!=EventType.Repaint)return;
+        CampusUI.Fill(r,Edge,1);
+        float unit=(r.width-2)/steps;
+        int lit=Mathf.CeilToInt(Mathf.Clamp01(fraction)*steps);
+        for(int i=0;i<steps;i++){
+            var bar=new Rect(r.x+1+i*unit,r.y+1,unit-1,r.height-2);
+            CampusUI.Fill(bar,i<lit?Mint:Cobalt,0);
+            if(i<lit && bar.height>=4)CampusUI.Fill(new Rect(bar.x,bar.y,bar.width,1),Paper,0);
         }
-        GUI.DrawTexture(rect,dockTextures[i],ScaleMode.ScaleToFit,true);
     }
-    public static bool Nav(Rect r,CampusIcon icon,string label,Color accent,bool active=false){
-        bool clicked=GUI.Button(r,GUIContent.none,GUIStyle.none);float mid=r.center.x;
-        var tile=new Rect(r.x+2,r.y+2,r.width-4,r.height-4);
-        Color baseColor=Color.Lerp(new Color32(45,50,82,255),accent,r.Contains(Event.current.mousePosition)?.27f:.12f);
-        CampusUI.Fill(tile,active?accent:baseColor,6);
-        DockIcon(new Rect(mid-12,r.y+4,24,19),icon,active?Navy:accent);
-        CampusUI.Label(new Rect(r.x,r.y+21,r.width,15),label,r.width<69?11:12,active?Navy:Paper,true,TextAnchor.MiddleCenter);
-        return clicked;
+
+    public static bool Nav(Rect r,CampusIcon icon,string label,Color accent,bool active=false)
+    {
+        bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);
+        bool over=r.Contains(Event.current.mousePosition);
+        Tile(new Rect(r.x+1,r.y,r.width-2,r.height),active?Sun:Color.Lerp(Cobalt,accent,over?.24f:.04f));
+        float side=Mathf.Clamp(r.height-17,19,32);
+        Icon(new Rect(r.center.x-side/2,r.y+1,side,side),icon);
+        CampusUI.Label(new Rect(r.x+2,r.yMax-17,r.width-4,14),label,r.width<69?11:12,active?Navy:Paper,true,TextAnchor.MiddleCenter);
+        return hit;
     }
-    public static void ModalBackground(float w,float h){CampusUI.Fill(new Rect(0,0,w,h),new Color(.06f,.085f,.14f,.57f),0);}
-    public static void Header(float w,string title,string subtitle,CampusIcon icon,Color accent){
-        CampusUI.Fill(new Rect(3,3,w-6,63),new Color32(40,42,72,255),8);
-        CampusUI.Fill(new Rect(13,61,w-26,1),Color.Lerp(Navy,accent,.37f),0);
-        Tile(new Rect(14,14,39,39),accent);Icon(new Rect(22,22,23,23),icon,Navy);
+
+    public static bool IconButton(Rect r,CampusIcon icon,string tooltip,Color body)
+    {
+        bool hit=GUI.Button(r,new GUIContent("",tooltip),GUIStyle.none);
+        Tile(r,r.Contains(Event.current.mousePosition)?Color.Lerp(body,Paper,.14f):body);
+        Icon(new Rect(r.x+4,r.y+2,r.width-8,r.height-7),icon);
+        return hit;
+    }
+
+    public static void ModalBackground(float w,float h)=>CampusUI.Fill(new Rect(0,0,w,h),new Color(.045f,.075f,.13f,.57f),0);
+
+    public static void Header(float w,string title,string subtitle,CampusIcon icon,Color accent)
+    {
+        Tile(new Rect(2,2,w-4,64),Navy);
+        Icon(new Rect(12,10,44,44),icon);
         CampusUI.Label(new Rect(64,8,w-108,31),title,w<295?18:22,Paper,true);
         CampusUI.Label(new Rect(64,39,w-108,18),subtitle,w<295?11:12,accent);
     }

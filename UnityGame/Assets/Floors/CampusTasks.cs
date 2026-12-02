@@ -230,14 +230,14 @@ internal sealed class CampusTasks : MonoBehaviour
     readonly int[] awaiting=new int[Tabs.Length];
     static readonly CultureInfo Rubles=CultureInfo.GetCultureInfo("ru-RU");
 
-    static float Width=>Mathf.Clamp(Screen.width/CampusOptions.InterfaceScale-206,99,148);
+    static float Width=>Mathf.Clamp(Screen.width/CampusOptions.InterfaceScale-231,88,142);
     public static bool Blocked=>instance && (instance.open || instance.closedFrame==Time.frameCount);
     static Rect TaskButton
     {
         get
         {
             float ratio=Mathf.Clamp(Mathf.Min(Screen.width,Screen.height)/CampusOptions.PixelRatio/500f,.9f,1.35f);
-            return new Rect(10,instance && instance.floors && instance.floors.IsInside?Mathf.Max(60,54*ratio):60,Width,25);
+            return new Rect(10,instance && instance.floors && instance.floors.IsInside?Mathf.Max(54,54*ratio):54,Width,33);
         }
     }
 
@@ -253,7 +253,7 @@ internal sealed class CampusTasks : MonoBehaviour
 
     void OnGUI()
     {
-        if(!floors || CampusOptions.Blocked || CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
+        if(!floors || CampusOptions.Blocked || (CampusProjects.Blocked && !CampusProjects.ShowHud) || CampusTransitPanel.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
         var state=floors.GameState;
         RefreshGoals(state);
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
@@ -261,8 +261,13 @@ internal sealed class CampusTasks : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));GUI.depth=-69;
         if(!open){
             var label=readyCount>0?"Задачи  ·  +"+readyCount:"Задачи  "+claimedCount+"/"+AcademicState.Goals.Length;
-            if(CampusUI.Button(TaskButton,label,readyCount>0?CampusPalette.Sun:CampusPalette.Navy,
-                readyCount>0?CampusPalette.Navy:CampusPalette.Paper,12)){
+            Rect task=TaskButton;
+            CampusPalette.Tile(task,readyCount>0?CampusPalette.Sun:CampusPalette.Navy);
+            CampusPalette.Icon(new Rect(task.x+3,task.y+3,24,24),CampusIcon.Tasks);
+            CampusUI.Label(new Rect(task.x+29,task.y,task.width-31,task.height-3),label,task.width<112?10:12,
+                readyCount>0?CampusPalette.Navy:CampusPalette.Paper,true);
+            if(GUI.Button(task,GUIContent.none,GUIStyle.none)){
+                CampusProjects.LeaveForTasks();
                 open=true;branch=firstReadyGoal>=0?AcademicState.Goals[firstReadyGoal].Branch:GoalBranch.Teaching;
                 page=-1;
             }
@@ -293,7 +298,7 @@ internal sealed class CampusTasks : MonoBehaviour
         var modal=new Rect((w-pw)*.5f,(h-ph)*.5f,pw,ph);
         CampusUI.Fill(modal,CampusPalette.Paper,10);GUI.BeginGroup(modal);
         CampusPalette.Header(pw,"Задачи ректората","Получено наград    "+paid+" / "+AcademicState.Goals.Length,
-            CampusIcon.Guide,Accents[(int)branch]);
+            CampusIcon.Tasks,Accents[(int)branch]);
         if(CampusUI.Button(new Rect(pw-40,14,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
         float tabWidth=(pw-24)/Tabs.Length;
         for(int i=0;i<Tabs.Length;i++){
@@ -341,7 +346,10 @@ internal sealed class CampusTasks : MonoBehaviour
         long amount=status.Amount;
         CampusUI.Fill(row,ready?CampusPalette.Navy:CampusUI.Soft,6);
         Color fg=ready?CampusPalette.Paper:CampusPalette.Navy;
-        CampusUI.Label(new Rect(row.x+9,row.y+3,row.width-88,24),goal.Title,14,fg,true);
+        var icon=goal.Branch switch {GoalBranch.Teaching=>CampusIcon.Graduate,GoalBranch.Services=>CampusIcon.Broom,
+            GoalBranch.League=>CampusIcon.Trophy,_=>CampusIcon.Projects};
+        CampusPalette.Icon(new Rect(row.x+5,row.y+2,23,23),icon);
+        CampusUI.Label(new Rect(row.x+32,row.y+3,row.width-111,24),goal.Title,14,fg,true);
         CampusUI.Label(new Rect(row.xMax-77,row.y+4,68,22),amount+"/"+goal.Target,12,fg,true,TextAnchor.MiddleRight);
         body??=new GUIStyle(GUI.skin.label){font=CampusWorld.Typeface,fontSize=12,wordWrap=true,padding=new RectOffset(0,0,0,0)};
         body.normal.textColor=fg;
@@ -358,6 +366,9 @@ internal sealed class CampusTasks : MonoBehaviour
                 readFrame=-1;
                 CampusSound.Play("upgrade");
             }
-        }else CampusUI.Label(new Rect(row.xMax-133,row.y+57,124,25),paid?"Получено":payout,12,CampusPalette.Quiet,true,TextAnchor.MiddleRight);
+        }else{
+            if(!paid)CampusPalette.Icon(new Rect(row.xMax-119,row.y+62,18,18),CampusIcon.Coin);
+            CampusUI.Label(new Rect(row.xMax-103,row.y+57,94,25),paid?"Получено":payout,12,CampusPalette.Quiet,true,TextAnchor.MiddleRight);
+        }
     }
 }

@@ -50,7 +50,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     internal void DrawTreasuryAmount(Rect funds)
     {
         bool recent=Time.unscaledTime<State.receiptUntil && State.receiptSum>0;
-        var body=new Rect(funds.x+16,funds.y+1,funds.width-17,recent?funds.height*.55f:funds.height-2);
+        var body=new Rect(funds.x,funds.y+1,funds.width,recent?funds.height*.55f:funds.height-2);
         string balance=BudgetText;
         CampusUI.Label(body,balance,balance.Length>12?11:13,CampusUI.Ink,true,TextAnchor.MiddleCenter);
         if(!recent)return;
@@ -414,8 +414,8 @@ public sealed partial class CampusFloors : MonoBehaviour
             Label(new Rect(card.x+10,card.y+3,card.width-19,19),"Корпус "+plan.building+"  /  Этаж "+plan.level,14,true,false,Cream);
             Label(new Rect(card.x+10,card.y+22,card.width-20,15),"Ур. "+State.Level+"   ·   "+State.Rank+" место",11,false,false,new Color32(236,212,169,255));
             if(GUI.Button(card,GUIContent.none,GUIStyle.none)){ToggleRanking();return;}
-            var funds=new Rect(available-fundWidth-2,9,fundWidth,34);Plate(funds,CampusPalette.Sun);CampusPalette.Coin(new Rect(funds.x-3,funds.y+6,21,21));
-            DrawTreasuryAmount(funds);
+            var funds=new Rect(available-fundWidth-2,9,fundWidth,34);Plate(funds,CampusPalette.Sun);CampusPalette.Icon(new Rect(funds.x+3,funds.y+3,26,26),CampusIcon.Wallet);
+            DrawTreasuryAmount(new Rect(funds.x+29,funds.y,funds.width-32,funds.height));
             if(GUI.Button(funds,GUIContent.none,GUIStyle.none)){OpenFinances();return;}
             if(!string.IsNullOrEmpty(notice) && Time.unscaledTime<noticeUntil)
             {
@@ -440,12 +440,12 @@ public sealed partial class CampusFloors : MonoBehaviour
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
         var page=new Rect(0,0,w,h);Plate(page,Cream,12);
-        CampusPalette.Header(w,desk==DeskTab.Finance?"Бухгалтерия":"Ректорат","Ур. "+State.Level+" · "+BudgetText,CampusIcon.College,CampusPalette.Sun);
+        CampusPalette.Header(w,desk==DeskTab.Finance?"Бухгалтерия":"Ректорат","Ур. "+State.Level+" · "+BudgetText,desk==DeskTab.Finance?CampusIcon.Wallet:CampusIcon.Staff,CampusPalette.Sun);
         if(Button(new Rect(w-43,16,31,34),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
         float tw=(w-18)/4;
         DeskSection(new Rect(9,72,tw-2,43),DeskTab.Staff,State.DepartmentMode?"Кафедры":"Кадры",CampusIcon.Staff,CampusPalette.Violet);
         DeskSection(new Rect(9+tw,72,tw-2,43),DeskTab.Guide,"Справка",CampusIcon.Guide,CampusPalette.Mint);
-        DeskSection(new Rect(9+tw*2,72,tw-2,43),DeskTab.League,"Лига",CampusIcon.College,CampusPalette.Peach);
+        DeskSection(new Rect(9+tw*2,72,tw-2,43),DeskTab.League,"Лига",CampusIcon.Trophy,CampusPalette.Peach);
         DeskSection(new Rect(9+tw*3,72,tw-2,43),DeskTab.Finance,"Бухгалтерия",CampusIcon.Wallet,CampusPalette.Sun);
         var view=new Rect(11,121,w-22,h-130);
         float ch=contentHeight;
@@ -468,10 +468,10 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         bool active=desk==tab;
         bool hover=r.Contains(Event.current.mousePosition);
-        Fill(r,active?accent:hover?new Color32(72,73,109,255):new Color32(57,59,91,255),7);
+        CampusPalette.Tile(r,active?Gold:hover?Teal:Navy);
         Color ink=active?Navy:CampusPalette.Paper;
-        CampusPalette.Icon(new Rect(r.center.x-6,r.y+4,12,12),icon,active?Navy:accent);
-        Label(new Rect(r.x+2,r.y+18,r.width-4,20),title,r.width<81?11:12,true,true,ink);
+        CampusPalette.Icon(new Rect(r.center.x-12,r.y+1,24,24),icon);
+        Label(new Rect(r.x+2,r.y+23,r.width-4,16),title,r.width<81?11:12,true,true,ink);
         if(!active && GUI.Button(r,GUIContent.none,GUIStyle.none))Desk(tab);
     }
 
@@ -531,7 +531,8 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void DrawNavigation()
     {
-        var bar=new Rect(8,Height-46,Width-16,40);
+        float width=Mathf.Min(440,Width-12);
+        var bar=new Rect((Width-width)/2,Height-47,width,43);
         Plate(bar,CampusPalette.Navy,8);
         float bw=bar.width/4;
         string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Ректорат"};
@@ -579,8 +580,11 @@ public sealed partial class CampusFloors : MonoBehaviour
         int cost=AcademicState.UpgradePrice(rec,kind),tier=AcademicState.Tier(rec,kind);
         int right=cost>=1000000?94:83;
         Fill(new Rect(r.x,r.yMax-1,r.width,1),Trim);
-        Label(new Rect(r.x,r.y,r.width-right-5,17),title+"   "+(tier+1)+"/3",12,true);
-        Label(new Rect(r.x,r.y+15,r.width-right-5,17),effect,12,false,false,Slate);
+        CampusIcon icon=kind switch {RoomUpgrade.Seats=>CampusIcon.Seats,RoomUpgrade.Interior=>CampusIcon.Paint,
+            RoomUpgrade.Service=>CampusIcon.Dining,RoomUpgrade.Menu=>CampusIcon.Soup,_=>CampusIcon.Lab};
+        CampusPalette.Icon(new Rect(r.x,r.y+1,27,27),icon);
+        Label(new Rect(r.x+30,r.y,r.width-right-34,17),title+"   "+(tier+1)+"/3",12,true);
+        Label(new Rect(r.x+30,r.y+15,r.width-right-34,17),effect,12,false,false,Slate);
         if(Button(new Rect(r.xMax-right,r.y+2,right,28),cost<0?"Максимум":Price(cost),false,enabled && State.CanAfford(cost))){
             if(State.Upgrade(rec,kind)){CampusSound.Play("upgrade");Rebuild();}
         }
@@ -603,7 +607,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         Color accent=canteen?CampusPalette.Peach:CampusPalette.Mint;
         CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,42),CampusPalette.Navy);
         CampusPalette.Tile(new Rect(x-3,y+1,29,29),accent);
-        CampusPalette.Icon(new Rect(x+3,y+6,17,17),CampusIcon.Room,CampusPalette.Navy);
+        CampusPalette.Icon(new Rect(x-3,y+1,29,29),canteen?CampusIcon.Dining:r.kind=="library"?CampusIcon.Guide:r.kind=="wc"?CampusIcon.Restroom:CampusIcon.Room);
         Label(new Rect(x+33,y,w-64,13),type.ToUpper(Russian),10,true,false,accent);
         Label(new Rect(x+32,y+12,w-61,21),r.name,17,true,false,CampusPalette.Paper);
         if(Button(new Rect(panel.xMax-37,panel.y+8,26,25),"×")){

@@ -59,10 +59,11 @@ internal sealed class CampusRadioPanel
         float width=Mathf.Min(screenWidth-18,564), height=Mathf.Min(screenHeight-18,752);
         var modal=new Rect((screenWidth-width)*.5f,(screenHeight-height)*.5f,width,height);
         CampusUI.Fill(new Rect(modal.x,modal.y+5,width,height),new Color(.02f,.10f,.12f,.6f),16);
-        CampusUI.Fill(modal,Panel,16);
+        CampusPalette.Tile(modal,CampusPalette.Paper);
         GUI.BeginGroup(modal);
         float inner=width-2*Margin;
-        CampusUI.Label(new Rect(Margin,7,width-94,38),"Радио кампуса",24,CampusUI.Ink,true);
+        CampusPalette.Icon(new Rect(Margin,9,30,30),CampusIcon.Radio);
+        CampusUI.Label(new Rect(Margin+37,7,width-136,38),"Радио кампуса",24,CampusUI.Ink,true);
         bool close=Button(new Rect(width-80,9,65,33),"‹ Назад",Tint,CampusUI.Ink,12);
         GUI.BeginGroup(new Rect(Margin,51,inner,height-51));
         bool compact=height<420;
@@ -395,7 +396,7 @@ internal sealed class CampusRadioPanel
         GUI.enabled=previous;
         if(!enabled)fill=Color.Lerp(fill,Panel,.58f);
         else if(rect.Contains(Event.current.mousePosition))fill=Color.Lerp(fill,ink,.12f);
-        CampusUI.Fill(rect,fill,6);
+        CampusPalette.Tile(rect,fill);
         CampusUI.Label(rect,text,size,enabled?ink:Dim,true,TextAnchor.MiddleCenter);
         if(hit)CampusSound.Play("tap");
         return hit;

@@ -98,7 +98,7 @@ public sealed partial class CampusFloors
         Color accent=studio==null?CampusPalette.Mint:CampusPalette.Violet;
         CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,38),CampusPalette.Navy);
         CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),accent);
-        CampusPalette.Icon(new Rect(panel.x+12,panel.y+10,15,15),CampusIcon.College,CampusPalette.Navy);
+        CampusPalette.Icon(new Rect(panel.x+7,panel.y+5,27,27),CampusIcon.Chalkboard);
         string title=studio==null?room.name:room.code+" · "+studio.Name;
         bool batch=plan.building==2 && panel.width>=234 && State.Available(plan);
         float right=batch?134:83;
@@ -133,9 +133,12 @@ public sealed partial class CampusFloors
         }
         y+=compact?21:36;
         float row=compact?39:45;
-        ClassroomUpgradeRow(new Rect(x,y,w,row),progress,RoomUpgrade.Seats,"Вместимость",CampusIcon.Seats,CampusPalette.Mint,manage);
+        var equipment=studio?.Craft switch {
+            StudioCraft.Models=>CampusIcon.Design,StudioCraft.Print=>CampusIcon.Art,StudioCraft.Sound=>CampusIcon.Headphones,
+            StudioCraft.Cinema=>CampusIcon.PhotoCamera,StudioCraft.Robotics=>CampusIcon.Robot,_=>CampusIcon.Lab};
+        ClassroomUpgradeRow(new Rect(x,y,w,row),progress,RoomUpgrade.Seats,"Вместимость",CampusIcon.Desks,CampusPalette.Mint,manage);
         ClassroomUpgradeRow(new Rect(x,y+row,w,row),progress,RoomUpgrade.Interior,studio?.InteriorName??"Интерьер",CampusIcon.Paint,CampusPalette.Peach,manage);
-        ClassroomUpgradeRow(new Rect(x,y+row*2,w,row),progress,RoomUpgrade.Equipment,studio?.EquipmentName??"Оборудование",CampusIcon.Lab,CampusPalette.Violet,manage);
+        ClassroomUpgradeRow(new Rect(x,y+row*2,w,row),progress,RoomUpgrade.Equipment,studio?.EquipmentName??"Оборудование",equipment,CampusPalette.Violet,manage);
 
         float footer=panel.yMax-(compact?31:34);
         bool assigned=State.Teacher(progress.instructor)!=null;
@@ -160,7 +163,7 @@ public sealed partial class CampusFloors
         CampusUI.Fill(new Rect(r.x,r.y,r.width,r.height-2),body,3);
         var badge=new Rect(r.x+3,r.y+4,26,r.height-9);
         CampusPalette.Tile(badge,accent);
-        CampusPalette.Icon(new Rect(badge.center.x-8,badge.y+3,16,16),icon,CampusPalette.Navy);
+        CampusPalette.Icon(new Rect(badge.x,badge.y,26,badge.height),icon);
         float priceWidth=r.width>300?85:76;
         float textX=r.x+34,textWidth=r.width-34;
         Label(new Rect(textX,r.y+1,textWidth-priceWidth-4,17),title,r.width<293?11:13,true);

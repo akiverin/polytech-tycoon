@@ -34,9 +34,11 @@ public sealed class CampusClock : MonoBehaviour
     float dawnUntil;
     bool restoringNight,speedValidated;
     CampusWorld world;
+    CampusOptions options;
     void Awake()
     {
         world=GetComponent<CampusWorld>();
+        options=GetComponent<CampusOptions>();
         speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,3);
         Time.timeScale=speed;
         if(PlayerPrefs.HasKey(SaveKey))calendar=PlayerPrefs.GetFloat(SaveKey);
@@ -161,7 +163,7 @@ public sealed class CampusClock : MonoBehaviour
             }
             GUI.depth=depth;
         }
-        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && !CampusMarina.Opened && !CampusProjects.Blocked && !CampusTransitPanel.Blocked)
+        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && (!CampusProjects.Blocked || CampusProjects.ShowHud) && !CampusTransitPanel.Blocked)
             Draw(width,floors.UniversityLevel>=TripleSpeedLevel);
         if(dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
@@ -174,7 +176,7 @@ public sealed class CampusClock : MonoBehaviour
         GUI.matrix=m;
     }
 
-    static Rect ClockRect(float width)=>new Rect(width-200,57,189,28);
+    static Rect ClockRect(float width)=>new Rect(width-217,54,209,33);
     public static bool Over(Vector2 screen)
     {
         float s=CampusOptions.InterfaceScale;
@@ -187,29 +189,25 @@ public sealed class CampusClock : MonoBehaviour
         PlayerPrefs.SetInt(SpeedKey,value);Store();
     }
 
-    static void Draw(float width,bool triple)
+    void Draw(float width,bool triple)
     {
         bool day=Sunlight>.30f;
         Rect r=ClockRect(width);
         CampusPalette.Tile(r,CampusPalette.Navy);
-        float x=r.x+13,y=r.y+13;
-        var gold=CampusUI.Gold;
-        CampusUI.Fill(new Rect(x-4,y-4,9,9),gold,2);
-        if(Sky>0){
-            Color cloud=Raining?new Color32(169,186,228,255):new Color32(222,232,245,255);
-            CampusUI.Fill(new Rect(x-7,y-3,14,5),cloud,0);CampusUI.Fill(new Rect(x-3,y-6,7,5),cloud,0);
-            if(Raining){CampusUI.Fill(new Rect(x-4,y+3,2,4),CampusPalette.Mint,0);CampusUI.Fill(new Rect(x+3,y+3,2,4),CampusPalette.Mint,0);}
-        }else if(day){
-            CampusUI.Fill(new Rect(x-1,y-8,2,3),gold,0);CampusUI.Fill(new Rect(x-1,y+6,2,3),gold,0);
-            CampusUI.Fill(new Rect(x-8,y-1,3,2),gold,0);CampusUI.Fill(new Rect(x+6,y-1,3,2),gold,0);
-        }else CampusUI.Fill(new Rect(x,y-6,7,8),CampusUI.Ink,3);
-        CampusUI.Label(new Rect(r.x+25,r.y,52,27),TimeLabel,15,CampusUI.Cream,true);
-        CampusUI.Label(new Rect(r.x+79,r.y+1,60,13),Weather,10,CampusUI.Gold);
-        CampusUI.Label(new Rect(r.x+79,r.y+13,60,14),"День "+DayIndex,11,CampusUI.Soft);
-        if(CampusUI.Button(new Rect(r.xMax-44,r.y+1,42,26),"×"+speed,
-            speed>1?CampusPalette.Sun:CampusPalette.Teal,speed>1?CampusPalette.Navy:CampusUI.Cream,15)){
+        var weather=Raining?CampusIcon.Rain:Sky==1?CampusIcon.Cloud:day?CampusIcon.Sun:CampusIcon.Moon;
+        CampusPalette.Icon(new Rect(r.x+4,r.y+4,23,23),weather);
+        CampusUI.Label(new Rect(r.x+29,r.y+1,45,28),TimeLabel,15,CampusPalette.Paper,true);
+        CampusUI.Label(new Rect(r.x+75,r.y+1,51,14),Weather,10,CampusPalette.Sun);
+        CampusUI.Label(new Rect(r.x+75,r.y+13,52,15),"День "+DayIndex,11,CampusUI.Soft);
+        var speedButton=new Rect(r.x+125,r.y+2,46,29);
+        CampusPalette.Tile(speedButton,speed>1?CampusPalette.Sun:CampusPalette.Mint);
+        CampusPalette.Icon(new Rect(speedButton.x+2,speedButton.y+5,17,17),CampusIcon.Speed);
+        CampusUI.Label(new Rect(speedButton.x+19,speedButton.y,24,26),"×"+speed,13,CampusPalette.Navy,true);
+        if(GUI.Button(speedButton,GUIContent.none,GUIStyle.none)){
             ChangeSpeed(speed<(triple?3:2)?speed+1:1);
             CampusSound.Play("tap");
         }
+        if(CampusPalette.IconButton(new Rect(r.xMax-35,r.y+1,33,31),CampusIcon.Radio,"Радио кампуса",CampusPalette.Navy))
+            options.OpenRadio();
     }
 }

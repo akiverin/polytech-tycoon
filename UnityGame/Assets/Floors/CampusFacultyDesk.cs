@@ -2,13 +2,7 @@ using UnityEngine;
 
 public sealed partial class CampusFloors
 {
-    static readonly byte[] StarPixels={8,8,127,62,28,54,34};
     int facultyTab;
-    void Stars(float x,float y,int stars)
-    {
-        for(int i=0;i<5;i++)for(int row=0;row<7;row++)for(int col=0;col<7;col++)
-            if((StarPixels[row]&(1<<col))!=0)Fill(new Rect(x+i*15+col*1.6f,y+row*1.6f,1.65f,1.65f),i<stars?Gold:Trim);
-    }
 
     void DrawStaff(float w)
     {
@@ -41,8 +35,8 @@ public sealed partial class CampusFloors
         if(facultyTab==1 && member!=null){DrawCourses(w,i,member);return;}
 
         Fill(new Rect(0,155,w,145),new Color32(239,231,211,255),7);
-        Stars(11,168,AcademicState.Stars(i));
-        Label(new Rect(95,164,w-106,21),"Квалификационные звёзды",12,true);
+        CampusPalette.Icon(new Rect(10,159,27,27),CampusIcon.Star);
+        Label(new Rect(44,162,w-55,23),"Квалификация · "+AcademicState.Stars(i)+" / 5",13,true);
         Label(new Rect(11,188,w-22,22),AcademicState.Degree(i),15,true);
         Label(new Rect(11,213,w-22,20),AcademicState.AcademicTitle(i)+" · "+AcademicState.Position(i),12,false,false,Slate);
         Label(new Rect(11,237,w-22,19),AcademicState.PreferredRoom(i),13,true,false,Teal);

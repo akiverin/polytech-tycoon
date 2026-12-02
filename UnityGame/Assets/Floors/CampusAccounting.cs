@@ -37,7 +37,7 @@ public sealed partial class CampusFloors
         if(AccountingTab(new Rect(row.x,row.y,half,row.height),"Ведомость",CampusIcon.Wallet,!financeScholarships)){
             financeScholarships=false;guideScroll=Vector2.zero;
         }
-        if(AccountingTab(new Rect(row.x+half+8,row.y,half,row.height),"Стипендии",CampusIcon.Calendar,financeScholarships)){
+        if(AccountingTab(new Rect(row.x+half+8,row.y,half,row.height),"Стипендии",CampusIcon.Scholarship,financeScholarships)){
             financeScholarships=true;guideScroll=Vector2.zero;
         }
     }
@@ -50,10 +50,10 @@ public sealed partial class CampusFloors
     bool AccountingTab(Rect r,string title,CampusIcon icon,bool active)
     {
         bool over=r.Contains(Event.current.mousePosition);
-        Fill(r,active?AccountingTeal:over?CampusPalette.Mint:AccountingMuted,7);
+        CampusPalette.Tile(r,active?AccountingTeal:over?CampusPalette.Mint:AccountingMuted);
         Color color=active?Cream:AccountingInk;
-        CampusPalette.Icon(new Rect(r.x+9,r.center.y-7,14,14),icon,color);
-        Label(new Rect(r.x+27,r.y,r.width-31,r.height),title,r.width<110?12:14,true,false,color);
+        CampusPalette.Icon(new Rect(r.x+4,r.center.y-13,26,26),icon);
+        Label(new Rect(r.x+34,r.y,r.width-38,r.height),title,r.width<110?12:14,true,false,color);
         return !active && GUI.Button(r,GUIContent.none,GUIStyle.none);
     }
 
@@ -108,7 +108,7 @@ public sealed partial class CampusFloors
         long quote=State.ScholarshipQuote(plan);
         var statement=State.LastScholarship;
         Fill(new Rect(0,0,w,92),AccountingInk,9);
-        CampusPalette.Icon(new Rect(13,15,20,20),CampusIcon.Calendar,Gold);
+        CampusPalette.Icon(new Rect(13,15,20,20),CampusIcon.Calendar);
         Label(new Rect(41,9,w-54,24),"Расчётный месяц "+AcademicState.ScholarshipMonthOfYear(month)+" / "+AcademicState.ScholarshipMonthsPerYear,15,true,false,Cream);
         Label(new Rect(41,32,w-53,18),"Год "+AcademicState.ScholarshipYearOf(month)+" · месяц = "+AcademicState.ScholarshipDaysPerMonth+" учебных дня",11,false,false,Gold);
         DrawScholarshipYear(new Rect(13,58,w-26,5),month);

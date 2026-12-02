@@ -77,30 +77,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
 
     enum Mood { Upset, Tired, Calm, Happy }
     static readonly string[] moodNames={"Огорчение","Усталость","Спокойствие","Радость"};
-    static readonly Texture2D[] faces=new Texture2D[4];
-    static Texture2D Face(Mood mood)
-    {
-        if(faces[(int)mood])return faces[(int)mood];
-        var tex=new Texture2D(14,14,TextureFormat.RGBA32,false){filterMode=FilterMode.Point,wrapMode=TextureWrapMode.Clamp};
-        var pixels=new Color32[196];
-        Color32 ink=new(59,49,71,255),shade=new(201,129,76,255),light=new(255,235,170,255);
-        Color32 skin=mood==Mood.Upset?new Color32(246,153,119,255):mood==Mood.Tired?new Color32(235,178,132,255):new Color32(255,208,108,255);
-        int[] edge={4,2,1,1,0,0,0,0,0,0,1,1,2,4};
-        void Dot(int x,int y,Color32 color)=>pixels[(13-y)*14+x]=color;
-        for(int y=0;y<14;y++)for(int x=edge[y];x<14-edge[y];x++){
-            bool rim=y==0||y==13||x==edge[y]||x==13-edge[y]||x<edge[Mathf.Max(0,y-1)]||x>=14-edge[Mathf.Max(0,y-1)]||x<edge[Mathf.Min(13,y+1)]||x>=14-edge[Mathf.Min(13,y+1)];
-            Dot(x,y,rim?ink:y>=10?shade:skin);
-        }
-        Dot(4,2,light);Dot(5,2,light);Dot(3,3,light);
-        for(int eye=0;eye<2;eye++){
-            int x=4+eye*5;Dot(x,6,ink);
-            if(mood!=Mood.Tired)Dot(x,5,ink);else Dot(x+1,6,ink);
-        }
-        if(mood==Mood.Happy){Dot(4,8,ink);Dot(9,8,ink);for(int x=5;x<=8;x++)Dot(x,9,ink);}
-        else if(mood==Mood.Upset){Dot(4,10,ink);Dot(9,10,ink);for(int x=5;x<=8;x++)Dot(x,9,ink);}
-        else for(int x=5;x<=8;x++)Dot(x,9,ink);
-        tex.SetPixels32(pixels);tex.Apply(false,true);faces[(int)mood]=tex;return tex;
-    }
+    static readonly CampusIcon[] moodIcons={CampusIcon.Upset,CampusIcon.Tired,CampusIcon.Calm,CampusIcon.Happy};
 
     Mood Sentiment(AcademicState state,int building,int floor,int seed,string activity,CampusActor person,out string opinion)
     {
@@ -169,10 +146,10 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         CampusPalette.Tile(rect,CampusUI.Cream);GUI.BeginGroup(rect);
         float header=compact?53:64;
         float left=compact?59:67,portrait=compact?42:47;
-        CampusUI.Fill(new Rect(3,3,width-6,header),CampusPalette.Navy,5);
+        CampusPalette.Tile(new Rect(2,2,width-4,header),CampusPalette.Navy);
         CampusPalette.Tile(new Rect(10,7,portrait,header-12),CampusPalette.Mint);
         DrawPortrait(new Rect(10,7,portrait,header-14),person.Job==CampusJob.Guard?CampusServices.GuardPortrait(person.EmployeeId):person.Portrait);
-        GUI.DrawTexture(new Rect(portrait-4,header-21,20,20),Face(mood),ScaleMode.ScaleToFit);
+        CampusPalette.Icon(new Rect(portrait-4,header-22,21,21),moodIcons[(int)mood]);
         CampusUI.Label(new Rect(left,5,width-left-52,14),observing?"НАБЛЮДЕНИЕ":title,10,CampusPalette.Mint,true);
         CampusUI.Label(new Rect(left,compact?17:21,width-left-44,compact?20:25),name,compact || width<270?16:21,CampusUI.Cream,true);
         string place=building==0?"На улице":"Корпус "+building+" · этаж "+floor;

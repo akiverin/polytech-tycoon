@@ -54,7 +54,7 @@ internal sealed class CampusServices : MonoBehaviour
         CampusPalette.Tile(panel,CampusPalette.Paper);
         GUI.BeginGroup(panel);
         var state=floors.GameState;
-        CampusPalette.Header(pw,"Служба кампуса","Уборка и безопасность",CampusIcon.College,CampusPalette.Mint);
+        CampusPalette.Header(pw,"Служба кампуса","Уборка и безопасность",CampusIcon.Broom,CampusPalette.Mint);
         if(CampusUI.Button(new Rect(pw-40,13,29,30),"×",CampusUI.Green,CampusUI.Cream,19))Close();
         float half=(pw-31)*.5f;
         if(ServiceTab(new Rect(13,73,half,32),"Уборка",!securityTab) && securityTab){securityTab=false;scroll=Vector2.zero;}
@@ -158,14 +158,15 @@ internal sealed class CampusServices : MonoBehaviour
             CampusUI.Fill(new Rect(9,y,w-19,46),CampusUI.Soft,6);
             CampusPalette.Tile(new Rect(13,y+8,28,30),installed?CampusPalette.Mint:CampusPalette.Sun);
             var icon=upgrade switch {
-                SecurityUpgrade.Turnstiles=>CampusIcon.Floors,
-                SecurityUpgrade.DetectorGate=>CampusIcon.Room,
-                SecurityUpgrade.Sirens=>CampusIcon.Sun,
-                SecurityUpgrade.FireSafety=>CampusIcon.College,
-                SecurityUpgrade.Perimeter=>CampusIcon.Floors,
-                _=>CampusIcon.Lab
+                SecurityUpgrade.Turnstiles=>CampusIcon.Turnstile,
+                SecurityUpgrade.DetectorGate=>CampusIcon.Detector,
+                SecurityUpgrade.Sirens=>CampusIcon.Siren,
+                SecurityUpgrade.FireSafety=>CampusIcon.Fire,
+                SecurityUpgrade.Perimeter=>CampusIcon.Fence,
+                SecurityUpgrade.Cameras=>CampusIcon.Camera,
+                _=>CampusIcon.Scanner
             };
-            CampusPalette.Icon(new Rect(19,y+15,16,16),icon,CampusPalette.Navy);
+            CampusPalette.Icon(new Rect(14,y+9,26,26),icon);
             string name=AcademicState.SecurityNames[(int)upgrade];
             CampusUI.Label(new Rect(46,y+3,w-ticket-61,19),name,w<310?11:13,CampusPalette.Navy,true);
             string effect=installed?"Введено в работу":requirement??"+"+AcademicState.SecurityGain(upgrade)+" к безопасности";

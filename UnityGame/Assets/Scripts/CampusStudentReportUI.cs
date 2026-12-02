@@ -77,6 +77,10 @@ public sealed partial class CampusStudentCards
             profilePage?CampusUI.Soft:CampusPalette.Teal,profilePage?CampusUI.Ink:CampusPalette.Paper,13))profilePage=false;
         if(CampusUI.Button(new Rect(18+half,y,half,32),"О студенте",
             profilePage?CampusPalette.Teal:CampusUI.Soft,profilePage?CampusPalette.Paper:CampusUI.Ink,13))profilePage=true;
+        if(half>=142){
+            CampusPalette.Icon(new Rect(17,y+5,21,21),CampusIcon.Feedback);
+            CampusPalette.Icon(new Rect(23+half,y+5,21,21),CampusIcon.Backpack);
+        }
     }
 
     void DrawStudentReport(float width,float top,float bottom,bool compact)
@@ -85,7 +89,7 @@ public sealed partial class CampusStudentCards
         bool multiple=reports.Count>1;
         float titleSpace=multiple?122:50;
         CampusUI.Fill(new Rect(12,top,width-24,28),new Color32(246,227,184,255),5);
-        CampusPalette.Icon(new Rect(19,top+7,15,15),report.Icon,CampusUI.Ink);
+        CampusPalette.Icon(new Rect(14,top+2,24,24),report.Icon);
         CampusUI.Label(new Rect(41,top,width-titleSpace,27),report.Title,14,CampusUI.Ink,true);
         if(multiple){
             if(CampusUI.Button(new Rect(width-90,top+1,26,26),"‹",CampusUI.Cream,CampusUI.Ink,19))StepReport(-1);
@@ -104,6 +108,7 @@ public sealed partial class CampusStudentCards
             if(report.Action==StudentFollowUp.Scholarships)floors.OpenReportAction(report);
             else {floors.CenterStudentReport(report);mapReport=report;CampusSound.Play("tap");}
         }
+        CampusPalette.Icon(new Rect(20,action+5,23,23),report.Action==StudentFollowUp.Scholarships?CampusIcon.Scholarship:CampusIcon.Map);
     }
 
     bool ReportVisible=>mapReport.HasValue && floors && !Opened && floors.IsShowing(mapReport.Value) &&
@@ -140,11 +145,11 @@ public sealed partial class CampusStudentCards
             CampusUI.Fill(new Rect(point.x-5,point.y-13,10,7),CampusUI.Ink,0);
             CampusUI.Fill(new Rect(point.x-2,point.y-7,4,7),CampusUI.Ink,0);
             CampusPalette.Tile(pin,CampusPalette.Sun);
-            CampusPalette.Icon(new Rect(pin.x+7,pin.y+6,16,16),report.Icon,CampusUI.Ink);
+            CampusPalette.Icon(new Rect(pin.x+2,pin.y+1,26,26),report.Icon);
         }
         CampusPalette.Tile(panel,CampusUI.Cream);
         GUI.BeginGroup(panel);
-        CampusPalette.Icon(new Rect(13,11,15,15),report.Icon,CampusUI.Green);
+        CampusPalette.Icon(new Rect(8,5,24,24),report.Icon);
         CampusUI.Label(new Rect(34,5,panel.width-85,24),report.Place,14,CampusUI.Ink,true);
         if(CampusUI.Button(new Rect(panel.width-39,7,30,28),"×",CampusPalette.Navy,CampusPalette.Paper,19))mapReport=null;
         Wrap(new Rect(13,35,panel.width-26,33),report.Recommendation,13,CampusUI.Ink);

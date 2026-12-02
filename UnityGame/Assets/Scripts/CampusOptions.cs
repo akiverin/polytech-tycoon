@@ -40,8 +40,10 @@ public sealed class CampusOptions : MonoBehaviour
     static int fps;
     static readonly int[] frameRates={30,45,60};
     int tab;
+    static readonly string[] tabs={"Звук","Графика","Камера","Игра"};
+    static readonly CampusIcon[] tabIcons={CampusIcon.Speaker,CampusIcon.Graphics,CampusIcon.PhotoCamera,CampusIcon.Controller};
     readonly CampusRadioPanel radio=new();
-    bool radioOpened;
+    static bool radioOpened;
     CampusFloors floors;
     Vector2 scroll;
     bool consoleEnabled, focusCommand;
@@ -49,7 +51,7 @@ public sealed class CampusOptions : MonoBehaviour
     TouchScreenKeyboard commandKeyboard;
     const string CommandField="CampusConsoleCommand";
     static int closedFrame=-1;
-    public static bool Blocked => opened || consoleOpened || closedFrame==Time.frameCount;
+    public static bool Blocked => opened || radioOpened || consoleOpened || closedFrame==Time.frameCount;
     public static bool ShowLabels => labels;
     public static bool Rotate => rotate;
     public static float Sensitivity => sensitivity;
@@ -107,7 +109,13 @@ public sealed class CampusOptions : MonoBehaviour
     }
     void Close(){Save();closedFrame=Time.frameCount;opened=false;CampusSound.Play("tap");}
     void OnApplicationPause(bool paused){if(paused && opened)Save();}
-    void CloseRadio(){radio.Close();radioOpened=false;}
+    internal void OpenRadio()
+    {
+        radioOpened=true;
+        CampusSound.Play("tap");
+    }
+
+    void CloseRadio(){radio.Close();radioOpened=false;closedFrame=Time.frameCount;}
 
     void OpenConsole()
     {
@@ -233,7 +241,7 @@ public sealed class CampusOptions : MonoBehaviour
     void OnGUI()
     {
         if(!floors)TryGetComponent(out floors);
-        if(!opened && !consoleOpened && floors && floors.ManagementVisible)return;
+        if(!Blocked && (floors && floors.ManagementVisible || CampusProjects.Blocked && !CampusProjects.ShowHud))return;
         var old=GUI.matrix;int depth=GUI.depth;
         float scale=InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
         GUI.depth=-100;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -242,31 +250,35 @@ public sealed class CampusOptions : MonoBehaviour
         }else if(radioOpened){
             if(radio.Draw(w,h))CloseRadio();
         }else if(!opened){
-            Rect r=new Rect(w-48,11,37,36);
-            if(GUI.Button(r,new GUIContent("","Настройки"),GUIStyle.none)){opened=true;scroll=Vector2.zero;CampusSound.Play("tap");}
-            CampusUI.Fill(r,CampusUI.Ink);
-            for(int i=0;i<3;i++){float y=r.y+10+i*7;CampusUI.Fill(new Rect(r.x+9,y,19,2),CampusUI.Soft,1);
-                CampusUI.Fill(new Rect(r.x+(i==1?20:13),y-2,4,6),CampusUI.Gold,2);}
+            Rect r=new Rect(w-49,8,41,42);
+            if(CampusPalette.IconButton(r,CampusIcon.Settings,"Настройки",CampusPalette.Navy)){
+                opened=true;scroll=Vector2.zero;CampusSound.Play("tap");
+            }
         }else{
             CampusUI.Fill(new Rect(0,0,w,h),new Color(.035f,.09f,.11f,.68f),0);
             float pw=Mathf.Min(440,w-20),ph=Mathf.Min(425,h-20);
             var modal=new Rect((w-pw)*.5f,(h-ph)*.5f,pw,ph);
-            CampusUI.Fill(modal,CampusUI.Cream,15);GUI.BeginGroup(modal);
-            CampusUI.Label(new Rect(18,9,pw-90,35),"Настройки",24,CampusUI.Ink,true);
+            CampusPalette.Tile(modal,CampusPalette.Paper);GUI.BeginGroup(modal);
+            CampusPalette.Icon(new Rect(14,9,32,32),CampusIcon.Settings);
+            CampusUI.Label(new Rect(51,9,pw-117,35),"Настройки",24,CampusUI.Ink,true);
             if(CampusUI.Button(new Rect(pw-54,10,40,30),"×",CampusUI.Soft,CampusUI.Ink,20))Close();
-            GUI.BeginGroup(new Rect(16,54,pw-32,34));int next=Choice(pw-30,0,new[]{"Звук","Графика","Камера","Игра"},tab);
-            if(next!=tab){tab=next;scroll=Vector2.zero;}GUI.EndGroup();
+            float tabWidth=(pw-24)/tabs.Length;
+            for(int i=0;i<tabs.Length;i++){
+                if(CampusPalette.Nav(new Rect(12+i*tabWidth,48,tabWidth,44),tabIcons[i],tabs[i],CampusPalette.Mint,tab==i)){
+                    tab=i;scroll=Vector2.zero;CampusSound.Play("tap");
+                }
+            }
             float content=tab==0?286:tab==1?254:tab==2?210:148,cw=pw-49;
             var scrollRect=new Rect(17,99,pw-30,ph-119);
             scroll=GUI.BeginScrollView(scrollRect,scroll,new Rect(0,0,cw,content),false,false);
             if(tab==0){
-                CampusUI.Fill(new Rect(0,0,cw,63),CampusUI.Ink,9);
-                CampusUI.Label(new Rect(11,5,cw-137,22),"Радио кампуса",13,CampusUI.Gold,true);
-                CampusUI.Label(new Rect(11,28,cw-137,26),CampusSound.TrackTitle,14,CampusUI.Cream,true);
+                CampusPalette.Tile(new Rect(0,0,cw,63),CampusPalette.Navy);
+                CampusPalette.Icon(new Rect(6,12,38,38),CampusIcon.Radio);
+                CampusUI.Label(new Rect(48,5,cw-170,22),"Радио кампуса",13,CampusUI.Gold,true);
+                CampusUI.Label(new Rect(48,28,cw-168,26),CampusSound.TrackTitle,14,CampusUI.Cream,true);
                 if(CampusUI.Button(new Rect(cw-116,13,105,36),"Открыть плеер",CampusUI.Soft,CampusUI.Ink,12))
                 {
-                    radioOpened=true;
-                    CampusSound.Play("tap");
+                    OpenRadio();
                 }
                 muted=Switch(cw,70,"Без звука",muted);
                 Slider(cw,111,"Общая громкость",ref master,0,1);

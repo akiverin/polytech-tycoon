@@ -10,6 +10,9 @@
     :root{color-scheme:dark;--forest:#102927;--paper:#fff1d2;--muted:#e4d7b8;--gold:#ffbf59;--rust:#c86945}
     *{box-sizing:border-box}html,body,#campus{width:100%;height:100%;margin:0;display:block;overflow:hidden}
     body{background:var(--forest);font:16px/1.45 system-ui,-apple-system,sans-serif;color:var(--paper)}
+    @supports(padding:max(0px)){
+      body{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+    }
     #campus{touch-action:none;image-rendering:pixelated;outline:none}
     #loading{position:fixed;inset:0;display:grid;align-items:end;isolation:isolate;overflow:auto;background:var(--forest)}
     #loading[hidden],#retry[hidden]{display:none}

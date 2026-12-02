@@ -99,7 +99,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
         CampusPalette.Tile(panel,CampusPalette.Paper);GUI.BeginGroup(panel);
         CampusPalette.Tile(new Rect(0,0,width,42),CampusPalette.Navy);
-        CampusPalette.Icon(new Rect(12,11,19,19),CampusIcon.Transit,CampusPalette.Sun);
+        CampusPalette.Icon(new Rect(5,5,30,30),CampusIcon.Transit);
         CampusUI.Label(new Rect(38,3,width-78,34),"Транспорт кампуса",18,CampusPalette.Paper,true);
         if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
         int stage=state.TransitStage;
@@ -109,7 +109,8 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         for(int i=0;i<AcademicState.TransitMilestones.Length;i++){
             float y=73+i*25;
             CampusUI.Fill(new Rect(9,y,width-18,22),i<stage?CampusPalette.Mint:CampusUI.Soft,4);
-            CampusUI.Label(new Rect(15,y,width-138,22),AcademicState.TransitMilestones[i],13,CampusPalette.Navy,true);
+            CampusPalette.Icon(new Rect(13,y,21,21),i==0?CampusIcon.BusStop:i==1?CampusIcon.Bus:CampusIcon.Transit);
+            CampusUI.Label(new Rect(41,y,width-164,22),AcademicState.TransitMilestones[i],13,CampusPalette.Navy,true);
             string step=i<stage?"Готово":i==stage?"Следующий этап":"Закрыто";
             CampusUI.Label(new Rect(width-122,y,105,22),step,11,CampusPalette.Quiet,false,TextAnchor.MiddleRight);
         }

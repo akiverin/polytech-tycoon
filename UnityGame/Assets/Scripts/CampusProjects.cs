@@ -11,7 +11,7 @@ internal sealed class CampusProjects : MonoBehaviour
     static readonly string[] Tabs={"Парк","Спорт","Рыбалка","Яхты","Полигон"};
     static readonly string[] Titles={"Прогулочный парк","Спортплощадка","Рыболовный клуб","Яхт-клуб","Испытательный полигон"};
     static readonly Color32[] Accents={CampusPalette.Mint,CampusPalette.Peach,new Color32(137,214,255,255),CampusPalette.Violet,CampusPalette.Sun};
-    static readonly CampusIcon[] Icons={CampusIcon.Tree,CampusIcon.Ball,CampusIcon.Fish,CampusIcon.Sail,CampusIcon.Lab};
+    static readonly CampusIcon[] Icons={CampusIcon.Tree,CampusIcon.Ball,CampusIcon.Fish,CampusIcon.Sail,CampusIcon.RaceCar};
     static readonly string[][] Upgrades={
         new[]{"Дорожки и первые скамейки","Читальная беседка и места для отдыха","Клумбы и новые посетители","В парке открыты все зоны отдыха"},
         new[]{"Разметка, покрытие и ворота","Тренажёры и тренировочный инвентарь","Трибуна, табло и освещение","Площадка готова к соревнованиям"},
@@ -329,6 +329,7 @@ internal sealed class CampusProjects : MonoBehaviour
     }
     void Update()
     {
+        if(open && lastViewport!=Viewport)Select(selection);
         if(state==null)return;
         if(open && Input.GetKeyDown(KeyCode.Escape))Close();
         if(state.engineeringLevel!=circuitTier || state.parkLevel!=parkTier)Sync();
@@ -401,9 +402,15 @@ internal sealed class CampusProjects : MonoBehaviour
         open=true;Select(venue);CampusSound.Play("tap");
     }
 
+    Vector2 lastViewport,inspectorScroll;
+    static Vector2 Viewport=>new Vector2(Screen.width,Screen.height)/CampusOptions.InterfaceScale;
+    // Keep the shared controls only when they fit above the project inspector.
+    internal static bool ShowHud=>instance && instance.open && Viewport.y>=371;
+    internal static void LeaveForTasks(){if(instance && instance.open)instance.Close();}
+
     void Select(CampusVenue venue)
     {
-        selection=venue;
+        selection=venue;lastViewport=Viewport;
         var target=venue switch{
             CampusVenue.Circuit=>Circuit,CampusVenue.Court=>CampusRecreation.Court,
             CampusVenue.Fishing=>CampusRecreation.Fishing+new Vector3(0,0,-1.7f),
@@ -419,12 +426,24 @@ internal sealed class CampusProjects : MonoBehaviour
         const float elevation=47;
         // Look back toward the university so the rear wing cannot hide the field.
         float angle=venue==CampusVenue.Court?159:21;
-        if(world.Cam.aspect<1.12f)
-            target-=Quaternion.Euler(elevation,angle,0)*Vector3.up*(Mathf.Min(.49f,257*CampusOptions.InterfaceScale/Screen.height)*size);
+        float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
+        Rect sheet=Sheet(w,h);
+        var rotation=Quaternion.Euler(elevation,angle,0);
+        if(sheet.x>w*.45f)target+=rotation*Vector3.right*(sheet.width/w*size*world.Cam.aspect);
+        else target-=rotation*Vector3.up*(Mathf.Min(.53f,(h-sheet.y)/h)*size);
         world.Frame(target+Vector3.up*.62f,size,angle,elevation);
     }
 
     void Close(){open=false;closed=Time.frameCount;}
+    internal void Dismiss()=>Close();
+
+    static Rect Sheet(float w,float h)
+    {
+        bool side=w>=560 && w>h*1.25f;
+        float width=side?Mathf.Min(352,w*.47f):Mathf.Min(412,w-12);
+        float height=Mathf.Min(222,h-63);
+        return new Rect(side?w-width-8:(w-width)*.5f,h-59-height,width,height);
+    }
     internal static string Cash(int amount)=>amount.ToString("N0",Russian)+" ₽";
 
     void OnGUI()
@@ -433,15 +452,21 @@ internal sealed class CampusProjects : MonoBehaviour
         float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
         var prev=GUI.matrix;int depth=GUI.depth;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
-        float width=Mathf.Min(432,w-14),height=h>=420?256:232;
-        var r=new Rect((w-width)*.5f,h-height-8,width,height);
+        if(ShowHud)world.DrawCampusHeader(w,true);
+        var r=Sheet(w,h);
+        float width=r.width;
+        const float height=222;
+        bool scroll=r.height<height;
+        if(scroll)width-=16;
         CampusPalette.Tile(r,CampusPalette.Paper);GUI.BeginGroup(r);
+        if(scroll)inspectorScroll=GUI.BeginScrollView(new Rect(0,0,r.width,r.height),inspectorScroll,new Rect(0,0,width,height));
         CampusPalette.Tile(new Rect(0,0,width,43),CampusPalette.Navy);
-        CampusPalette.Icon(new Rect(13,12,17,17),CampusIcon.Lab,Accents[(int)selection]);
-        CampusUI.Label(new Rect(37,3,width-186,34),width>=334?"Проекты кампуса":"Проекты",18,CampusPalette.Paper,true);
+        CampusPalette.Icon(new Rect(7,4,33,33),CampusIcon.Projects);
+        CampusUI.Label(new Rect(43,3,width-189,34),width>=334?"Проекты кампуса":"Проекты",18,CampusPalette.Paper,true);
         var transit=new Rect(width-141,6,98,30);
         if(CampusUI.Button(transit,"Транспорт",CampusPalette.Mint,CampusPalette.Navy,12)){
             Close();CampusTransitPanel.Open();
+            if(scroll)GUI.EndScrollView();
             GUI.EndGroup();GUI.matrix=prev;GUI.depth=depth;
             return;
         }
@@ -449,13 +474,16 @@ internal sealed class CampusProjects : MonoBehaviour
 
         float step=(width-12)/Tabs.Length;
         for(int i=0;i<Tabs.Length;i++){
-            var rect=new Rect(6+step*i,44,step-1,42);
+            var rect=new Rect(6+step*i,42,step-1,42);
             if(CampusPalette.Nav(rect,Icons[i],Tabs[i],Accents[i],(int)selection==i)){
                 Select((CampusVenue)i);CampusSound.Play("tap");
             }
         }
         DrawProject(width,height);
-        GUI.EndGroup();GUI.matrix=prev;GUI.depth=depth;
+        if(scroll)GUI.EndScrollView();
+        GUI.EndGroup();
+        world.DrawCampusDock(w,h,true);
+        GUI.matrix=prev;GUI.depth=depth;
     }
 
     void DrawProject(float width,float height)
@@ -463,32 +491,34 @@ internal sealed class CampusProjects : MonoBehaviour
         int idx=(int)selection,tier=state.VenueTier(selection);
         int max=selection==CampusVenue.Marina?AcademicState.YachtMaxLevel:3;
         Color accent=Accents[idx];
-        float titleY=89;
-        CampusUI.Label(new Rect(13,titleY,width-119,23),Titles[idx],16,CampusPalette.Navy,true);
-        var badge=new Rect(width-101,titleY+1,88,21);
+        float titleY=85;
+        CampusPalette.Icon(new Rect(9,titleY,34,34),Icons[idx]);
+        CampusUI.Label(new Rect(48,titleY,width-146,23),Titles[idx],16,CampusPalette.Navy,true);
+        var badge=new Rect(width-89,titleY+1,78,20);
         CampusUI.Fill(badge,tier==0?CampusUI.Soft:accent,4);
         CampusUI.Label(badge,tier==0?"Закрыто":tier+" из "+max,12,CampusPalette.Navy,true,TextAnchor.MiddleCenter);
+        CampusPalette.Progress(new Rect(49,titleY+23,Mathf.Min(95,width*.25f),5),(float)tier/max,max);
         if(selection==CampusVenue.Marina){
             if(!marina)marina=world.GetComponent<CampusMarina>();
             if(marina)marina.DrawProject(width,height,Upgrades[idx][Mathf.Clamp(tier,0,max)]);
             return;
         }
 
-        CampusUI.Label(new Rect(13,titleY+24,width-26,21),Upgrades[idx][Mathf.Clamp(tier,0,max)],13,CampusPalette.Quiet);
+        CampusUI.Label(new Rect(13,titleY+34,width-26,19),Upgrades[idx][Mathf.Clamp(tier,0,max)],13,CampusPalette.Quiet);
         bool unlocked=state.VenueReady(selection);
         string info=unlocked?ProjectEffect(tier):selection==CampusVenue.Circuit?
             "Ур. 4, обученный педагог и оборудование 2/3":"Доступно с уровня 2";
-        CampusUI.Label(new Rect(13,titleY+48,width-26,20),info,width<330?11:12,CampusPalette.Teal,true);
-        if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-80,width-18,32));
-        else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0 && height>=245){
+        CampusUI.Label(new Rect(13,titleY+54,width-26,17),info,width<330?11:12,CampusPalette.Teal,true);
+        if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-66,width-18,27));
+        else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0){
             string status=CampusClock.Raining?"В дождь занятий нет":
                 LeisureOutside()?"Открыто для студентов":"Студенты придут на перемене";
-            CampusUI.Label(new Rect(13,titleY+70,width-26,17),status,12,CampusPalette.Quiet);
+            CampusUI.Label(new Rect(13,titleY+73,width-26,17),status,12,CampusPalette.Quiet);
         }
         int cost=state.VenueCost(selection);
         bool buy=unlocked && cost>0 && state.CanAfford(cost) && (selection!=CampusVenue.Circuit || state.trialReturn<=0);
         string action=cost<0?"Максимальный уровень":(tier==0?"Открыть · ":"Улучшить · ")+Cash(cost);
-        if(CampusUI.Button(new Rect(9,height-43,width-18,35),action,buy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
+        if(CampusUI.Button(new Rect(9,height-38,width-18,32),action,buy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
             buy && state.BuildProject(selection)){
             Sync();CampusSound.Play("upgrade");
         }

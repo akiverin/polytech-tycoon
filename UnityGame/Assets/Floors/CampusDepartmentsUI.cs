@@ -30,7 +30,7 @@ public sealed partial class CampusFloors
         departmentPage=Mathf.Clamp(departmentPage,0,list.Count-1);
         var dept=list[departmentPage];
         CampusPalette.Tile(new Rect(0,0,w,151),new Color32(56,53,92,255));
-        CampusPalette.Icon(new Rect(12,13,16,16),CampusIcon.Floors,CampusPalette.Violet);
+        CampusPalette.Icon(new Rect(12,13,16,16),CampusIcon.Floors);
         Label(new Rect(35,9,w-121,24),"Корпус "+dept.building+" · этаж "+dept.floor,12,true,false,CampusPalette.Violet);
         if(StepButton(new Rect(w-74,8,31,31),"‹")){
             departmentPage=(departmentPage+list.Count-1)%list.Count;departmentPerson=0;facultyTab=0;

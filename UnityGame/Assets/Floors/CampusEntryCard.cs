@@ -18,7 +18,7 @@ public sealed partial class CampusFloors
         CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,41),CampusPalette.Navy);
         var accent=isPost?CampusPalette.Sun:CampusPalette.Mint;
         CampusPalette.Tile(new Rect(panel.x+9,panel.y+6,30,30),accent);
-        CampusPalette.Icon(new Rect(panel.x+16,panel.y+13,16,16),isPost?CampusIcon.Staff:CampusIcon.Room,CampusPalette.Navy);
+        CampusPalette.Icon(new Rect(panel.x+10,panel.y+7,27,27),isPost?CampusIcon.Guard:CampusIcon.Coat);
         Label(new Rect(panel.x+47,panel.y+2,panel.width-89,15),"ВЕСТИБЮЛЬ",10,true,false,accent);
         Label(new Rect(panel.x+47,panel.y+15,panel.width-88,21),room.name,17,true,false,CampusPalette.Paper);
         if(Button(new Rect(panel.xMax-36,panel.y+6,27,28),"×")){CloseRoomCard();return;}

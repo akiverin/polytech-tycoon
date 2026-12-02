@@ -22,9 +22,9 @@ internal readonly struct StudentReport
 
     internal CampusIcon Icon=>Concern switch {
         StudentConcern.Commute=>CampusIcon.Transit, StudentConcern.Seats=>CampusIcon.Seats,
-        StudentConcern.Cleanliness=>CampusIcon.Broom, StudentConcern.Restroom=>CampusIcon.Room,
-        StudentConcern.Entrance=>CampusIcon.Staff, StudentConcern.Scholarship=>CampusIcon.Wallet,
-        _=>CampusIcon.Calendar
+        StudentConcern.Cleanliness=>CampusIcon.Broom, StudentConcern.Restroom=>CampusIcon.Restroom,
+        StudentConcern.Entrance=>CampusIcon.Guard, StudentConcern.Scholarship=>CampusIcon.Scholarship,
+        _=>CampusIcon.Dining
     };
 }
 
