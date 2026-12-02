@@ -16,7 +16,6 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
     static readonly int[] Arrival={488,491,494,497};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
-    static readonly int[] CityTrafficWeights={0,0,1,1,2,2,3,3,4,4,5,6,7,8};
     CarAppearance[] carAppearances;
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[8];
@@ -36,7 +35,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         internal Transform hull;
         internal MeshFilter silhouette,lights;
         internal float lag,setback;
-        internal int seed,trip=int.MinValue;
+        internal int series,slot,trip=int.MinValue;
     }
 
     readonly struct CarAppearance
@@ -271,7 +270,7 @@ internal sealed class CampusTraffic : MonoBehaviour
             glow.transform.SetParent(hull,false);
             var lights=glow.AddComponent<MeshFilter>();
             glow.AddComponent<MeshRenderer>().sharedMaterial=carAppearances[0].lighting;
-            convoy[i]=new Follower{hull=hull,silhouette=silhouette,lights=lights,lag=lag,setback=setback,seed=seed};
+            convoy[i]=new Follower{hull=hull,silhouette=silhouette,lights=lights,lag=lag,setback=setback,series=index,slot=i};
         }
         return convoy;
     }
@@ -280,7 +279,11 @@ internal sealed class CampusTraffic : MonoBehaviour
     {
         if(car.trip==trip)return;
         car.trip=trip;
-        int kind=CityTrafficWeights[(int)(Mix(car.seed+trip*11717)%CityTrafficWeights.Length)];
+        uint itinerary=Mix(3701+car.series*6163+trip*11717);
+        // An odd stride visits each of the eight road models once per convoy.
+        int stride=1+2*(int)((itinerary>>11)&3);
+        int kind=((int)(itinerary&7)+stride*car.slot)&7;
+        if((itinerary>>16)%9==0 && car.slot==(int)((itinerary>>20)%CarsPerConvoy))kind=8;
         var design=carAppearances[kind];
         car.hull.name=design.name;
         car.silhouette.sharedMesh=design.silhouette;
