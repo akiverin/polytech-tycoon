@@ -11,6 +11,7 @@ internal sealed class CampusCommute : MonoBehaviour
     static readonly Vector3 Threshold=new Vector3(-.72f,.51f,1.93f);
     static CampusCommute instance;
     CampusWorld world;
+    CampusLife crowd;
     AcademicState state;
     CampusActor[] students;
     CampusVenue?[] eveningPlans;
@@ -21,7 +22,7 @@ internal sealed class CampusCommute : MonoBehaviour
 
     internal void Init(CampusWorld view,AcademicState game)
     {
-        instance=this;world=view;state=game;
+        instance=this;world=view;state=game;crowd=GetComponent<CampusLife>();
         CampusTravelArt.BuildScooterStand(transform);
         students=new CampusActor[3*AcademicState.GroupSize];
         eveningPlans=new CampusVenue?[students.Length];
@@ -68,15 +69,11 @@ internal sealed class CampusCommute : MonoBehaviour
                 var venue=eveningPlans[i];
                 float departure=venue.HasValue?leave+40+person*1.72f:leave;
                 if(venue.HasValue && SampleLeisure(venue.Value,person,leave,departure,out var leisure,out bool walking)){
-                    visible=true;
                     rider.SetRide(CampusRide.OnFoot);
-                    Step(rider,leisure,LeisureCaption(venue.Value),world.Cam,walking);
-                    FitDoorway(rider,leisure.y);
+                    visible=PlaceRider(rider,leisure,LeisureCaption(venue.Value),walking);
                 }else if(Sample(line,sequence,entry,publicRoute,gear,departure,out var spot,out string activity,out bool waits,out bool onboard,out bool cycling)){
-                    visible=!onboard;
                     rider.SetRide(waits || onboard || !cycling || CampusClock.Raining?CampusRide.OnFoot:gear);
-                    Step(rider,spot,activity,world.Cam,!waits);
-                    FitDoorway(rider,spot.y);
+                    if(!onboard)visible=PlaceRider(rider,spot,activity,!waits);
                 }
                 // The original save ledger assigns its first 16 flags to students and the next flags to staff.
                 if(i<16)LogPassenger(i,line,sequence,entry,publicRoute,gear,minute,departure);
@@ -92,6 +89,44 @@ internal sealed class CampusCommute : MonoBehaviour
             int line=1+i%3,person=EmployeeQueue(CampusJob.Cleaner,3+i%2);
             LogPassenger(24+i,line,person,EmployeeEntry(person),CampusTraffic.Runs(tier,line),CampusRide.OnFoot,minute);
         }
+    }
+
+    internal static bool IsEntranceApproach(Vector2 point)=>point.x>-8.5f && point.x<8.5f && point.y>-7.3f && point.y<2.1f;
+    static Vector2 Ground(Vector3 point)=>new(point.x,point.z);
+    internal static float ForecourtGap=>CampusClock.Raining?.66f:.53f;
+
+    internal static bool BlocksStep(Vector2 occupant,Vector2 start,Vector2 end,float gap,bool joining)
+    {
+        float squared=(occupant-end).sqrMagnitude;
+        return squared<gap*gap && (joining || squared<(occupant-start).sqrMagnitude-.00001f);
+    }
+
+    internal bool CrowdAhead(CampusActor walker,Vector2 start,Vector2 end,float gap,bool joining)
+    {
+        if(students==null || !IsEntranceApproach(end))return false;
+        foreach(var other in students){
+            if(other==walker || !other.gameObject.activeSelf)continue;
+            if(BlocksStep(Ground(other.transform.position),start,end,gap,joining))return true;
+        }
+        return false;
+    }
+
+    bool PlaceRider(CampusActor rider,Vector3 position,string activity,bool walking)
+    {
+        Vector3 current=rider.transform.position;
+        Vector2 start=Ground(current);
+        bool joining=!rider.gameObject.activeSelf;
+        if(!joining && IsEntranceApproach(start) && IsEntranceApproach(Ground(position)))
+            position=Vector3.MoveTowards(current,position,Mathf.Min(.12f,Time.deltaTime)*4.5f);
+        Vector2 end=Ground(position);
+        if(IsEntranceApproach(end) && (CrowdAhead(rider,start,end,ForecourtGap,joining) ||
+            crowd && crowd.CrowdAhead(start,end,ForecourtGap,joining))){
+            if(joining)return false;
+            position=current;walking=false;
+        }
+        Step(rider,position,activity,world.Cam,walking);
+        FitDoorway(rider,position.y);
+        return true;
     }
 
     static bool UsesRoute(int tier,int line,int person)=>CampusTraffic.Runs(tier,line) && (tier!=2 || person<7);

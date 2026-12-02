@@ -21,6 +21,7 @@ public sealed class CampusLife : MonoBehaviour
         public bool student,indoors,atEntrance,leisure;
     }
     CampusFloors school;
+    CampusCommute commute;
     static readonly Vector2 DoorApproach=Ground(CampusTravelArt.PromenadeJoin);
     static Vector2 TravelDoor(bool entering)=>V(-.72f+(entering?-.25f:.25f),-1.93f);
     readonly List<Visitor> visitors=new();
@@ -30,6 +31,7 @@ public sealed class CampusLife : MonoBehaviour
     void Start()
     {
         school=FindAnyObjectByType<CampusFloors>();
+        commute=GetComponent<CampusCommute>();
         var shadowShape=FootShadow();
         var shadowInk=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         shadowInk.SetInt("_Src",5);shadowInk.SetInt("_Dst",10);shadowInk.SetInt("_Write",0);shadowInk.renderQueue=2991;
@@ -42,7 +44,7 @@ public sealed class CampusLife : MonoBehaviour
             var path=Promenade;
             int a=random.Next(path.Length-1);
             var pos=Vector2.Lerp(path[a],path[a+1],R());
-            var v=new Visitor{step=i%2==0?-1:1,speed=.79f+R()*.34f,lane=.21f+R()*.045f,
+            var v=new Visitor{step=i%2==0?-1:1,speed=.79f+R()*.34f,lane=.34f+R()*.025f,
                 phase=R()*13,student=student,number=i-5,leisure=i%5==0};
             float height=1.38f+R()*.23f;
             if(student){
@@ -100,16 +102,25 @@ public sealed class CampusLife : MonoBehaviour
     bool CanAdvance(Visitor visitor,Vector2 from,Vector2 next,bool placement=false,bool rolling=false)
     {
         Vector2 direction=(next-from).normalized;
+        bool entrance=CampusCommute.IsEntranceApproach(next);
+        float entranceGap=CampusCommute.ForecourtGap;
+        if(entrance && commute && commute.CrowdAhead(visitor.actor,from,next,entranceGap,placement))return false;
         foreach(var other in visitors){
             if(other==visitor || other.indoors)continue;
             Vector2 ahead=other.position-from;
             float lateral=Mathf.Abs(ahead.x*direction.y-ahead.y*direction.x);
             float minimum=placement?RollingGap:lateral>.32f?.31f:rolling?RollingGap:PatioGap;
-            float distance=(other.position-next).sqrMagnitude;
-            if(distance<minimum*minimum && (placement || distance<(other.position-from).sqrMagnitude-.00001f))
-                return false;
+            if(entrance)minimum=Mathf.Max(minimum,entranceGap);
+            if(CampusCommute.BlocksStep(other.position,from,next,minimum,placement))return false;
         }
         return true;
+    }
+
+    internal bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining)
+    {
+        foreach(var visitor in visitors)
+            if(!visitor.indoors && CampusCommute.BlocksStep(visitor.position,from,next,gap,joining))return true;
+        return false;
     }
 
     Vector2 NextEntranceStep(Vector2 from)
