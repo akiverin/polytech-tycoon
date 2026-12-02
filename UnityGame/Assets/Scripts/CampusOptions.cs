@@ -40,6 +40,7 @@ public sealed class CampusOptions : MonoBehaviour
     static int playlist, fps;
     static readonly int[] frameRates={30,45,60};
     int tab;
+    CampusFloors floors;
     Vector2 scroll;
     static int closedFrame=-1;
     public static bool Blocked => opened || closedFrame==Time.frameCount;
@@ -130,6 +131,8 @@ public sealed class CampusOptions : MonoBehaviour
     }
     void OnGUI()
     {
+        if(!floors)TryGetComponent(out floors);
+        if(!opened && floors && floors.ManagementVisible)return;
         var old=GUI.matrix;int depth=GUI.depth;
         float scale=InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
         GUI.depth=-100;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
