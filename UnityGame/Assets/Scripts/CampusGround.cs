@@ -25,6 +25,7 @@ public static class CampusGround
     public static void Build(Transform parent)
     {
         var shader=Resources.Load<Shader>("Shaders/CampusSurface");
+        var pond=Resources.Load<Shader>("Shaders/CampusPond");
         var data=Resources.Load<TextAsset>("CampusModel/grounds");
         using var source=new MemoryStream(data.bytes);
         using var unpack=new GZipStream(source,CompressionMode.Decompress);
@@ -43,7 +44,7 @@ public static class CampusGround
             var triangles=new int[indices];for(int i=0;i<indices;i++) triangles[i]=reader.ReadInt32();
             var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             m.vertices=pos;m.uv=uv;m.colors32=colors;m.triangles=triangles;m.UploadMeshData(true);
-            AddMesh(parent,m.name,m,Surface(shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear));
+            AddMesh(parent,m.name,m,Surface(tex==12?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear));
         }
         AddPark(parent,shader);
         CampusWayfinding.Build(parent,shader);

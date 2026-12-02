@@ -1,22 +1,31 @@
-Shader "Campus/Amber lantern glass" {
+Shader "Campus/Pixel park lantern" {
+ Properties { _MainTex ("Painted lantern",2D)="white"{} }
  SubShader {
-  Tags { "Queue"="Transparent" "RenderType"="Transparent" }
+  Tags { "Queue"="AlphaTest" "RenderType"="TransparentCutout" "DisableBatching"="True" }
   Pass {
-   Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
+   Cull Off ZWrite On
    CGPROGRAM
    #pragma vertex vert
    #pragma fragment frag
    #include "UnityCG.cginc"
-   struct A {float4 vertex:POSITION;float2 uv:TEXCOORD0;};
-   struct V {float4 position:SV_POSITION;float2 uv:TEXCOORD0;};
-   float _CampusNight;
-   V vert(A v){V o;o.position=UnityObjectToClipPos(v.vertex);o.uv=v.uv;return o;}
-   fixed4 frag(V i):SV_Target {
-       float glow=smoothstep(.17,.85,_CampusNight);
-       clip(glow-.01);
-       float2 tile=floor(i.uv*6);
-       float center=1-saturate(length((tile-float2(2.5,2.0))*.27));
-       return fixed4(lerp(half3(.98,.65,.27),half3(1,.94,.71),center),glow);
+   #include "CampusLight.cginc"
+   struct Input { float4 anchor : POSITION; float2 uv : TEXCOORD0; float2 offset : TEXCOORD1; };
+   struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; };
+   sampler2D _MainTex;
+   Output vert(Input v) {
+       Output o;
+       float3 foot=mul(unity_ObjectToWorld,v.anchor).xyz;
+       float3 right=normalize(UNITY_MATRIX_V[0].xyz);
+       foot+=v.offset.x*right+float3(0,v.offset.y,0);
+       o.position=mul(UNITY_MATRIX_VP,float4(foot,1));o.uv=v.uv;return o;
+   }
+   fixed4 frag(Output i) : SV_Target {
+       fixed4 pixel=tex2D(_MainTex,i.uv);
+       clip(pixel.a-.5);
+       half3 painted=CampusGrade(pixel.rgb,0);
+       // The bright panes glow after dusk; the iron stays dark against them.
+       half glass=step(.68,i.uv.y)*step(.60,pixel.r)*saturate((pixel.r-pixel.b)*2.8);
+       return fixed4(lerp(painted,saturate(pixel.rgb*1.14+half3(.09,.06,.02)),glass*_CampusNight),1);
    }
    ENDCG
   }
