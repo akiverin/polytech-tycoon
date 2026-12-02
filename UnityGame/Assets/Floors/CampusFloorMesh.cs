@@ -1017,6 +1017,30 @@ internal sealed partial class CampusFloorMesh
         luminous=0;
     }
 
+    void ClassroomEntrance(CampusRoom room)
+    {
+        bool lateral=SideDoor(room);
+        int side=DoorSide(room);
+        float span=lateral?room.depth:room.width;
+        float door=side*(lateral?room.width:room.depth)*.5f;
+        float gap=Mathf.Min(.91f,span*.49f);
+        void Mark(float along,float inward,float width,float depth,float height,string color)
+        {
+            float across=door-side*inward;
+            if(lateral)Box(across,height,along,depth,.008f,width,color);
+            else Box(along,height,across,width,.008f,depth,color);
+        }
+        // Mint enamel identifies the selected doorway, including when its room labels are hidden.
+        Mark(0,.026f,gap-.075f,.124f,.185f,"315751");
+        Mark(0,.029f,gap-.12f,.067f,.192f,"91D8BB");
+        float tile=Mathf.Min(.09f,gap*.12f);
+        for(int i=-2;i<=2;i++)
+        {
+            float inward=.17f+(.115f-Mathf.Abs(i)*.041f);
+            Mark(i*tile,inward,tile,.046f,.161f,"3A776A");
+        }
+    }
+
     void Flooring(CampusRoom r,bool opened,int tier,int floor)
     {
         float w=r.width,d=r.depth;
@@ -1068,6 +1092,7 @@ internal sealed partial class CampusFloorMesh
             Walls(r,opened,plan.level);
             wallIndex=0;
             Fixtures(r,rec,plan.level);
+            if(r==selected && r.kind=="class")ClassroomEntrance(r);
         }
         if(state.Available(plan) && AcademicState.HasLounge(plan))Lounge(plan,state);
         var mesh=new Mesh {name="План "+plan.building+" / "+plan.level};
