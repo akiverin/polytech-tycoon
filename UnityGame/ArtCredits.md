@@ -1,5 +1,9 @@
 # Campus art credits
 
+## Web loading illustration
+
+The loading illustration is a generative edit of a Polytech Tycoon gameplay capture, prepared for the Web release.
+
 ## Trees and shrubs
 
 The campus foliage uses the hand-pixelled **[LPC] Trees Mega-Pack**, compiled and edited by bluecarrot16. Polytech Tycoon selected individual silhouettes, removed the baked ground shadows, adapted the colours for autumn, and assembled a berry shrub. The adapted tree and shrub PNGs are also available under **CC BY-SA 3.0**. [Original pack](https://opengameart.org/content/lpc-trees) · [License](https://creativecommons.org/licenses/by-sa/3.0/)

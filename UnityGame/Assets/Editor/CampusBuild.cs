@@ -46,6 +46,7 @@ public static class CampusBuild
         PlayerSettings.productName = "Polytech Tycoon";
         PlayerSettings.companyName = "Polytech Tycoon";
         PlayerSettings.colorSpace = ColorSpace.Gamma;
+        PlayerSettings.SplashScreen.show = false;
         PlayerSettings.WebGL.template = "PROJECT:Polytech";
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
         PlayerSettings.WebGL.decompressionFallback = true;
