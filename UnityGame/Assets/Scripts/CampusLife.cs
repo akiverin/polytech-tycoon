@@ -81,6 +81,7 @@ public sealed class CampusLife : MonoBehaviour
     bool VisitUniversity(Visitor visitor,bool classbound,float dt,Camera camera)
     {
         if(!visitor.student)return false;
+        visitor.actor.SetRide(CampusRide.OnFoot);
         if(!classbound && !visitor.indoors && !visitor.atEntrance)return false;
         if(classbound && visitor.indoors)return true;
         if(visitor.chair>=0){
@@ -123,6 +124,7 @@ public sealed class CampusLife : MonoBehaviour
             Vector2 pos=Ground(v.actor.transform.position);v.shadow.position=Point(pos,.145f);
             v.phase+=dt;int frame=(int)(v.phase*7.7f);
             if(v.state==Activity.Stand||v.state==Activity.Sit){
+                v.actor.SetRide(CampusRide.OnFoot);
                 bool sitting=v.state==Activity.Sit;
                 v.actor.transform.position=sitting?CampusBenches.Seat(v.chair):Point(pos,.11f);
                 if(sitting)v.actor.SetSeated(false,(int)(v.phase*1.35f),CampusBenches.Facing(v.chair));
@@ -138,7 +140,12 @@ public sealed class CampusLife : MonoBehaviour
                 dest=v.route[v.target]+new Vector2(-dir.y,dir.x)*v.lane;
             }
             var direction=(dest-pos).normalized;
-            var next=Vector2.MoveTowards(pos,dest,dt*v.speed);
+            CampusRide ride=v.state==Activity.Walk && !CampusClock.Raining?
+                CampusTravelArt.RideFor(v.actor.Look,CampusClock.DayIndex):CampusRide.OnFoot;
+            v.actor.SetRide(ride);
+            v.actor.Activity=ride==CampusRide.Bicycle?"Едет на велосипеде":ride==CampusRide.Scooter?"Едет на самокате":v.actor.Activity;
+            float pace=ride==CampusRide.Bicycle?1.86f:ride==CampusRide.Scooter?1.56f:1;
+            var next=Vector2.MoveTowards(pos,dest,dt*v.speed*pace);
             if(v.state==Activity.Walk && (dest-pos).sqrMagnitude>.8f){
                 Vector2 side=new Vector2(-direction.y,direction.x);
                 float shoulder=0;

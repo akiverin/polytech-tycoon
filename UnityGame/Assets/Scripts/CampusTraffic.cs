@@ -12,14 +12,17 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
     static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
-    static readonly int[] Arrival={488,491,494,497};
+    static readonly int[] Arrival={488,491,484,487};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
     static readonly int[][] RoadConvoys={
         new[]{0,4,6,1},new[]{2,5,8,7},new[]{3,1,7,5},new[]{4,6,0,2}
     };
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[8];
+    readonly Transform[] stops=new Transform[4];
     CampusStreet.Signals signals;
+    AcademicState state;
+    int visibleRouteStage=-1, visibleStopStage=-1;
 
     sealed class Vehicle
     {
@@ -42,6 +45,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     static int Line(int cohort)=>((cohort%4)+4)%4;
     static int Direction(int line)=>line<2?1:-1;
     static bool IsTram(int line)=>(line&1)!=0;
+    internal static bool Runs(int stage,int line)=>stage>=(IsTram(line)?3:2);
     internal static int RideStart(bool morning,int cohort)=>Arrival[Line(cohort)]+(morning?0:720);
     static float LocalMinute=>(float)(CampusClock.CampusMinutes%1440);
     static float Platform(int line)=>Direction(line)*(IsTram(line)?2.44f:4.98f);
@@ -77,8 +81,9 @@ internal sealed class CampusTraffic : MonoBehaviour
         int line=Line(cohort);
         door=DoorPoint(line);
         float age=LocalMinute-RideStart(morning,cohort);
-        openProgress=age>=0 && age<DwellMinutes?DoorOpening(age,DwellMinutes):0;
-        return instance && age>=0 && age<DwellMinutes;
+        bool dwelling=instance && Runs(instance.state?.TransitToday??0,line) && age>=0 && age<DwellMinutes;
+        openProgress=dwelling?DoorOpening(age,DwellMinutes):0;
+        return dwelling;
     }
 
     // One route crosses the whole map without time scaling artefacts. Only the two far
@@ -145,12 +150,27 @@ internal sealed class CampusTraffic : MonoBehaviour
         return Approach(Mathf.Lerp(entry,stop,brake),stop,(arriving-brake)/(1-brake),false,true);
     }
 
-    static float FollowPosition(int line,float minute,float offset,Follower follower)
+    static float WithoutBus(int line,float phase,float minute)
+    {
+        float direction=Direction(line);
+        float start=minute-phase;
+        float hold=Crosswalk-direction*3.1f;
+        const float reach=49f;
+        float release=VehicleRelease(start+reach,RoadCrossing+FollowingDelay*RoadConvoys[0].Length+.55f);
+        if(phase<reach)return Approach(-direction*Portal,hold,phase/reach,false,true);
+        if(minute<release)return hold;
+        float crossed=release+RoadCrossing;
+        float past=Crosswalk+direction*22f;
+        if(minute<crossed)return Approach(hold,past,(minute-release)/RoadCrossing,true,false);
+        return Approach(past,direction*Portal,(minute-crossed)/(start+Cycle-crossed),false,false);
+    }
+
+    static float FollowPosition(int line,float minute,float offset,Follower follower,bool bus)
     {
         float lagged=minute-follower.lag;
         float direction=Direction(line);
         float phase=Mathf.Repeat(lagged-Arrival[line]+offset,Cycle);
-        float behind=Sample(line,phase,lagged,out _);
+        float behind=bus?Sample(line,phase,lagged,out _):WithoutBus(line,phase,lagged);
         return Mathf.Repeat(behind-direction*follower.setback+Portal,2*Portal)-Portal;
     }
 
@@ -158,8 +178,9 @@ internal sealed class CampusTraffic : MonoBehaviour
     void OnDestroy(){if(instance==this)instance=null;}
     void Start()
     {
+        state=FindAnyObjectByType<CampusFloors>()?.GameState;
         var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
-        signals=CampusStreet.Build(transform,ink,CampusStops);
+        signals=CampusStreet.Build(transform,ink,CampusStops,stops);
         for(int i=0;i<fleet.Length;i++){
             int line=i%4;
             bool tram=IsTram(line);
@@ -274,16 +295,25 @@ internal sealed class CampusTraffic : MonoBehaviour
     {
         float minute=LocalMinute,signal=SignalPhase(minute);
         signals?.Update(signal<WalkGreen,signal>=WalkClear && signal<RoadGreen,signal>=RoadGreen && signal<RoadAmber);
+        int routeStage=state?.TransitToday??0, stopStage=state?.TransitStage??0;
+        if(visibleStopStage!=stopStage){
+            visibleStopStage=stopStage;
+            foreach(var stop in stops)if(stop)stop.gameObject.SetActive(stopStage>=1);
+        }
+        bool switchRoutes=routeStage!=visibleRouteStage;visibleRouteStage=routeStage;
         for(int i=0;i<fleet.Length;i++){
             int line=i%4;
             var vehicle=fleet[i];
             if(vehicle==null)continue;
+            bool inService=Runs(routeStage,line);
+            if(switchRoutes)vehicle.hull.gameObject.SetActive(inService);
             float offset=i>=4?60f:0;
             float phase=Mathf.Repeat(minute-Arrival[line]+offset,Cycle);
+            foreach(var follower in vehicle.followers)
+                follower.hull.localPosition=Road(FollowPosition(line,minute,offset,follower,inService),Lanes[line],.126f);
+            if(!inService)continue;
             float z=Sample(line,phase,minute,out float open);
             vehicle.hull.localPosition=Road(z,Lanes[line],.126f);
-            foreach(var follower in vehicle.followers)
-                follower.hull.localPosition=Road(FollowPosition(line,minute,offset,follower),Lanes[line],.126f);
             float door=DoorZ(IsTram(line)),slide=.145f+open*.38f;
             vehicle.leftDoor.localPosition=new Vector3(.758f,.91f,door-slide);
             vehicle.rightDoor.localPosition=new Vector3(.758f,.91f,door+slide);

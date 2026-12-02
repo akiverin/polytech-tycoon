@@ -30,7 +30,7 @@ internal static class CampusStreet
         layer.AddComponent<MeshRenderer>().sharedMaterial=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/surface"+texture)};
     }
 
-    internal static Signals Build(Transform parent,Material ink,float[] campus)
+    internal static Signals Build(Transform parent,Material ink,float[] campus,Transform[] stops)
     {
         Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,13,8.5f);
         Surface(parent,ink,"Брусчатка трамвайного полотна",-End,End,-2.83f,2.83f,.115f,14,4f);
@@ -78,7 +78,7 @@ internal static class CampusStreet
 
         for(int i=0;i<4;i++){
             int side=i<2?1:-1;
-            AddStop(parent,ink,board,campus[i],side,(i&1)!=0);
+            stops[i]=AddStop(parent,ink,board,campus[i],side,(i&1)!=0);
         }
         return BuildSignals(parent,ink);
     }
@@ -211,7 +211,7 @@ internal static class CampusStreet
         if(walking)picture.Box(x,y-.137f,z-.073f,.025f,.030f,.063f,tint);
     }
 
-    static void AddStop(Transform parent,Material ink,Material board,float z,int side,bool tram)
+    static Transform AddStop(Transform parent,Material ink,Material board,float z,int side,bool tram)
     {
         var stop=new CampusPropMesh();
         float shoulder=side*(tram?2.36f:5.53f);
@@ -255,6 +255,7 @@ internal static class CampusStreet
         var shelter=stop.Build(parent,title,ink,site);
         shelter.localRotation=Along;
         if(!tram)StopSign(shelter,board,side);
+        return shelter;
     }
 
     static void StopSign(Transform shelter,Material board,int side)
