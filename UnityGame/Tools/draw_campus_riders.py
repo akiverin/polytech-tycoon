@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ART = Path(__file__).resolve().parents[1] / "UnityGame/Assets/Resources/CampusArt"
+ART = Path(__file__).resolve().parents[1] / "Assets/Resources/CampusArt"
 WIDTH, HEIGHT, FRAMES = 72, 66, 4
 ROWS = (0, 2, 3)  # toward the camera, away, right
 INK, TIRE, RIM, HUB = (38, 34, 39), (62, 58, 64), (125, 128, 120), (213, 203, 169)
@@ -219,7 +219,7 @@ def main():
                 offset = (WIDTH*(direction*FRAMES+phase),HEIGHT*look)
                 for i,sheet in enumerate(sheets):
                     sheet.paste(paint(look,direction,phase,i==0,head,skin),offset)
-    for sheet,name in zip(sheets,("bicycle","scooter"),strict=True):
+    for sheet,name in zip(sheets,("bicycle","scooter")):
         sheet.save(ART / f"campus-rider-{name}.png",optimize=True)
 
 if __name__ == "__main__":

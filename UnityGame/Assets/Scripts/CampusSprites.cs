@@ -72,6 +72,21 @@ public static class CampusSprites
         var actor=obj.AddComponent<CampusActor>();actor.IsStudent=false;actor.Job=CampusJob.Cook;actor.Activity="Готовит обеды для кампуса";actor.Init(LookCount);
     }
     public static Sprite Frame(int look,int row,int frame)=>look==LookCount?cookFrames[frame&3]:frames[look,Mathf.Clamp(row,0,PoseCount-1),frame&3];
+
+    const int RainWidth=52, RainHeight=64, RainRows=32, CleanerLooks=3;
+    static readonly Sprite[,] rainFrames=new Sprite[LookCount+CleanerLooks,RainRows];
+    static Texture2D rainSheet;
+
+    internal static Sprite RainFrame(int look,int row,float pixelsPerUnit,bool seated)
+    {
+        var sprite=rainFrames[look,row];
+        if(sprite)return sprite;
+        if(!rainSheet)rainSheet=Resources.Load<Texture2D>("CampusArt/campus-rain");
+        var rect=new Rect(look*RainWidth,(RainRows-1-row)*RainHeight,RainWidth,RainHeight);
+        sprite=Sprite.Create(rainSheet,rect,new Vector2(.5f,seated?.07f*pixelsPerUnit/RainHeight:0),
+            pixelsPerUnit,0,SpriteMeshType.FullRect);
+        return rainFrames[look,row]=sprite;
+    }
 }
 
 internal enum CampusJob { Student, Faculty, Cleaner, Cook, Guard }
@@ -83,7 +98,7 @@ public sealed class CampusActor : MonoBehaviour
     static Material pixelInk;
     int look,chairFrame,poseRow,poseFrame;
     CampusRide riding;
-    SpriteRenderer accessory, rider;
+    SpriteRenderer travelArt;
     bool sitting,eating;
     Vector3 seatForward;
     public int Look => look;
@@ -117,55 +132,47 @@ public sealed class CampusActor : MonoBehaviour
     }
     internal void SetRide(CampusRide mode)=>riding=mode;
 
-    SpriteRenderer AttachArt(string title,Vector3 position)
+    SpriteRenderer AttachTravelArt()
     {
-        var obj=new GameObject(title){layer=gameObject.layer};
+        var obj=new GameObject("Уличная анимация"){layer=gameObject.layer};
         obj.transform.SetParent(transform,false);
-        obj.transform.localPosition=position;
         var layer=obj.AddComponent<SpriteRenderer>();
         layer.sharedMaterial=display.sharedMaterial;
         layer.spriteSortPoint=SpriteSortPoint.Pivot;
         return layer;
     }
 
-    void UpdateTravelArt()
+    void UpdateTravelArt(int seatedDirection=0)
     {
         if(!display)display=GetComponent<SpriteRenderer>();
         bool outdoors=gameObject.layer==8;
-        bool umbrella=outdoors && CampusClock.Raining;
+        bool umbrella=outdoors && CampusClock.Raining && Job!=CampusJob.Cook && Job!=CampusJob.Guard;
         bool cycle=outdoors && !umbrella && !sitting && riding!=CampusRide.OnFoot && Job!=CampusJob.Cleaner;
         if(!umbrella && !cycle){
             display.enabled=true;
-            if(accessory)accessory.enabled=false;
-            if(rider)rider.enabled=false;
+            if(travelArt)travelArt.enabled=false;
             return;
         }
-        if(!accessory)accessory=AttachArt("Уличное снаряжение",Vector3.zero);
-        accessory.gameObject.layer=gameObject.layer;
-        accessory.enabled=true;
-        display.enabled=!cycle;
+        if(!travelArt)travelArt=AttachTravelArt();
+        if(travelArt.sharedMaterial!=display.sharedMaterial)travelArt.sharedMaterial=display.sharedMaterial;
+        travelArt.gameObject.layer=gameObject.layer;
+        travelArt.enabled=true;
+        display.enabled=false;
         if(umbrella){
-            if(rider)rider.enabled=false;
-            accessory.transform.localPosition=Vector3.back*.05f;
-            accessory.flipX=poseRow==1 || display.flipX;
-            accessory.sprite=CampusTravelArt.Umbrella(look,(int)(Time.time*4f)+look);
+            int style=look;
+            int row=sitting?20+seatedDirection*4+(chairFrame&3):Mathf.Clamp(poseRow,0,4)*4+(poseFrame&3);
+            if(Job==CampusJob.Cleaner){
+                style=CampusSprites.LookCount+EmployeeId;
+                row=(int)(display.sprite.rect.x/display.sprite.rect.width);
+            }
+            travelArt.flipX=display.flipX;
+            travelArt.sprite=CampusSprites.RainFrame(style,row,display.sprite.pixelsPerUnit,sitting);
             return;
         }
 
-        bool side=poseRow==1 || poseRow==3, flipped=poseRow==1;
-        int frame=(int)(Time.time*13f)+look;
-        accessory.transform.localPosition=Vector3.forward*.015f;
-        accessory.flipX=flipped;
-        accessory.sprite=CampusTravelArt.Ride(riding,side,frame,look);
-        if(!rider)rider=AttachArt("Поза при езде",Vector3.zero);
-        rider.enabled=true;rider.gameObject.layer=gameObject.layer;
-        bool bicycle=riding==CampusRide.Bicycle;
-        int direction=side?2:poseRow==2?1:0;
-        rider.sprite=bicycle?CampusSprites.ChairFrame(look,false,direction,frame>>1):
-            CampusSprites.Frame(look,poseRow,side?poseFrame&2:0);
-        rider.flipX=bicycle?flipped:display.flipX;
-        rider.transform.localPosition=new Vector3(side?(flipped?.075f:-.075f):0,bicycle?.19f:.095f,-.027f);
-        rider.transform.localRotation=Quaternion.Euler(0,0,side?(flipped?5:-5):0);
+        float rate=riding==CampusRide.Bicycle?9f:6f;
+        travelArt.flipX=poseRow==1;
+        travelArt.sprite=CampusTravelArt.Rider(riding,poseRow,(int)(Time.time*rate)+look,look);
     }
 
     void LateUpdate(){
@@ -173,11 +180,12 @@ public sealed class CampusActor : MonoBehaviour
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;
         if(!cam)return;
+        int direction=0;
         if(sitting){
             Vector3 across=cam.transform.right;across.y=0;across.Normalize();
             Vector3 ahead=Vector3.Cross(across,Vector3.up);
             float side=Vector3.Dot(across,seatForward),along=Vector3.Dot(ahead,seatForward);
-            int direction=Mathf.Abs(side)>.72f?2:along>0?1:0;
+            direction=Mathf.Abs(side)>.72f?2:along>0?1:0;
             display.sprite=CampusSprites.ChairFrame(look,eating,direction,chairFrame);
             display.flipX=direction==2?side<0:side<-.12f;
         }
@@ -185,6 +193,6 @@ public sealed class CampusActor : MonoBehaviour
         transform.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
         var size=transform.localScale.x;
         transform.localScale=new Vector3(size,size/Mathf.Max(.53f,cam.transform.up.y),size);
-        UpdateTravelArt();
+        UpdateTravelArt(direction);
     }
 }

@@ -48,6 +48,7 @@ public static class CampusGround
             if(tex==10)ink.SetFloat("_CampusFacade",2);
             AddMesh(parent,m.name,m,ink);
         }
+        CampusPassage.Build(parent,shader);
         AddPark(parent,shader);
         CampusBenches.Build(parent,shader);
         CampusWayfinding.Build(parent,shader);
