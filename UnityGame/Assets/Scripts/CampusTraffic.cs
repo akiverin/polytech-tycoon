@@ -12,7 +12,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
     static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
-    static readonly int[] Arrival={488,491,484,487};
+    static readonly int[] Arrival={488,491,494,497};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
     static readonly int[][] RoadConvoys={
         new[]{0,4,6,1},new[]{2,5,8,7},new[]{3,1,7,5},new[]{4,6,0,2}

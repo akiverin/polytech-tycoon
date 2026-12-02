@@ -215,9 +215,10 @@ internal sealed class CampusCommute : MonoBehaviour
         bool morning=now<entry;
         float start=morning?entry-WalkDuration(gear):WalkLeave(person);
         float end=morning?entry:start+WalkDuration(gear);
+        bool markedRoute=instance && instance.state.TransitToday>=1;
         Vector3 outside=CampusTraffic.PathPoint(line<2?-96f:102f);
-        Vector3 pavement=CampusTraffic.PathPoint(-10f);
-        Vector3 pathJoin=new Vector3(-15.55f,.17f,-9.20f);
+        Vector3 pavement=CampusTraffic.PathPoint(markedRoute?CampusTraffic.Crosswalk:-10f);
+        Vector3 pathJoin=markedRoute?CampusTraffic.WalkPoint(morning,line):new Vector3(-15.55f,.17f,-9.20f);
         float progress=Mathf.InverseLerp(start,end,now);
         float pathT=morning?progress:1-progress;
         bool cycles=gear!=CampusRide.OnFoot;
