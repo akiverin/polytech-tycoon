@@ -3,11 +3,11 @@ using UnityEngine;
 
 internal sealed class CampusFloorLife : MonoBehaviour
 {
-    sealed class Classmate { public CampusActor actor; public float dist, speed, lane, pause;public int index; }
+    sealed class Classmate { public CampusActor actor; public float offset; public int index; }
     readonly List<Classmate> walkers=new();
     Vector2[] path;
     float[] distance;
-    float length;
+    float length, travel;
     public void Populate(FloorPlan plan,AcademicState state)
     {
         if(!state.Available(plan))return;
@@ -18,16 +18,23 @@ internal sealed class CampusFloorLife : MonoBehaviour
             if(room.kind=="class" && state.Get(room.Key)!=null)return;
         // Upper-year groups use the far half of the hall. Lunch traffic stays on the near half.
         // On the library floor both halls are reading rooms. Visitors use the central landing.
-        if(plan.building==1 && plan.level==7)path=new[]{new Vector2(-1.6f,-.2f),new Vector2(.15f,.1f),new Vector2(1.7f,.1f)};
-        else if(plan.building==1)path=new[]{new Vector2(1.9f,-.23f),new Vector2(5.5f,-.23f),new Vector2(11.5f,-.23f)};
-        else path=new[]{new Vector2(-14,-.23f),new Vector2(-5,-.23f),new Vector2(4,-.23f),new Vector2(14,-.23f)};
+        Vector2[] center;
+        if(plan.building==1 && plan.level==7)center=new[]{new Vector2(-1.6f,-.2f),new Vector2(.15f,.1f),new Vector2(1.7f,.1f)};
+        else if(plan.building==1)center=new[]{new Vector2(1.9f,-.23f),new Vector2(5.5f,-.23f),new Vector2(11.5f,-.23f)};
+        else center=new[]{new Vector2(-14,-.23f),new Vector2(-5,-.23f),new Vector2(4,-.23f),new Vector2(14,-.23f)};
+        path=new Vector2[center.Length*2+1];
+        for(int i=0;i<center.Length;i++){
+            path[i]=center[i]+Vector2.up*.20f;
+            path[path.Length-2-i]=center[i]-Vector2.up*.25f;
+        }
+        path[path.Length-1]=path[0];
         distance=new float[path.Length];
         for(int i=1;i<path.Length;i++)distance[i]=distance[i-1]+Vector2.Distance(path[i],path[i-1]);
         length=distance[path.Length-1];
-        int total=length<5?2:plan.building==1?4:6;
+        int total=plan.building!=1?6:plan.level==7?2:4;
         for(int i=0;i<total;i++){
             int look=8+(i+plan.level)%8;
-            var v=new Classmate{dist=(i+.55f)*length*2/total,speed=.54f+(i%2)*.07f,index=i};
+            var v=new Classmate{offset=(i+.55f)*length/total,index=i};
             v.actor=CampusSprites.Student(transform,look,Vector3.zero,1.02f);
             v.actor.Activity=i%2==0?"По пути в библиотеку":"Знакомится с этажом";
             walkers.Add(v);Position(v);
@@ -35,28 +42,21 @@ internal sealed class CampusFloorLife : MonoBehaviour
     }
     void Position(Classmate w)
     {
-        float loop=Mathf.Repeat(w.dist,2*length);
-        bool forward=loop<length;float at=forward?loop:2*length-loop;
+        float at=Mathf.Repeat(w.offset+travel,length);
         int k=1;while(k<distance.Length-1 && at>distance[k])k++;
         Vector2 dir=(path[k]-path[k-1]).normalized;
-        Vector2 pos=path[k-1]+dir*(at-distance[k-1])+new Vector2(-dir.y,dir.x)*(forward?.19f:-.15f);
+        Vector2 pos=path[k-1]+dir*(at-distance[k-1]);
         w.actor.transform.position=new Vector3(pos.x,.16f,pos.y);
-        Vector3 movement=new Vector3(dir.x,0,dir.y)*(forward?1:-1);
+        Vector3 movement=new Vector3(dir.x,0,dir.y);
         var cam=CampusWorld.ActiveCamera;
         float x=Vector3.Dot(cam.transform.right,movement),z=Vector3.Dot(cam.transform.forward,movement);
         int pose=Mathf.Abs(x)>Mathf.Abs(z)?(x>0?3:1):(z>0?2:0);
-        w.actor.SetPose(w.pause>0?4:pose,(int)(Time.time*(w.pause>0?1.5f:7.5f)+w.index));
+        w.actor.SetPose(pose,(int)(Time.time*7.5f+w.index));
     }
     void Update()
     {
-        foreach(var w in walkers){
-            if(w.pause>0)w.pause-=Time.deltaTime;
-            else{
-                int prev=Mathf.FloorToInt(w.dist/length);
-                w.dist+=Time.deltaTime*w.speed;
-                if(Mathf.FloorToInt(w.dist/length)!=prev)w.pause=1.5f+w.index*.32f;
-            }
-            Position(w);
-        }
+        if(walkers.Count==0)return;
+        travel=Mathf.Repeat(travel+Time.deltaTime*.57f,length);
+        foreach(var w in walkers)Position(w);
     }
 }

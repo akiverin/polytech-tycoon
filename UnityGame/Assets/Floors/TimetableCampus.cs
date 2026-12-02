@@ -23,7 +23,7 @@ public sealed partial class CampusFloors
     {
         if(!IsTeachingFloor)return;
         var kitchen=System.Array.Find(plan.rooms,r=>r.kind=="canteen");
-        var target=food && kitchen!=null?kitchen.Position:CampusStudios.LoungeBounds(plan,8).center;
+        var target=food && kitchen!=null?kitchen.Position:CampusStudios.LoungeBounds(plan,State.LoungeSeats(plan)).center;
         world.Frame(target+Vector3.up*.35f,Mathf.Max(4.25f,3.8f/world.Cam.aspect),0,51);
     }
     bool IsTeachingFloor=>plan!=null && plan.building==1 && plan.level==3;

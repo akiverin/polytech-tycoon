@@ -229,6 +229,7 @@ public sealed partial class CampusFloors
         if(!actor)return;
         Desk(DeskTab.Closed);
         chosen=null;menu=Flyout.None;loungeCard=false;
+        RefreshRoomMarker();
         CampusStudentCards.Observe(actor);
         FollowEmployee(actor);
     }
