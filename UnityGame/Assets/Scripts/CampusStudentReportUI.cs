@@ -99,7 +99,7 @@ public sealed partial class CampusStudentCards
     Rect ReportPanel(float scale)
     {
         var safe=StudentSafeRect(scale);
-        return Docked(safe,Mathf.Min(safe.width-16,410),108,53);
+        return Docked(safe,Mathf.Min(safe.width-16,410),108,61);
     }
 
     internal static bool OverReport(Vector2 point)
