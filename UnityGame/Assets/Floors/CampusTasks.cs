@@ -52,7 +52,7 @@ internal sealed class CampusTasks : MonoBehaviour
     void Close(){open=false;closedFrame=Time.frameCount;}
     void Update(){if(open && Input.GetKeyDown(KeyCode.Escape))Close();}
     void OnGUI(){
-        if(!floors || CampusOptions.Blocked || CampusMarina.Opened || CampusAgenda.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
+        if(!floors || CampusOptions.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
         var state=floors.GameState;int current=state.claimedTasks;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previous=GUI.matrix;int depth=GUI.depth;

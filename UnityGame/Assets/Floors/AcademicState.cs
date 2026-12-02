@@ -105,6 +105,33 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
     public int YachtUpgradePrice => yachtLevel==0 ? 360000 : yachtLevel==1 ? 800000 : yachtLevel==2 ? 1600000 : -1;
     public int YachtIncome => yachtLevel==0 ? 0 : yachtLevel==1 ? 24000 : yachtLevel==2 ? 52000 : 96000;
+    internal const int FleetLimit=4;
+    public int extraYachts;
+    public double[] yachtReturns;
+    internal int FleetSize=>yachtLevel==0?0:1+Mathf.Clamp(extraYachts,0,FleetLimit-1);
+    internal int HullPrice=>FleetSize==0 || FleetSize>=FleetLimit?-1:1200000*FleetSize;
+    internal bool BuyHull()
+    {
+        int cost=HullPrice;
+        if(cost<0 || !Spend(CashLine.Construction,cost))return false;
+        extraYachts++;Save();return true;
+    }
+    internal double ReturnAt(int hull)=>yachtReturns!=null && hull<yachtReturns.Length?yachtReturns[hull]:0;
+    internal bool DispatchYacht(int hull)
+    {
+        if(hull<0 || hull>=FleetSize || CampusClock.Raining || ReturnAt(hull)>0)return false;
+        if(yachtReturns==null || yachtReturns.Length!=FleetLimit)Array.Resize(ref yachtReturns,FleetLimit);
+        yachtReturns[hull]=CampusClock.OpenSeconds+CampusMarina.TripDuration;
+        Save();return true;
+    }
+    internal int SettleYacht(int hull)
+    {
+        double due=ReturnAt(hull);
+        if(due<=0 || (!CampusClock.Raining && due>CampusClock.OpenSeconds))return 0;
+        yachtReturns[hull]=0;
+        if(CampusClock.Raining){Save();return 0;}
+        return CompleteSailing();
+    }
     public bool UpgradeYacht()
     {
         int cost=YachtUpgradePrice;

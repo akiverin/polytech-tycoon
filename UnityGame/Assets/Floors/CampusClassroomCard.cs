@@ -62,7 +62,7 @@ public sealed partial class CampusFloors
     {
         if(State.Teacher(room.instructor)==null)return "Нет преподавателя";
         if(State.timetableEnabled){
-            if(!AcademicState.ScheduledRoom(room))return "Вне расписания потоков";
+            if(!AcademicState.ScheduledRoom(room))return "Группа ещё не пришла";
             return State.timetableStage==1?"Идёт пара · до "+AcademicState.SlotTime(State.timetableStart+AcademicState.TimetableLessonMinutes):
                 State.timetableStage==2?"Перемена":"Пара в "+AcademicState.SlotTime(State.timetableStart);
         }
@@ -102,7 +102,7 @@ public sealed partial class CampusFloors
 
         bool compact=CompactClassroomCard;
         bool manage=State.Available(plan);
-        string stats=progress.Seats+(progress.Seats==4?" места":" мест")+"    ·    "+(compact?Price(progress.Seats*State.Tuition(progress))+" при полной посадке":
+        string stats=progress.Seats+(progress.Seats==4?" места":" мест")+"    ·    "+(compact?Price(progress.Seats*State.Tuition(progress))+" за полную пару":
             Price(State.Tuition(progress))+" за студента");
         Label(new Rect(x+3,y,w-6,19),stats,13,true);
         if(!compact){
@@ -120,15 +120,13 @@ public sealed partial class CampusFloors
         float footer=panel.yMax-(compact?31:34);
         bool assigned=State.Teacher(progress.instructor)!=null;
         string teacher=assigned?AcademicState.Faculty[progress.instructor]:"Преподаватель";
-        if(Button(new Rect(x,footer,w*.48f,28),teacher,false,manage)){
+        bool transfer=!State.timetableEnabled && assigned && progress.id!=State.assigned;
+        if(Button(new Rect(x,footer,transfer?w*.48f:w,28),teacher,false,manage)){
             if(State.Teachers==1 && !assigned){State.Assign(progress,0);Rebuild();}
             else OpenStaff();
         }
-        bool transfer=!State.timetableEnabled && assigned && progress.id!=State.assigned;
-        string route=transfer?"Направить группу":"Расписание";
-        if(Button(new Rect(x+w*.48f+5,footer,w*.52f-5,28),route,false,!transfer || lesson==null && !InTransit)){
-            if(transfer){SendGroup(progress);CampusSound.Play("tap");}
-            else CampusAgenda.Show();
+        if(transfer && Button(new Rect(x+w*.48f+5,footer,w*.52f-5,28),"Направить группу",false,lesson==null && !InTransit)){
+            SendGroup(progress);CampusSound.Play("tap");
         }
     }
 

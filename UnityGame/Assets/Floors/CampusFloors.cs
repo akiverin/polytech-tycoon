@@ -214,7 +214,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         TickAcademicDay();
         if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
-        if(CampusMarina.Opened || CampusTasks.Blocked || CampusAgenda.Blocked || CampusServices.Blocked){possibleTap=false;return;}
+        if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked){possibleTap=false;return;}
         if(RankingVisible){
             possibleTap=false;
             if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
@@ -255,9 +255,9 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     public bool AboveControls(Vector2 pos)
     {
-        if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusAgenda.Blocked || CampusServices.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
+        if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
-        if(CampusTasks.Over(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
+        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
         return (chosen!=null || loungeCard) && x<panelWidth+12 && y>panelTop && y<Height-47;
     }
@@ -346,7 +346,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void OnGUI()
     {
-        if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusAgenda.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
+        if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
         Skin();
         scale=FloorGuiScale;
         var matrix=GUI.matrix;var tint=GUI.color;var depth=GUI.depth;
@@ -426,12 +426,12 @@ public sealed partial class CampusFloors : MonoBehaviour
             GuideItem(w,0,"Старт","Первый поток","Откройте 1301. Волкова встретит группу автоматически.",true);
             GuideItem(w,1,"Ур. 1","Столовая и очередь","Откройте зал, запасите порции и проведите пару.",true);
             GuideItem(w,2,"Ур. 2","Отдел кадров и яхт-клуб","Нанимайте педагогов и отправляйте яхты в рейс.",State.Level>=2);
-            GuideItem(w,3,"Ур. 2","Занятия по расписанию","Два педагога и открытые 1301 и 1302 запускают расписание.",State.Level>=2);
+            GuideItem(w,3,"Ур. 2","Второй поток","Откройте 1302 и наймите второго педагога. Группы сами сменяют друг друга.",State.Level>=2);
         }else if(guidePage==1){
             GuideItem(w,0,"Ур. 3–4","Новые специалисты","Медиатехнологии, архитектура и робототехника.",State.Level>=3);
-            GuideItem(w,1,"Пары","Этажи корпуса I","Этажи 1 и 2 — за 2 и 3 пары. Этажи 4–8 — за 4–8 пар.",State.lessons>=2);
+            GuideItem(w,1,"Пары","Этажи корпуса I","Первые три этажа доступны сразу. Условия остальных указаны в меню этажей.",State.lessons>=2);
             GuideItem(w,2,"10 пар","Полномочия ректора","Можно выкупить первый этаж корпуса II.",State.lessons>=10);
-            GuideItem(w,3,"Цикл","Уровень и время","50 баллов дают уровень. Игровые сутки длятся 6 минут.",true);
+            GuideItem(w,3,"Цикл","Уровень и время","50 баллов дают уровень. День длится 10 минут. Кнопка у часов удваивает скорость.",true);
         }else if(guidePage==2){
             GuideItem(w,0,"Пары","Два потока","Откройте 1302 и наймите второго педагога. Группы распределятся автоматически.",State.Level>=2);
             GuideItem(w,1,"Касса","Ведомость за семь дней","В конце суток бюджет оплачивает оклады. При нехватке денег долг покроют будущие доходы.",true);
@@ -447,7 +447,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             GuideItem(w,0,"II · 2","1207 · Типография","Для печатной линии сначала откройте макетную 1307.",State.Get("2-3-1307")!=null);
             GuideItem(w,1,"II · 3","1307 · Макеты   /   1313 · Звук","Макетная открывается за 10 пар, студия звука требует 3-й уровень.",State.lessons>=10);
             GuideItem(w,2,"II · 4","1407 · Кино   /   1417 · Роботы","Кинопавильону нужна студия звука. Роботам — 4-й уровень и обученный педагог.",State.lessons>=10);
-            GuideItem(w,3,"Пары","Практика в мастерской","Приостановите расписание и направьте группу 01 на отдельную пару.",State.timetableEnabled || State.lessons>=10);
+            GuideItem(w,3,"Пары","Практика в мастерской","У мастерских свои условия открытия, оборудование и тариф за занятие.",State.timetableEnabled || State.lessons>=10);
         }
         if(Button(new Rect(0,241,50,32),"‹",false,guidePage>0)){guidePage--;guideScroll=Vector2.zero;}
         Label(new Rect(55,241,w-110,32),"Страница "+(guidePage+1)+" / 5",13,true,true);
@@ -487,10 +487,10 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         var bar=new Rect(8,Height-46,Width-16,40);
         Plate(bar,CampusPalette.Navy,8);
-        float bw=bar.width/5;
-        string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Расписание","Ректорат"};
-        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Calendar,CampusIcon.Staff};
-        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Sun,CampusPalette.Mint};
+        float bw=bar.width/4;
+        string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Ректорат"};
+        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff};
+        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint};
         for(int i=0;i<labels.Length;i++){
             Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
@@ -498,8 +498,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             if(!CampusPalette.Nav(target,icons[i],labels[i],colors[i],selected || i==1 && chosen!=null))continue;
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
-            if(i==3){CampusAgenda.Show();return;}
-            if(i==4){OpenHandbook();return;}
+            if(i==3){OpenHandbook();return;}
             Toggle(i==1?Flyout.Rooms:Flyout.Floors);
         }
     }
