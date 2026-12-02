@@ -15,7 +15,7 @@ public sealed partial class CampusFloors
         if(State.DepartmentMode)DrawDepartmentRoster(w);
         else DrawEarlyFaculty(w);
         var service=new Rect(0,414,w,32);
-        if(Button(service,"Служба уборки кампуса")){
+        if(Button(service,"Служба кампуса · уборка и охрана")){
             Desk(DeskTab.Closed);CampusServices.Show();return;
         }
     }

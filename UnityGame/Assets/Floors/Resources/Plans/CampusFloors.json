@@ -12,11 +12,9 @@
         {"id":"1-1-2109","code":"2109","name":"Аудитория 2109","kind":"class","x":-6.0808,"z":-4.8025,"width":2.58,"depth":3,"yaw":-22.3454},
         {"id":"1-1-2108","code":"2108","name":"Аудитория 2108","kind":"class","x":-3.6575,"z":-3.8064,"width":2.58,"depth":3,"yaw":-22.3454},
         {"id":"1-1-2107","code":"2107","name":"Аудитория 2107","kind":"class","x":-1.2342,"z":-2.8103,"width":2.58,"depth":3,"yaw":-22.3454},
-        {"id":"1-1-service","code":"service","name":"Гардероб","kind":"cloak","x":2.75,"z":2.13,"width":3.66,"depth":3,"yaw":0},
-        {"id":"1-1-blank9","code":"blank9","name":"Служебное помещение","kind":"blank","x":6.45,"z":2.13,"width":3.66,"depth":3,"yaw":0},
-        {"id":"1-1-blank10","code":"blank10","name":"Служебное помещение","kind":"blank","x":10.15,"z":2.13,"width":3.66,"depth":3,"yaw":0},
+        {"id":"1-1-service","code":"service","name":"Гардероб","kind":"cloak","x":6.45,"z":2.13,"width":11.06,"depth":3,"yaw":0},
         {"id":"1-1-blank11","code":"blank11","name":"Служебное помещение","kind":"blank","x":6.2236,"z":-2.13,"width":5.1006,"depth":3,"yaw":0},
-        {"id":"1-1-blank12","code":"blank12","name":"Служебное помещение","kind":"blank","x":11.3612,"z":-2.13,"width":5.1006,"depth":3,"yaw":0},
+        {"id":"1-1-security","code":"post","name":"Пост охраны","kind":"security","x":11.3612,"z":-2.13,"width":5.1006,"depth":3,"yaw":0},
         {"id":"1-1-wc","code":"wc","name":"Санузел","kind":"wc","x":13,"z":2.13,"width":1.86,"depth":3,"yaw":0},
         {"id":"1-1-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.29,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},
         {"id":"1-1-lift-b","code":"lift","name":"Лифт Б","kind":"lift","x":2.75,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0}

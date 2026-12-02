@@ -152,7 +152,8 @@ internal sealed partial class AcademicState
             int finances=(int)Math.Min(700,earnedRevenue/180000);
             int space=ClassroomCount*23+UpgradedFacilities*2+Math.Max(0,StudyGroups-1)*30;
             int projects=engineeringLevel*42+Math.Min(24,engineeringTrials)*13+parkLevel*11+courtLevel*16+fishingLevel*12+yachtLevel*14;
-            return curriculum+comfort+finances+space+projects;
+            int security=Math.Max(0,SecurityScore-BaseSecurity)*3;
+            return curriculum+comfort+finances+space+projects+security;
         }
     }
 
@@ -197,7 +198,7 @@ internal sealed partial class AcademicState
 
 public sealed partial class CampusFloors
 {
-    const float LeaguePanelHeight=540;
+    const float LeaguePanelHeight=561;
     void DrawLeague(float w)
     {
         int level=State.Level,points=State.PointsToOvertake;
@@ -221,11 +222,12 @@ public sealed partial class CampusFloors
             Label(new Rect(w-47,r.y,39,r.height),entry.Points.ToString(),12,true,true,fg);
         }
 
-        Fill(new Rect(0,416,w,98),Mint,7);
+        Fill(new Rect(0,416,w,120),Mint,7);
         Label(new Rect(9,420,w-18,22),"Что влияет на баллы",14,true);
         Label(new Rect(9,444,w-18,18),"Довольство "+State.Happiness+"/100    ·    Квалификация "+State.Education,12,false,false,Slate);
         Label(new Rect(9,464,w-18,18),"Аудитории "+State.ClassroomCount+"     ·     Группы "+State.StudyGroups+"     ·     Испытания "+State.engineeringTrials,12,false,false,Slate);
         Label(new Rect(9,484,w-18,18),"Выручка за игру · "+Money(State.earnedRevenue)+" ₽",12,false,false,Slate);
-        Label(new Rect(4,517,w-8,20),"Соперники тоже развиваются с каждым учебным днём.",11,false,false,Slate);
+        Label(new Rect(9,506,w-18,18),"Безопасность "+State.SecurityScore+" / 100",12,false,false,Slate);
+        Label(new Rect(4,538,w-8,20),"Соперники тоже развиваются с каждым учебным днём.",11,false,false,Slate);
     }
 }
