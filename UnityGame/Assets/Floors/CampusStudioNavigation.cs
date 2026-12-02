@@ -31,19 +31,25 @@ public sealed partial class CampusFloors
     }
 
     readonly float[] loungeWalls=new float[64];
+    FloorPlan loungeSightlinePlan;
+    Vector3 loungeSightlineView;
+    int loungeSightlineSeats;
     void ShowLoungeSightlines()
     {
         int seats=State.LoungeSeats(plan);
-        for(int i=0;i<plan.rooms.Length && i<loungeWalls.Length;i++){
-            var room=plan.rooms[i];var inverse=Quaternion.Inverse(room.Rotation);
-            var ray=inverse*(-world.Cam.transform.forward);
-            bool blocks=false;
-            for(int j=0;j<seats && !blocks;j++)
-                blocks=CohortJourney.WallBetween(room,inverse,ray,CampusStudios.LoungePlace(plan,j));
-            loungeWalls[i]=blocks?.27f:1.7f;
+        Vector3 view=-world.Cam.transform.forward;
+        if(loungeSightlinePlan!=plan || loungeSightlineView!=view || loungeSightlineSeats!=seats){
+            loungeSightlinePlan=plan;loungeSightlineView=view;loungeSightlineSeats=seats;
+            for(int i=0;i<plan.rooms.Length && i<loungeWalls.Length;i++){
+                var room=plan.rooms[i];var inverse=Quaternion.Inverse(room.Rotation);
+                var ray=inverse*view;
+                bool blocks=false;
+                for(int j=0;j<seats && !blocks;j++)
+                    blocks=CohortJourney.WallBetween(room,inverse,ray,CampusStudios.LoungePlace(plan,j));
+                loungeWalls[i]=blocks?.27f:1.7f;
+            }
         }
-        Shader.SetGlobalFloatArray("_CampusWallHeights",loungeWalls);
-        Shader.SetGlobalInt("_CampusCutaways",1);
+        CampusFloorMesh.ApplyCutaways(loungeWalls);
     }
 
     bool PickLounge(Vector3 hit)

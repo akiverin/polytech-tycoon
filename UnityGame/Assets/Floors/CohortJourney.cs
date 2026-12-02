@@ -403,10 +403,28 @@ internal sealed partial class CohortJourney
 
     // One threshold per room keeps the whole obstructing wall and its trim together.
     readonly float[] wallHeights=new float[64];
+    readonly bool[] blockedWalls=new bool[64];
+    Vector3 sightlineView;
+    float nextSightline;
+
     public void ShowSightlines(Camera camera,IReadOnlyList<CohortJourney> peers=null)
     {
         Vector3 towardCamera=-camera.transform.forward;
+        if(Time.unscaledTime>=nextSightline || (towardCamera-sightlineView).sqrMagnitude>.00015f){
+            nextSightline=Time.unscaledTime+.085f;
+            sightlineView=towardCamera;
+            CheckSightlines(towardCamera,peers);
+        }
         for(int i=0;i<plan.rooms.Length && i<wallHeights.Length;i++){
+            if(wallHeights[i]==0)wallHeights[i]=1.7f;
+            wallHeights[i]=Mathf.MoveTowards(wallHeights[i],blockedWalls[i]?.38f:1.7f,Time.unscaledDeltaTime*8);
+        }
+        CampusFloorMesh.ApplyCutaways(wallHeights);
+    }
+
+    void CheckSightlines(Vector3 towardCamera,IReadOnlyList<CohortJourney> peers)
+    {
+        for(int i=0;i<plan.rooms.Length && i<blockedWalls.Length;i++){
             var r=plan.rooms[i];
             var inverse=Quaternion.Inverse(r.Rotation);
             var ray=inverse*towardCamera;
@@ -418,11 +436,8 @@ internal sealed partial class CohortJourney
                     if(other!=this && other.OnPlan(plan))blocked=other.BlocksWall(r,inverse,ray);
                 }
             }
-            if(wallHeights[i]==0)wallHeights[i]=1.7f;
-            wallHeights[i]=Mathf.MoveTowards(wallHeights[i],blocked?.38f:1.7f,Time.unscaledDeltaTime*8);
+            blockedWalls[i]=blocked;
         }
-        Shader.SetGlobalFloatArray("_CampusWallHeights",wallHeights);
-        Shader.SetGlobalInt("_CampusCutaways",1);
     }
 
     internal static bool WallBetween(CampusRoom room,Quaternion inverse,Vector3 ray,Vector3 point)

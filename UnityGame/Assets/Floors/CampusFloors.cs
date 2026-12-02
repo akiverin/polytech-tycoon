@@ -172,7 +172,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         else if(IsInside && State.timetableEnabled && teachingGroups.Find(group=>group.OnPlan(plan)) is CohortJourney group)
             group.ShowSightlines(world.Cam,teachingGroups);
         else if(journey!=null && journey.OnPlan(plan))journey.ShowSightlines(world.Cam);
-        else Shader.SetGlobalInt("_CampusCutaways",0);
+        else CampusFloorMesh.ApplyCutaways();
     }
 
     void OnDestroy()

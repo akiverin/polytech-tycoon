@@ -242,7 +242,7 @@ public sealed partial class CampusFloors
         else if(plan==null || plan.building!=actor.Building || plan.level!=actor.Floor){
             PrepareFloorResources();
             world.ShowExterior(false);SetFloor(actor.Building,actor.Floor);
-            if(chosen!=null){chosen=null;Rebuild();}
+            if(chosen!=null){chosen=null;RefreshRoomMarker();}
         }
         world.Frame(actor.transform.position+Vector3.up*.62f,actor.Building==0?4.6f:3.35f,
             actor.Building==0?42:-8,49);
@@ -255,7 +255,7 @@ public sealed partial class CampusFloors
             bool blocks=CohortJourney.WallBetween(room,inverse,inverse*(-world.Cam.transform.forward),person.transform.position);
             staffWallHeights[i]=blocks?.29f:1.7f;
         }
-        Shader.SetGlobalFloatArray("_CampusWallHeights",staffWallHeights);Shader.SetGlobalInt("_CampusCutaways",1);
+        CampusFloorMesh.ApplyCutaways(staffWallHeights);
         return true;
     }
 }

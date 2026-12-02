@@ -14,8 +14,28 @@ internal sealed partial class CampusFloorMesh
     readonly List<Color32> colors = new List<Color32>();
     readonly List<int> indices = new List<int>();
     static readonly Dictionary<string,Color> Palette = new Dictionary<string,Color>();
+    static readonly int CutawaysProperty=Shader.PropertyToID("_CampusCutaways");
+    static readonly int WallHeightsProperty=Shader.PropertyToID("_CampusWallHeights");
+    static readonly float[] appliedWallHeights=new float[64];
+    static bool cutawaysOn;
     FloorFootprint section;
     readonly float[] tone = {1f,.77f,.87f,.82f,.90f};
+
+    internal static void ApplyCutaways(float[] heights=null)
+    {
+        if(heights!=null){
+            for(int i=0;i<heights.Length;i++){
+                if(heights[i]==appliedWallHeights[i])continue;
+                System.Array.Copy(heights,appliedWallHeights,heights.Length);
+                Shader.SetGlobalFloatArray(WallHeightsProperty,appliedWallHeights);
+                break;
+            }
+        }
+        bool enable=heights!=null;
+        if(cutawaysOn==enable)return;
+        cutawaysOn=enable;
+        Shader.SetGlobalInt(CutawaysProperty,enable?1:0);
+    }
 
     public static Material CreateMaterial()
     {
