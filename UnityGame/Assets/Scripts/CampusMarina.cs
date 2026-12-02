@@ -60,6 +60,7 @@ public sealed class CampusMarina : MonoBehaviour
         boat.Face(Paint("FFF5DA"),new(.01f,2.06f,.17f),new(.03f,.71f,1.21f),new(.10f,.81f,.31f));
         var yacht=new Yacht();
         yacht.hull=boat.Build(pier.parent,HullNames[index],palette,Vector3.zero);
+        CampusVehicleLights.Boat(yacht.hull);
         var flag=new CampusPropMesh();
         flag.Face(Paint(Stripes[index]),Vector3.zero,new Vector3(.02f,-.12f,0),new Vector3(.04f,-.064f,-.36f));
         yacht.pennant=flag.Build(yacht.hull,"Вымпел",palette,new Vector3(0,2.54f,.13f));

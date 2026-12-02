@@ -14,6 +14,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly float[] ParkStops={22.5f,22.5f,27.8f,27.8f};
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[8];
+    readonly Transform[] followingCars=new Transform[4];
 
     sealed class Vehicle
     {
@@ -92,6 +93,12 @@ internal sealed class CampusTraffic : MonoBehaviour
             Transform hull=Carriage(tram,i).Build(transform,tram?"Трамвай":"Рейсовый автобус",ink,Vector3.zero);
             hull.localRotation=Along*Quaternion.Euler(0,Direction(line)>0?0:180,0);
             fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram)};
+            CampusVehicleLights.Street(hull,tram);
+            if(!tram){
+                var car=StreetCar(i/2).Build(transform,"Городской автомобиль",ink,Vector3.zero);
+                car.localRotation=hull.localRotation;
+                followingCars[i/2]=car;CampusVehicleLights.Car(car,.37f,1.27f,.53f,4.6f);
+            }
         }
         Update();
     }
@@ -106,6 +113,34 @@ internal sealed class CampusTraffic : MonoBehaviour
         leaf.Box(.058f,-.13f,0,.017f,.041f,.171f,"F5DB9D");
         return leaf.Build(hull,"Створка двери",ink,Vector3.zero);
     }
+
+    static CampusPropMesh StreetCar(int index)
+    {
+        var mesh=new CampusPropMesh();
+        string[] coats={"996148","437B83","697190","B4A88B"};
+        string paint=coats[index];
+        mesh.Box(0,.27f,0,1.08f,.30f,2.52f,"383C47");
+        mesh.Box(0,.46f,0,1.10f,.34f,2.49f,paint);
+        mesh.Box(0,.63f,.73f,1.02f,.11f,.87f,paint);
+        mesh.Box(0,.76f,-.21f,.9f,.36f,1.30f,"344C57");
+        mesh.Box(0,.89f,-.23f,.84f,.13f,1.14f,paint);
+        mesh.Box(0,.76f,.47f,.64f,.17f,.04f,"8FA6A1");
+        mesh.Box(0,.76f,-.88f,.70f,.15f,.08f,"637F88");
+        foreach(float side in new[]{-1f,1f}){
+            mesh.Box(side*.454f,.76f,-.06f,.018f,.22f,.31f,"789D9E");
+            mesh.Box(side*.454f,.76f,-.42f,.018f,.22f,.26f,"6C8F93");
+            mesh.Box(side*.535f,.66f,.43f,.13f,.073f,.11f,"364852");
+            mesh.Box(side*.37f,.53f,1.258f,.18f,.10f,.024f,"E8DABB");
+            mesh.Box(side*.37f,.50f,-1.258f,.16f,.093f,.024f,"B84C41");
+            foreach(float z in new[]{-.77f,.76f}){
+                mesh.Box(side*.51f,.22f,z,.18f,.36f,.42f,"283038");
+                mesh.Box(side*.61f,.22f,z,.033f,.18f,.20f,"777E83");
+            }
+        }
+        mesh.Box(0,.351f,-1.271f,.35f,.078f,.02f,"E1D2A9");
+        return mesh;
+    }
+
     static CampusPropMesh Carriage(bool tram,int variant)
     {
         var car=new CampusPropMesh();
@@ -172,6 +207,10 @@ internal sealed class CampusTraffic : MonoBehaviour
             float phase=Mathf.Repeat(minute-Arrival[line]+(i>=4?61f:0),Cycle);
             float z=Sample(line,phase,out float open);
             vehicle.hull.localPosition=Road(z,Lanes[line],.126f);
+            if(!IsTram(line)){
+                float tail=Mathf.Repeat(z-Direction(line)*(8.4f+i/2f)+Portal,2*Portal)-Portal;
+                followingCars[i/2].localPosition=Road(tail,Lanes[line],.126f);
+            }
             float door=DoorZ(IsTram(line)),offset=.145f+open*.31f;
             vehicle.leftDoor.localPosition=new Vector3(.758f,.82f,door-offset);
             vehicle.rightDoor.localPosition=new Vector3(.758f,.82f,door+offset);

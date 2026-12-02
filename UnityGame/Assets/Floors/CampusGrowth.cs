@@ -24,7 +24,7 @@ internal sealed partial class AcademicState
 
     internal const int TrialDuration=22;
     internal bool CanRunTrial=>engineeringLevel>0 && trialReturn<=0 && TodayTrials<TrialLimit &&
-        CampusClock.Hour>=8.6f && CampusClock.Hour<19.2f;
+        CampusClock.Hour>=8.6f && CampusClock.Hour<21f;
     internal bool StartTrial()
     {
         if(!CanRunTrial || !Spend(CashLine.Operations,45000))return false;

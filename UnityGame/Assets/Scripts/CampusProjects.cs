@@ -102,7 +102,12 @@ internal sealed class CampusProjects : MonoBehaviour
     void BuildTrack()
     {
         var asphalt=new CampusPropMesh();
-        Ring(asphalt,8.0f,4.64f,1.37f,.125f,"4A555A","515E61",true);
+        Ring(asphalt,8.0f,4.64f,1.37f,.125f,"4B575D","505B61",true);
+        for(int i=0;i<94;i++){
+            float a=i*2.39996f,offset=(i%13-6)*.17f;
+            Vector3 p=Loop(a,8+offset,4.64f+offset,.131f);
+            asphalt.Box(p.x,p.y,p.z,.062f+(i%3)*.035f,.008f,.062f,i%5==0?"687174":"414C54");
+        }
         for(int i=0;i<8;i++){
             float x=(i-3.5f)*.25f;
             asphalt.Box(x,.145f,-4.64f,.19f,.018f,2.04f,"EAE4BE");
@@ -151,6 +156,7 @@ internal sealed class CampusProjects : MonoBehaviour
                 car.Box(x*1.27f,.23f,z,.036f,.16f,.17f,"817D72");
             }
             cars[i]=car.Build(transform,new[]{"Учебный болид «Гайка»","Электрокар «Искра»","Прототип «Выдра»"}[i],ink,Circuit);
+            CampusVehicleLights.Car(cars[i],.26f,.78f,.36f,2.6f);
         }
     }
     void Sync()
@@ -186,7 +192,7 @@ internal sealed class CampusProjects : MonoBehaviour
         float progress=running?1-Mathf.Clamp01((float)(due-CampusClock.OpenSeconds)/AcademicState.TrialDuration):0;
         for(int i=0;i<circuitTier;i++){
             float a=progress*Mathf.PI*4-i*.64f;
-            cars[i].position=Circuit+Loop(a,8.0f-i*.49f,4.64f-i*.32f,.145f);
+            cars[i].position=Circuit+Loop(a,8.0f-i*.40f,4.64f-i*.32f,.145f);
             cars[i].rotation=Quaternion.Euler(0,Mathf.Atan2(-8*Mathf.Sin(a),4.64f*Mathf.Cos(a))*Mathf.Rad2Deg,0);
         }
         if(running && due<=CampusClock.OpenSeconds)state.CompleteTrial();
@@ -227,7 +233,7 @@ internal sealed class CampusProjects : MonoBehaviour
         if(engineering){
             string run=state.trialReturn>0?"Идёт заезд  ·  "+Mathf.CeilToInt((float)(state.trialReturn-CampusClock.OpenSeconds))+" с":
                 tier==0?"Сначала постройте полигон":state.TodayTrials>=state.TrialLimit?"Лимит на сегодня исчерпан":
-                !state.CanRunTrial?"Заезды проходят днём":"Заезд −45 000 ₽  ·  Контракт +"+Cash(state.TrialAward);
+                !state.CanRunTrial?"Заезды с 08:36 до 21:00":"Заезд −45 000 ₽  ·  Контракт +"+Cash(state.TrialAward);
             bool canRun=state.CanRunTrial && state.money>=45000;
             if(CampusUI.Button(new Rect(9,124,width-18,34),run,canRun?CampusPalette.Teal:CampusUI.Soft,canRun?CampusPalette.Paper:CampusPalette.Quiet,12)&&canRun&&state.StartTrial())CampusSound.Play("bell");
         }

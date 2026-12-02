@@ -210,7 +210,6 @@ function university(scene){
     wall(a,b,mat);wall(B,A,mat);if(!wing)wall(A,a,facadeSkin(5,wing,true));else wall(b,B,facadeSkin(5,wing,true));
     const shape=new T.Shape();[a,b,B,A].forEach(([x,z],i)=>i?shape.lineTo(x,-z):shape.moveTo(x,-z));shape.closePath();
     const roof=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshLambertMaterial({color:'#989a8f',side:T.DoubleSide}));roof.rotation.x=-Math.PI/2;roof.position.y=roofY;roof.receiveShadow=true;roof.userData.campus=1;scene.add(roof);
-    for(const z of [.01,-bodyDepth]){at(0,roofY+.08,z,w+.02,.21,.15,'#cb927e');at(0,roofY+.21,z,w+.04,.05,.18,'#765c54')}
     for(let i=0;i<5;i++){
       const u=(i+.35)/5,xx=a[0]+(b[0]-a[0])*u,zz=a[1]+(b[1]-a[1])*u;
       box(xx,roofY+.055,zz-2.7,.07,.07,3.7,'#717f7b');
@@ -231,6 +230,13 @@ function university(scene){
     }
 
   }
+  const perimeter=[...front,...front.map(([x,z])=>[x,z-bodyDepth]).reverse()];
+  perimeter.forEach(([x,z],i)=>{
+    const [u,v]=perimeter[(i+1)%perimeter.length];
+    const angle=-Math.atan2(v-z,u-x),span=Math.hypot(u-x,v-z);
+    box((x+u)/2,roofY+.042,(z+v)/2,span+.11,.214,.16,'#cb927e','solid',angle);
+    box((x+u)/2,roofY+.168,(z+v)/2,span+.13,.038,.18,'#92685b','solid',angle);
+  });
   // The lift core has a landing and paired landing doors on all eight storeys.
   for(let f=0;f<8;f++){
     const y=f*1.2;
