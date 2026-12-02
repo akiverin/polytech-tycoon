@@ -5,7 +5,6 @@ internal enum CampusRide { OnFoot, Bicycle, Scooter }
 
 internal static class CampusTravelArt
 {
-    internal static readonly Vector3 ScooterStand=new(-3.72f,.07f,-2.16f);
     const int PixelsPerUnit=52;
     const int RiderWidth=72,RiderHeight=66,BicycleFrames=4,ScooterFrames=2;
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
