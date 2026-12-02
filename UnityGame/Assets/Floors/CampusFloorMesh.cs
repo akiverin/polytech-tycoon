@@ -76,16 +76,19 @@ internal sealed partial class CampusFloorMesh
     void Chair(float x,float z,bool flip=false)
     {
         float rear=flip?.13f:-.13f;
-        Box(x,.305f,z,.30f,.065f,.29f,"49675E");
-        Box(x,.347f,z-.01f,.284f,.032f,.255f,"839586");
+        Box(x,.305f,z,.30f,.065f,.29f,"273E48");
+        Box(x,.347f,z-.01f,.284f,.032f,.255f,flip?"AD7B54":"62958A");
+        Box(x,.337f,z-rear,.265f,.021f,.029f,flip?"D6A579":"88B3A1");
         for (int side=-1;side<=1;side+=2){
             float leg=x+side*.115f;
-            Box(leg,.23f,z-rear,.032f,.15f,.038f,"485553");
-            Box(leg,.367f,z+rear,.033f,.418f,.042f,"485553");
-            Box(leg,.242f,z,.038f,.032f,.248f,"5F7066");
+            Box(leg,.23f,z-rear,.033f,.15f,.038f,"314955");
+            Box(leg,.367f,z+rear,.033f,.418f,.042f,"314955");
+            Box(leg,.242f,z,.038f,.032f,.248f,"4A5E63");
+            Box(leg,.165f,z-rear,.045f,.021f,.052f,"253845");
         }
-        Box(x,.52f,z+rear,.285f,.15f,.053f,"56766A");
-        Box(x,.59f,z+rear-.004f,.277f,.024f,.062f,"9AA993");
+        Box(x,.515f,z+rear,.288f,.151f,.060f,"30565A");
+        Box(x,.537f,z+rear+Mathf.Sign(rear)*.027f,.213f,.068f,.016f,"4F7775");
+        Box(x,.593f,z+rear,.280f,.023f,.057f,"83AA96");
     }
 
     void Table(float x,float z,float w,float d)
@@ -98,6 +101,38 @@ internal sealed partial class CampusFloorMesh
             Box(leg,.383f,z,.056f,.409f,Mathf.Min(.125f,d*.4f),"53625A");
             Box(leg,.186f,z,.068f,.047f,d*.83f,"465650");
         }
+    }
+
+    void ClassroomDesk(Studio subject,float x,float z,float width,float depth,int interior)
+    {
+        bool lab=subject==Studio.Computing || subject==Studio.Engineering;
+        string wood=lab?"A3BAB2":interior==2?"E4B26E":"D3AC78";
+        string edge=lab?"406C73":"906649";
+        // Paired steel legs and a recessed modesty rail read clearly behind the seated sprites.
+        Box(x,.633f,z,width,.064f,depth,edge);
+        Box(x,.666f,z,width-.022f,.028f,depth-.017f,wood);
+        Box(x,.669f,z-depth*.5f+.026f,width-.06f,.024f,.025f,lab?"CFD5BD":"ECBF81");
+        Box(x,.495f,z+depth*.32f,width-.17f,.17f,.035f,lab?"385560":"776050");
+        for(int side=-1;side<=1;side+=2){
+            float leg=x+side*(width*.5f-.072f);
+            Box(leg,.388f,z,.051f,.431f,.061f,"344C59");
+            Box(leg,.168f,z,.073f,.032f,depth*.84f,"304453");
+            Box(leg,.579f,z,.055f,.036f,depth*.81f,"576C72");
+        }
+    }
+
+    void ClassroomContact(float x,float z,float width,float depth,string tint,float y)
+    {
+        // A stepped silhouette below the furniture keeps feet grounded without an extra draw pass.
+        Color color=Ink(tint);
+        float l=x-width*.5f,r=x+width*.5f,n=z-depth*.5f,f=z+depth*.5f;
+        void Strip(float a,float b,float start,float end)
+        {
+            Quad(section.Local(a,y,start),section.Local(b,y,start),section.Local(b,y,end),section.Local(a,y,end),color,b-a,end-start);
+        }
+        Strip(l+.052f,r-.052f,n,n+.043f);
+        Strip(l,r,n+.043f,f-.043f);
+        Strip(l+.052f,r-.052f,f-.043f,f);
     }
 
     void Mat(float x,float z,float w,float d,string tint)
@@ -145,7 +180,10 @@ internal sealed partial class CampusFloorMesh
         "Семинарная аудитория", "Компьютерный класс", "Мастерская печати",
         "Студия дизайна", "Медиастудия", "Инженерная лаборатория"
     };
-    static readonly string[] Accents = {"537F76","5C8496","B77654","BD8057","8C748D","6C8F8A"};
+    static readonly string[] Accents = {"3B6C62","3D6F8F","A85945","AF6E49","66527B","417773"};
+    static readonly string[] ClassSurfaces={"D6B38B","B6C3CC","C8B2A0","D4B498","BBB4CA","ACBDB4"};
+    static readonly string[] ClassSeams={"BB9873","9CAEB9","AB9584","BC9A83","9E96AE","94AAA1"};
+    static readonly string[] ClassContacts={"BE9F7D","9EAEB6","B7A092","BF9E82","A7A0B2","99AEA3"};
 
     static Studio Specialty(CampusRoom room, int floor)
     {
@@ -385,13 +423,16 @@ internal sealed partial class CampusFloorMesh
         float bx=!SideDoor(r) && DoorSide(r)>0 ? w*.29f : 0;
         float bz=back-.075f;
         wallIndex=roomIndex;
-        Box(bx,1.025f,bz,boardWidth+.065f,.54f,.055f,"A18661");
-        Box(bx,1.025f,bz-.034f,boardWidth,.49f,.026f,rec.interior>=2?"DEE5D8":"456761");
+        Box(bx,1.026f,bz+.006f,boardWidth+.105f,.59f,.073f,"524C44");
+        Box(bx,1.025f,bz-.019f,boardWidth+.063f,.54f,.052f,"B68A51");
+        Box(bx,1.025f,bz-.034f,boardWidth,.49f,.026f,rec.interior>=2?"DFE8DD":"304A4C");
         string chalk=rec.interior>=2?"738E89":"D0D9BE";
         for (int n=0;n<3;n++) Box(bx-boardWidth*.23f,1.14f-n*.085f,bz-.051f,boardWidth*(.28f-.045f*n),.021f,.014f,chalk);
         Box(bx+boardWidth*.18f,1.02f,bz-.051f,.033f,.18f,.014f,chalk);
         Box(bx+boardWidth*.22f,.94f,bz-.051f,.17f,.02f,.014f,chalk);
         Box(bx,.75f,bz-.04f,boardWidth+.10f,.045f,.10f,"CDA676");
+        for(int i=0;i<3;i++)
+            Box(bx-boardWidth*.29f+i*.105f,.782f,bz-.108f,.070f,.016f,.037f,i==0?"EBDAB7":i==1?"D69A64":"88AF9F");
         FacultyBoard(studio,bx,bz,boardWidth,rec.equipment);
         if(studio==Studio.Seminar && w>=3.9f && DoorSide(r)<0){
             float chart=w*.26f;
@@ -408,8 +449,13 @@ internal sealed partial class CampusFloorMesh
         {
             var a=Seat(r,i); var b=Seat(r,i+1);
             float dz=a.z+.34f*Mathf.Min(1,d/3);
-            Table((a.x+b.x)*.5f,dz,Mathf.Min(1.07f,w*.38f),Mathf.Min(.42f,d*.14f));
-            Mat((a.x+b.x)*.5f+.026f,dz-.019f,Mathf.Min(1.11f,w*.4f),.51f,"AE9372");
+            float center=(a.x+b.x)*.5f;
+            float deskWidth=Mathf.Min(1.07f,w*.38f),deskDepth=Mathf.Min(.42f,d*.14f);
+            string contact=ClassContacts[(int)studio];
+            ClassroomContact(center+.025f,dz-.002f,deskWidth+.075f,deskDepth+.06f,contact,.164f);
+            ClassroomContact(a.x+.024f,a.z-.015f,.36f,.354f,contact,.166f);
+            ClassroomContact(b.x+.024f,b.z-.015f,.36f,.354f,contact,.166f);
+            ClassroomDesk(studio,center,dz,deskWidth,deskDepth,rec.interior);
             Chair(a.x,a.z); Chair(b.x,b.z);
             SubjectDesk(studio,a.x,dz,rec.equipment);
             if(studio==Studio.Computing || studio==Studio.Broadcast)SubjectDesk(studio,b.x,dz,rec.equipment);
@@ -835,11 +881,19 @@ internal sealed partial class CampusFloorMesh
 
     void Window(float x,float z,float width)
     {
-        Box(x,1.17f,z,width,.48f,.05f,"647D80");
-        Box(x,1.17f,z-.033f,width-.057f,.411f,.018f,"A1BEBA");
-        Box(x,1.17f,z-.046f,.024f,.42f,.018f,"DCCFB4");
-        Box(x,1.235f,z-.047f,width-.04f,.02f,.018f,"DCE3CA");
-        Box(x,.919f,z-.043f,width+.07f,.048f,.135f,"C5B599");
+        Box(x,1.169f,z,width+.043f,.505f,.052f,"5A6868");
+        Box(x,1.174f,z-.029f,width,.473f,.022f,"D0B99A");
+        Box(x,1.171f,z-.045f,width-.061f,.410f,.020f,"759FAA");
+        Box(x,1.318f,z-.057f,width-.069f,.096f,.010f,"A6C6C9");
+        Box(x,1.056f,z-.057f,width-.069f,.143f,.010f,"5F8C9C");
+        for(int side=-1;side<=1;side+=2){
+            float px=x+side*width*.24f;
+            Box(px,1.28f,z-.065f,width*.19f,.021f,.010f,"DAE2D0");
+            Box(px+width*.05f,1.251f,z-.065f,width*.10f,.018f,.010f,"BDCFCA");
+        }
+        Box(x,1.17f,z-.072f,.025f,.431f,.018f,"DCD2B6");
+        Box(x,1.218f,z-.074f,width-.044f,.023f,.018f,"D2D1B7");
+        Box(x,.919f,z-.055f,width+.067f,.049f,.140f,"CEB397");
     }
 
     static readonly string[] Numerals={
@@ -939,6 +993,30 @@ internal sealed partial class CampusFloorMesh
         }
     }
 
+    void WindowLight(CampusRoom room,string surface)
+    {
+        float w=room.width,d=room.depth;
+        Color floor=Ink(surface);
+        // Separate glints from each rear window run diagonally across the floor in short pixel steps.
+        for(int side=-1;side<=1;side+=2)
+        {
+            float pane=Mathf.Min(.65f,w*.14f),origin=side*w*.39f;
+            float limit=Mathf.Min(.96f,d*.375f);
+            for(int step=0;step<7;step++)
+            {
+                float t=step/7f;
+                float z0=d*.5f-.092f-limit*(step+1)/7f,z1=d*.5f-.092f-limit*t;
+                float center=origin-(.16f+.28f*t);
+                float left=Mathf.Max(-w*.5f+.082f,center-pane*.50f),right=Mathf.Min(w*.5f-.082f,center+pane*.50f);
+                if(right<=left)continue;
+                const float y=.1563f;
+                luminous=-(1-t*.68f);
+                Quad(section.Local(left,y,z0),section.Local(right,y,z0),section.Local(right,y,z1),section.Local(left,y,z1),floor,right-left,z1-z0);
+            }
+        }
+        luminous=0;
+    }
+
     void Flooring(CampusRoom r,bool opened,int tier,int floor)
     {
         float w=r.width,d=r.depth;
@@ -947,12 +1025,19 @@ internal sealed partial class CampusFloorMesh
         string surface=opened?(tile?"BDCCBB":tier>0?"DAB589":"D6B38C"):"C5C3B5";
         string seam=opened?(tile?"A0B2A4":"C19D75"):"B9B9AB";
         var studio=opened?CampusStudios.For(r.Key):null;
+        if(opened && r.kind=="class" && studio==null){
+            int subject=(int)Specialty(r,floor);
+            surface=tier==2 && subject==0?"DEB68B":ClassSurfaces[subject];
+            seam=ClassSeams[subject];
+        }
         if(studio!=null){
             surface=StudioFloors[(int)studio.Craft];
             seam=StudioJoints[(int)studio.Craft];
             tile=studio.Craft==StudioCraft.Print || studio.Craft==StudioCraft.Robotics;
         }
         Box(0,.139f,0,w-.12f,.03f,d-.12f,surface);
+        if(opened && r.kind=="class" && (studio==null || studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
+            WindowLight(r,surface);
         for (float z=-d*.5f+.64f;z<d*.5f-.15f;z+=.67f)
             Box(0,.156f,z,w-.19f,.006f,.018f,seam);
         if(tile){

@@ -29,7 +29,11 @@ Shader "Polytech/FloorInk"
                     clip(_CampusWallHeights[index]-v.wall.y);
                 }
                 half3 material=CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
-                if(v.wall.z>.01){
+                if(v.wall.z<-.01){
+                    half daylight=1-_CampusNight;
+                    half clearSky=saturate((_CampusTint.r-_CampusTint.b+.20)*4);
+                    material=saturate(material+half3(.119,.100,.060)*(-v.wall.z)*daylight*clearSky);
+                } else if(v.wall.z>.01){
                     half pulse=step(.31,frac(_Time.y*.76+v.wall.z*.61));
                     material=lerp(material,1-(1-v.color.rgb)*.64,.31+.45*pulse);
                 }
