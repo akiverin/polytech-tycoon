@@ -1,37 +1,115 @@
 using UnityEngine;
 
-// The rails and road follow the diagonal bank at the west entrance.
+// The two traffic lanes flank a double-track tramway. Positive z runs toward the park.
 internal sealed class CampusTraffic : MonoBehaviour
 {
-    readonly Transform[] vehicles=new Transform[3];
-    readonly float[] positions={8,-45,-6};
-    readonly float[] speeds={2.2f,2.2f,-1.8f};
-    const float Slope=.16f;
-    static Vector3 Road(float z,float lane)=>new Vector3(-23+Slope*z+lane,.10f,z);
-    static float Heading=>Mathf.Atan(Slope)*Mathf.Rad2Deg;
+    internal const float Slope=.16f, Crosswalk=-1.85f, DwellMinutes=17f;
+    const float Cycle=120f, Portal=118f;
+    static readonly Vector3 Axis=new Vector3(Slope,0,1).normalized;
+    static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
+    static readonly Quaternion Along=Quaternion.LookRotation(Axis);
+    static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
+    static readonly int[] Arrival={488,491,494,497};
+    static readonly float[] CampusStops={-6.5f,-6.5f,3.8f,3.8f};
+    static readonly float[] ParkStops={22.5f,22.5f,27.8f,27.8f};
+    static CampusTraffic instance;
+    readonly Vehicle[] fleet=new Vehicle[8];
 
+    sealed class Vehicle
+    {
+        public Transform hull, leftDoor, rightDoor;
+    }
+
+    internal static Vector3 Road(float z,float lane,float height=.12f)
+        =>new Vector3(-23+Slope*z,height,z)+Right*lane;
+    static int Line(int cohort)=>((cohort%4)+4)%4;
+    static int Direction(int line)=>line<2?1:-1;
+    static bool IsTram(int line)=>(line&1)!=0;
+    internal static int RideStart(bool morning,int cohort)=>Arrival[Line(cohort)]+(morning?0:720);
+    static float LocalMinute=>(float)(CampusClock.CampusMinutes%1440);
+    static float Platform(int line)=>Direction(line)*(IsTram(line)?2.44f:4.98f);
+    static float DoorZ(bool tram)=>tram?0:(4.15f-.23f)/12f;
+    static Vector3 DoorPoint(int line)=>Road(CampusStops[line],Lanes[line],.43f)
+        +Direction(line)*(Axis*DoorZ(IsTram(line))+Right*.64f);
+
+    // Every passenger uses the same fixed doorway and platform as the articulated door model.
+    internal static Vector3 StopPoint(bool morning,int cohort)
+    {
+        int line=Line(cohort);
+        return Road(CampusStops[line],Platform(line),.222f)+Axis*(Direction(line)*DoorZ(IsTram(line)));
+    }
+    internal static Vector3 CrossingPoint(bool morning,int cohort)=>Road(Crosswalk,Platform(Line(cohort)),.18f);
+    internal static Vector3 PathPoint(float z)=>Road(z,5.48f,.18f);
+    internal static Vector3 WalkPoint(bool morning,int cohort)=>new Vector3(-15.3f,.17f,-2.68f);
+    internal static bool TryRide(bool morning,int cohort,out Vector3 door,out float openProgress)
+    {
+        int line=Line(cohort);
+        door=DoorPoint(line);
+        float age=LocalMinute-RideStart(morning,cohort);
+        openProgress=age>=0 && age<DwellMinutes?DoorOpening(age,DwellMinutes):0;
+        return instance && age>=0 && age<DwellMinutes;
+    }
+
+    // One route crosses the whole map without time scaling artefacts. Only the two far
+    // endpoints wrap, far beyond the exterior camera bounds.
+    static float Approach(float a,float b,float t,bool startStopped,bool endStopped)
+    {
+        t=Mathf.Clamp01(t);
+        if(startStopped && endStopped)return Mathf.SmoothStep(a,b,t);
+        if(startStopped)t=t*t*(2-t);
+        if(endStopped){float u=1-t;t=1-u*u*(2-u);}
+        return Mathf.Lerp(a,b,t);
+    }
+    static float DoorOpening(float clock,float dwell)
+        =>Mathf.Min(Mathf.Clamp01(clock/1.3f),Mathf.Clamp01((dwell-clock)/1.3f));
+
+    static float Sample(int line,float phase,out float open)
+    {
+        float c=CampusStops[line],p=ParkStops[line];
+        open=0;
+        if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return c;}
+        if(Direction(line)>0){
+            if(phase<34)return Approach(c,p,(phase-DwellMinutes)/(34-DwellMinutes),true,true);
+            if(phase<41){open=DoorOpening(phase-34,7);return p;}
+            if(phase<76)return Approach(p,Portal,(phase-41)/35,true,false);
+            return Approach(-Portal,c,(phase-76)/(Cycle-76),false,true);
+        }
+        if(phase<60)return Approach(c,-Portal,(phase-DwellMinutes)/(60-DwellMinutes),true,false);
+        if(phase<96)return Approach(Portal,p,(phase-60)/36,false,true);
+        if(phase<103){open=DoorOpening(phase-96,7);return p;}
+        return Approach(p,c,(phase-103)/(Cycle-103),true,true);
+    }
+
+    void Awake()=>instance=this;
+    void OnDestroy(){if(instance==this)instance=null;}
     void Start()
     {
         var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
-        var rails=new CampusPropMesh();
-        foreach(float side in new[]{-.45f,.45f}){
-            rails.Box(side,0,0,.074f,.014f,185,"424952");
-            rails.Box(side,.011f,0,.031f,.012f,185,"A6ADAA");
+        CampusStreet.Build(transform,ink,CampusStops,ParkStops);
+        for(int i=0;i<fleet.Length;i++){
+            int line=i%4;
+            bool tram=IsTram(line);
+            Transform hull=Carriage(tram,i).Build(transform,tram?"Трамвай":"Рейсовый автобус",ink,Vector3.zero);
+            hull.localRotation=Along*Quaternion.Euler(0,Direction(line)>0?0:180,0);
+            fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram)};
         }
-        var track=rails.Build(transform,"Колея трамвая",ink,Road(0,-.96f));
-        track.localRotation=Quaternion.Euler(0,Heading,0);
-        for(int i=0;i<vehicles.Length;i++){
-            bool tram=i==2;
-            vehicles[i]=Carriage(tram,i).Build(transform,tram?"Трамвай":"Рейсовый автобус",ink,Vector3.zero);
-            vehicles[i].localRotation=Quaternion.Euler(0,Heading+(tram?180:0),0);
-            Place(i);
-        }
+        Update();
     }
 
+    static Transform BuildDoor(Transform hull,Material ink,bool tram)
+    {
+        var leaf=new CampusPropMesh();
+        leaf.Box(0,0,0,.065f,.91f,.288f,tram?"A65A46":"277276");
+        leaf.Box(.04f,.13f,0,.022f,.43f,.237f,"303F48");
+        leaf.Box(.053f,.15f,0,.011f,.34f,.188f,"78A4A5");
+        leaf.Box(.062f,.23f,-.049f,.01f,.063f,.075f,"B1CDCA");
+        leaf.Box(.058f,-.13f,0,.017f,.041f,.171f,"F5DB9D");
+        return leaf.Build(hull,"Створка двери",ink,Vector3.zero);
+    }
     static CampusPropMesh Carriage(bool tram,int variant)
     {
         var car=new CampusPropMesh();
-        string body=tram?"B54E40":variant==0?"2E7D80":"4C6687";
+        string body=tram?((variant/2+variant/4)%2==0?"B64F41":"A35845"):((variant/2+variant/4)%2==0?"2E7D80":"4C6687");
         const string ink="283940", ivory="F1DEAB", glass="527C88";
         float length=tram?5.9f:4.15f;
         car.Box(0,.30f,0,1.14f,.34f,length-.23f,ink);
@@ -43,11 +121,16 @@ internal sealed class CampusTraffic : MonoBehaviour
         for(int side=-1;side<=1;side+=2){
             for(int i=0;i<bays;i++){
                 float pitch=(length-.23f)/bays,z=(i+.5f)*pitch-(length-.23f)/2;
-                bool door=side==1 && (i==1 || i==bays-1);
+                bool door=side==1 && i==bays/2;
                 car.Box(side*.673f,door?.83f:1.04f,z,.034f,door?.91f:.42f,pitch-.055f,ink);
+                if(door){
+                    car.Box(.706f,.82f,DoorZ(tram),.035f,.92f,.62f,"2B363C");
+                    car.Box(.756f,.35f,DoorZ(tram),.08f,.055f,.57f,"CCB284");
+                    continue;
+                }
                 car.Box(side*.70f,1.08f,z,.012f,.28f,pitch-.12f,glass);
                 car.Box(side*.712f,1.16f,z+.035f,.008f,.075f,pitch*.45f,"9BC0BE");
-                if(door)car.Box(side*.718f,.84f,z,.008f,.85f,.035f,ivory);
+
             }
             foreach(float z in new[]{length*-.31f,length*.31f}){
                 car.Box(side*.627f,.21f,z,.12f,.34f,.43f,ink);
@@ -78,12 +161,20 @@ internal sealed class CampusTraffic : MonoBehaviour
         return car;
     }
 
-    void Place(int i)=>vehicles[i].localPosition=Road(positions[i],i==2?-.96f:.93f);
+
     void Update()
     {
-        for(int i=0;i<vehicles.Length;i++){
-            positions[i]=Mathf.Repeat(positions[i]+speeds[i]*Time.deltaTime+88f,176f)-88f;
-            Place(i);
+        float minute=LocalMinute;
+        for(int i=0;i<fleet.Length;i++){
+            int line=i%4;
+            var vehicle=fleet[i];
+            if(vehicle==null)continue;
+            float phase=Mathf.Repeat(minute-Arrival[line]+(i>=4?61f:0),Cycle);
+            float z=Sample(line,phase,out float open);
+            vehicle.hull.localPosition=Road(z,Lanes[line],.126f);
+            float door=DoorZ(IsTram(line)),offset=.145f+open*.31f;
+            vehicle.leftDoor.localPosition=new Vector3(.758f,.82f,door-offset);
+            vehicle.rightDoor.localPosition=new Vector3(.758f,.82f,door+offset);
         }
     }
 }
