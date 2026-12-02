@@ -13,8 +13,13 @@ internal static class CampusStreet
     static void Surface(Transform parent,Material ink,string name,float from,float to,
         float left,float right,float height,int texture,float tile)
     {
-        var mesh=new Mesh{name=name};
         var corners=new[]{Road(from,left,height),Road(to,left,height),Road(to,right,height),Road(from,right,height)};
+        Pavers(parent,ink,name,corners,texture,tile);
+    }
+
+    static void Pavers(Transform parent,Material ink,string name,Vector3[] corners,int texture,float tile)
+    {
+        var mesh=new Mesh{name=name};
         mesh.vertices=corners;
         mesh.uv=System.Array.ConvertAll(corners,p=>new Vector2(p.x/tile,p.z/tile));
         mesh.colors32=new Color32[]{new(255,255,255,255),new(255,255,255,255),new(255,255,255,255),new(255,255,255,255)};
@@ -69,7 +74,7 @@ internal static class CampusStreet
         pavement.localRotation=Along;
 
         Link(parent,ink,CampusTraffic.PathPoint(CampusTraffic.Crosswalk),CampusTraffic.WalkPoint(true,0));
-        Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.41f));
+        Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.20f),true);
         Link(parent,ink,CampusTraffic.PathPoint(31.7f),new Vector3(-14.3f,.17f,29.3f));
 
         var signs=new CampusPropMesh();
@@ -84,13 +89,23 @@ internal static class CampusStreet
         signs.Build(parent,"Знаки пешеходных переходов",ink,Vector3.zero);
     }
 
-    static void Link(Transform parent,Material ink,Vector3 from,Vector3 to)
+    static void Link(Transform parent,Material ink,Vector3 from,Vector3 to,bool quay=false)
     {
-        Vector3 flat=to-from;
-        flat.y=0f;
-        var path=new CampusPropMesh();
-        path.Box(0,-.045f,0,1.52f,.09f,flat.magnitude+.15f,"C8B695");
-        var link=path.Build(parent,"Ответвление тротуара",ink,(from+to)*.5f-Vector3.up*.034f);
+        from.y=to.y=.172f;
+        Vector3 flat=to-from,left=Vector3.Cross(Vector3.up,flat.normalized)*.76f;
+        Pavers(parent,ink,"Ответвление тротуара",new[]{from-left,to-left,to+left,from+left},14,4f);
+        if(!quay)return;
+
+        float length=flat.magnitude;
+        var bridge=new CampusPropMesh();
+        bridge.Box(0,-.116f,0,1.52f,.22f,length,"A19179");
+        for(int side=-1;side<=1;side+=2){
+            bridge.Box(side*.70f,.42f,0,.082f,.081f,length-.34f,"705D4C");
+            bridge.Box(side*.70f,.18f,0,.055f,.054f,length-.39f,"8F765D");
+            for(int i=-1;i<=1;i++)
+                bridge.Box(side*.70f,.03f,i*(length-.54f)*.5f,.087f,1.06f,.085f,"695C4E");
+        }
+        var link=bridge.Build(parent,"Мостик набережной",ink,(from+to)*.5f);
         link.localRotation=Quaternion.LookRotation(flat);
     }
 
