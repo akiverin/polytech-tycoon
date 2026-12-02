@@ -81,7 +81,8 @@ internal sealed partial class AcademicState
     internal int DepartmentRooms(DepartmentProgress department)=>rooms.FindAll(room=>BelongsTo(room,department)).Count;
     internal static int DepartmentUpgradePrice(DepartmentProgress department)=>department.grade switch
         {0=>360000,1=>790000,_=>-1};
-    internal static int DepartmentBonus(DepartmentProgress department)=>(department?.grade??0)*4000;
+    internal static int DepartmentBonus(DepartmentProgress department)=>(department?.grade??0)*4000*
+        CampusEconomy.Data.departmentBonusPercent/100;
     internal int DepartmentTuition(string id)=>!DepartmentMode || !RoomLocation(id,out int b,out int f)?0:
         DepartmentBonus(FindDepartment(b,f));
 

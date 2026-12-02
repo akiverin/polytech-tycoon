@@ -1,0 +1,21 @@
+using System;
+using UnityEngine;
+
+[Serializable]
+internal sealed class CampusEconomy
+{
+    static CampusEconomy data;
+    internal static CampusEconomy Data => data ??= JsonUtility.FromJson<CampusEconomy>(
+        Resources.Load<TextAsset>("Balance/CampusEconomy").text);
+
+    public int startingCash, firstRoomPrice, secondRoomPrice, classroomPrice;
+    public int upperFloorPremium, expansionPremium;
+    public int firstWingFloorPrice, firstWingFloorStep, secondWingFloorPrice, secondWingFloorStep;
+    public int baseTuition, interiorTuition, equipmentTuition, trainingTuition;
+    public int profileBonusPercent, experienceBonusPercent, studioBonusPercent, departmentBonusPercent;
+    public int mentoringTuition, practiceTuition;
+    public int baseTeachingCost, teachingCostPerStudent, equipmentCost;
+    public int payrollRecoveryPercent, milestoneGrantPercent;
+    public int[] mealPrice, mealStockPrice, yachtFare;
+    public int mealServiceSupplement, yachtTurnaroundSeconds, yachtDepartureOffset;
+}

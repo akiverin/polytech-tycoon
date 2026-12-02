@@ -71,7 +71,8 @@ public sealed partial class CampusFloors
         bool ready=training>=0 && State.money>=training;
         if(Button(new Rect(0,341,w,37),training<0?"Квалификация максимальная":"Повысить квалификацию · "+Price(training),false,ready)
             && State.Train(teacher.faculty))CampusSound.Play("upgrade");
-        Label(new Rect(3,383,w-6,20),training<0?teacher.lessons+" проведённых пар":"+6 500 ₽ за студента после курса",12,false,false,Slate);
+        Label(new Rect(3,383,w-6,20),training<0?teacher.lessons+" проведённых пар":
+            "+"+Price(CampusEconomy.Data.trainingTuition)+" за студента после курса",12,false,false,Slate);
     }
 
     void DrawFacultyPortrait(Rect area,int id,TeacherProgress contract)

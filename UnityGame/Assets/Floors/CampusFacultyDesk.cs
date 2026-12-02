@@ -62,7 +62,8 @@ public sealed partial class CampusFloors
         Label(new Rect(11,158,w-22,24),"Квалификация · "+(teacher.grade+1)+" / 3",17,true);
         Label(new Rect(11,184,w-22,20),"Стаж "+teacher.lessons+" пар · надбавка "+Price(AcademicState.PracticeBonus(teacher)),12,true,false,Slate);
         int training=AcademicState.TrainPrice(teacher);
-        Label(new Rect(11,211,w-22,21),training<0?"Все курсы пройдены":"Следующий курс: +6 500 ₽ за студента",12,true,false,Teal);
+        Label(new Rect(11,211,w-22,21),training<0?"Все курсы пройдены":
+            "Следующий курс · +"+Price(CampusEconomy.Data.trainingTuition)+" за студента",12,true,false,Teal);
         if(Button(new Rect(0,254,w,35),training<0?"Квалификация максимальная":"Повысить квалификацию · "+Price(training),true,
             training>=0 && State.money>=training && State.Level>=AcademicState.StaffLevel)
             && State.Train(id))CampusSound.Play("upgrade");
@@ -71,8 +72,9 @@ public sealed partial class CampusFloors
             return;
         }
         if(teacher.elective!=0){
-            Label(new Rect(4,305,w-8,38),teacher.elective==1?"Наставничество даёт +3 000 ₽ за студента.":
-                "Практикум даёт +8 500 ₽ за студента в профильной аудитории.",13,true,false,Teal,true);
+            Label(new Rect(4,305,w-8,38),teacher.elective==1?
+                "Наставничество · +"+Price(CampusEconomy.Data.mentoringTuition)+" за студента.":
+                "Практикум · +"+Price(CampusEconomy.Data.practiceTuition)+" в профильной аудитории.",13,true,false,Teal,true);
             return;
         }
         Label(new Rect(4,301,w-8,21),"Дополнительный курс · "+Price(AcademicState.ElectivePrice),12,true);
@@ -100,20 +102,23 @@ public sealed partial class CampusFloors
         if(Button(new Rect(w-32,0,32,28),"›",false,reportBack>0))reportBack--;
         Label(new Rect(36,0,w-72,28),"День "+book.day+(book==now?"   ·   сегодня":""),17,true,true);
         Amount(w,34,"На начало дня",book.opening);
-        Amount(w,55,"Учебные занятия",book.tuition);
-        Amount(w,76,"Продажа обедов",book.meals);
-        Amount(w,97,"Рейсы у пруда",book.marina);
-        Amount(w,116,"Инженерные контракты",book.engineering);
-        Amount(w,135,"Гранты за задачи",book.grants);
-        Amount(w,154,"Закупка еды",-book.food);
-        Amount(w,173,"Открытия и оснащение",-book.construction);
-        Amount(w,192,"Найм и курсы",-book.personnel);
-        Amount(w,211,"Обслуживание и заезды",-book.operations);
-        Amount(w,230,"Выплачено зарплат",-book.wages);
+        Amount(w,52,"Оплата занятий",book.tuition);
+        Amount(w,70,"Продажа обедов",book.meals);
+        Amount(w,88,"Рейсы у пруда",book.marina);
+        Amount(w,106,"Инженерные контракты",book.engineering);
+        Amount(w,124,"Гранты за задачи",book.grants);
+        Amount(w,142,"Расходы на пары",-book.teachingCosts);
+        Amount(w,160,"Закупка еды",-book.food);
+        Amount(w,178,"Открытия и оснащение",-book.construction);
+        Amount(w,196,"Найм и курсы",-book.personnel);
+        Amount(w,214,"Кампус и заезды",-book.operations);
+        Amount(w,232,"Выплачено окладов",-book.wages);
         Fill(new Rect(0,251,w,25),Mint,5);
         Amount(w,254,"Итого в кассе",book.Closing,true);
-        Label(new Rect(2,280,w-4,17),"Оклад за сутки    "+Price(State.DailyPayroll)+"   ·   Долг "+Money(State.unpaidPayroll)+" ₽",12,true);
-        Label(new Rect(2,301,w-4,16),"Чистота "+State.Cleanliness+" / 100    ·    Тариф за пару "+(State.TeachingPenalty==0?"100%":"−"+State.TeachingPenalty+"%"),12,false,false,Slate);
+        Label(new Rect(2,280,w-4,19),"Оклады в сутки · "+Price(State.DailyPayroll)+"   Долг · "+Money(State.unpaidPayroll)+" ₽",12,true);
+        string note=State.unpaidPayroll>0?"На выплату долга идёт до "+CampusEconomy.Data.payrollRecoveryPercent+"% новых поступлений.":
+            "Чистота "+State.Cleanliness+" / 100 · Тариф за пару "+(100-State.TeachingPenalty)+"%";
+        Label(new Rect(2,301,w-4,19),note,11,false,false,Slate,true);
         if(Button(new Rect(0,327,w,29),"Управление службой кампуса")){Desk(DeskTab.Closed);CampusServices.Show();}
     }
 }

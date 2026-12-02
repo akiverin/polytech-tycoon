@@ -103,12 +103,12 @@ public sealed partial class CampusFloors
 
         bool compact=CompactClassroomCard;
         bool manage=State.Available(plan);
-        string stats=progress.Seats+(progress.Seats==4?" места":" мест")+"    ·    "+(compact?Price(progress.Seats*State.Tuition(progress))+" за полную пару":
+        string stats="Мест: "+progress.Seats+"    ·    "+(compact?Price(State.ClassroomMargin(progress))+" за полную пару":
             Price(State.Tuition(progress))+" за студента");
         Label(new Rect(x+3,y,w-6,19),stats,13,true);
         if(!compact){
             string detail=ClassroomStatus(progress);
-            string forecast=Price(progress.Seats*State.Tuition(progress))+" · полная посадка";
+            string forecast=Price(State.ClassroomMargin(progress))+" · до окладов";
             Label(new Rect(x+3,y+18,w-150,16),detail,11,false,false,CampusPalette.Quiet);
             CampusUI.Label(new Rect(x+w-146,y+18,143,16),forecast,11,CampusPalette.Quiet,false,TextAnchor.MiddleRight);
         }
@@ -151,7 +151,7 @@ public sealed partial class CampusFloors
         }
         Label(new Rect(textX+38,barY-4,38,12),(tier+1)+"/3",10,true,false,CampusPalette.Quiet);
         string effect=cost<0?(upgrade==RoomUpgrade.Seats?room.Seats+" мест · максимум":"Максимальный уровень"):
-            (gain.seats>0?"+"+gain.seats+" места   ·   ":"")+"+"+Price(gain.lesson)+" за пару";
+            (gain.seats>0?"+"+gain.seats+" места   ·   ":"")+"+"+Price(gain.lesson)+" к марже пары";
         Label(new Rect(textX,r.yMax-16,textWidth-1,13),effect,r.width<293?10:12,true,false,CampusPalette.Teal);
         Rect hit=new Rect(r.xMax-priceWidth,r.y,priceWidth,r.height-2);
         Rect ticket=new Rect(hit.x,hit.y+2,hit.width-3,24);

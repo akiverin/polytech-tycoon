@@ -134,7 +134,13 @@ public sealed class CampusMarina : MonoBehaviour
         var state=floors.GameState;
         int tier=state.yachtLevel,count=state.FleetSize;
         int outAtSea=0,next=-1;
-        for(int i=0;i<count;i++){if(state.ReturnAt(i)>0)outAtSea++;else if(next<0)next=i;}
+        double wait=double.PositiveInfinity;
+        for(int i=0;i<count;i++){
+            if(state.ReturnAt(i)>0){outAtSea++;continue;}
+            double turnaround=state.YachtWait(i);
+            wait=System.Math.Min(wait,turnaround);
+            if(next<0 && turnaround<=0)next=i;
+        }
         bool unlock=floors.UniversityLevel>=AcademicState.YachtUnlockLevel;
         string status=CampusClock.Raining?"Дождь · плавание закрыто":count==0?
             (unlock?"Большой Садовый пруд":"Доступно с уровня 2"):
@@ -148,7 +154,8 @@ public sealed class CampusMarina : MonoBehaviour
             bool canGo=next>=0 && !CampusClock.Raining && !state.YachtAutomated;
             string action=CampusClock.Raining?"Рейсы приостановлены":state.YachtAutomated?
                 (notice==""?"Автоматические рейсы активны":notice):
-                next<0?"Все яхты в рейсе":"В рейс · "+HullNames[next];
+                next>=0?"В рейс · "+HullNames[next]:
+                outAtSea==count?"Все яхты в рейсе":"Подготовка рейса · "+System.Math.Ceiling(wait)+" с";
             if(CampusUI.Button(route,action,canGo?CampusPalette.Teal:CampusUI.Soft,
                 canGo?CampusPalette.Paper:CampusPalette.Navy,12) && canGo && state.DispatchYacht(next)){
                 notice="";CampusSound.Play("bell");

@@ -43,11 +43,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public int DiningSeats => capacity==2 ? 8 : 2+2*capacity;
     public float ServeSeconds => service==2 ? .85f : service==1 ? 1.65f : 2.8f;
     public int NextDish => sweets>0 ? 2 : mains>0 ? 1 : 0;
-    public int DishPrice(int tier) => (tier==2 ? 80000 : tier==1 ? 36000 : 16000) + 6000*service;
+    public int DishPrice(int tier) => CampusEconomy.Data.mealPrice[tier] + CampusEconomy.Data.mealServiceSupplement*service;
     public int MealPrice => DishPrice(NextDish);
     public int Portions(int tier) => tier==2 ? sweets : tier==1 ? mains : food-mains-sweets;
     public int Served => served;
-    public static int SupplyPrice(int tier) => 40000 + 32000*tier;
+    public static int SupplyPrice(int tier) => CampusEconomy.Data.mealStockPrice[tier];
 }
 
 [Serializable] internal sealed class TeacherProgress
@@ -74,7 +74,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public int diningSession, diningMask, pendingMeals, diningRevenue, diningServed;
     public string diningRoom;
     public List<TeacherProgress> staff = new List<TeacherProgress> {new TeacherProgress {faculty=0}};
-    public long money = 12400L * RubleScale;
+    public long money;
     public string assigned;
     public List<RoomProgress> rooms = new List<RoomProgress>();
 
@@ -106,7 +106,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     internal const int YachtMaxLevel=4;
     public int YachtUpgradePrice => yachtLevel switch {0=>360000,1=>800000,2=>1600000,3=>7800000,_=>-1};
     internal bool YachtAutomated=>yachtLevel>=YachtMaxLevel;
-    public int YachtIncome => yachtLevel switch {0=>0,1=>24000,2=>52000,3=>96000,_=>120000};
+    public int YachtIncome => CampusEconomy.Data.yachtFare[Mathf.Clamp(yachtLevel,0,YachtMaxLevel)];
     internal const int FleetLimit=4;
     public int extraYachts;
     public double[] yachtReturns, nextAutomaticYacht;
@@ -128,21 +128,23 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     internal bool DispatchYachtAutomatically(int hull)
     {
-        if(!YachtAutomated || CampusClock.Raining || CampusClock.Hour<8.5f || CampusClock.Hour>20.75f ||
-            ReturnAt(hull)>0)return false;
-        if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
-        if(nextAutomaticYacht[hull]>CampusClock.OpenSeconds)return false;
+        if(!YachtAutomated || CampusClock.Hour<8.5f || CampusClock.Hour>20.75f)return false;
         return DispatchYacht(hull);
     }
+    internal double YachtWait(int hull)
+    {
+        double ready=nextAutomaticYacht!=null && hull>=0 && hull<nextAutomaticYacht.Length?nextAutomaticYacht[hull]:0;
+        return Math.Max(0,ready-CampusClock.OpenSeconds);
+    }
+
     internal bool DispatchYacht(int hull)
     {
-        if(hull<0 || hull>=FleetSize || CampusClock.Raining || ReturnAt(hull)>0)return false;
+        if(hull<0 || hull>=FleetSize || CampusClock.Raining || ReturnAt(hull)>0 || YachtWait(hull)>0)return false;
         if(yachtReturns==null || yachtReturns.Length!=FleetLimit)Array.Resize(ref yachtReturns,FleetLimit);
         yachtReturns[hull]=CampusClock.OpenSeconds+CampusMarina.TripDuration;
-        if(YachtAutomated){
-            if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
-            nextAutomaticYacht[hull]=CampusClock.OpenSeconds+85+6*hull;
-        }
+        if(nextAutomaticYacht==null || nextAutomaticYacht.Length!=FleetLimit)Array.Resize(ref nextAutomaticYacht,FleetLimit);
+        nextAutomaticYacht[hull]=CampusClock.OpenSeconds+CampusEconomy.Data.yachtTurnaroundSeconds+
+            CampusEconomy.Data.yachtDepartureOffset*hull;
         Save();return true;
     }
     internal int SettleYacht(int hull)
@@ -171,7 +173,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public int ownedFloors;
     public static int Threshold(int building,int floor)=>building==1?(floor<=3?0:4+(floor-4)*3):10+(floor-1)*3;
-    public static int FloorPrice(int building,int floor)=>building==1?380000+(floor-4)*140000:640000+(floor-1)*180000;
+    public static int FloorPrice(int building,int floor)
+    {
+        var balance=CampusEconomy.Data;
+        return building==1?balance.firstWingFloorPrice+(floor-4)*balance.firstWingFloorStep:
+            balance.secondWingFloorPrice+(floor-1)*balance.secondWingFloorStep;
+    }
     static int FloorBit(int building,int floor)=>1<<((building-1)*8+floor-1);
     public bool FloorOpen(int building,int floor)=>building>=1 && building<=2 && floor>=1 && floor<=(building==1?8:4)
         && ((building==1 && floor<=3) || (ownedFloors&FloorBit(building,floor))!=0);
@@ -220,7 +227,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
     public int StudyGroups=>ClassroomCount;
 
-    public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
+    internal int SoloAttendance(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats);
     public bool Restock(RoomProgress room,int recipe)
     {
         if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;
@@ -266,18 +273,27 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public int OpenPrice(FloorPlan plan, CampusRoom room)
     {
         if (!Available(plan) || !room.Accessible || room.kind == "lift" || Get(room.Key) != null) return -1;
-        if (room.Key == FirstRoom) return 2400 * RubleScale;
+        var balance=CampusEconomy.Data;
+        if (room.Key == FirstRoom) return balance.firstRoomPrice;
         if (Get(FirstRoom) == null) return -1;
+        if (room.Key == SecondRoom) return balance.secondRoomPrice;
         var studio=CampusStudios.For(room.Key);
-        if(studio!=null)return studio.Ready(this)?studio.Price:-1;
+        if(studio!=null)return studio.Ready(this)?studio.Price+ClassroomExpansionPremium(plan):-1;
         switch (room.kind)
         {
             case "wc": return 650 * RubleScale;
-            case "class": return 2600 * RubleScale;
+            case "class": return balance.classroomPrice+ClassroomExpansionPremium(plan);
             case "library": return 4200 * RubleScale;
             case "canteen": return 420000;
             default: return 1800 * RubleScale;
         }
+    }
+
+    int ClassroomExpansionPremium(FloorPlan plan)
+    {
+        var balance=CampusEconomy.Data;
+        return Math.Max(0,plan.level-3)*balance.upperFloorPremium+
+            Math.Max(0,ClassroomCount-2)*balance.expansionPremium;
     }
 
     public bool Open(FloorPlan plan, CampusRoom room)
@@ -372,9 +388,10 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if (Teacher(room.instructor)==null || diningMask!=0 || legacyRestMask!=0) return "";
         assigned = room.id;
         soloNextBell=SlotForArrival(manualEnd);
-        int count = Mathf.Min(GroupSize - attended, room.Seats);
-        int income = NextPayout(room);
-        Receive(CashLine.Tuition,income);
+        int count = SoloAttendance(room);
+        int revenue = count * Tuition(room);
+        int teachingCost = LessonOperatingCost(count,room.equipment);
+        ReceiveTuition(revenue,teachingCost);
         RecordTeaching(room);
         if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
             diningMask=SplitFirstBreak(count,attended);pendingMeals=diningMask;diningSession=lessons;
@@ -382,7 +399,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         }
         attended = (attended + count) % GroupSize;
         Save();
-        return count + " студ. прошли пару   +" + income.ToString("N0") + " ₽";
+        return count + " студ. прошли пару   +" + Math.Max(0,revenue-teachingCost).ToString("N0") + " ₽";
     }
 
     const string SaveKey = "polytech.unity.academic.1";
@@ -446,6 +463,6 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             }
             catch (ArgumentException) { }
         }
-        return new AcademicState();
+        return new AcademicState {money=CampusEconomy.Data.startingCash};
     }
 }
