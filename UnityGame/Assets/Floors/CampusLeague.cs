@@ -231,8 +231,9 @@ public sealed partial class CampusFloors
             var entry=State.LeagueStanding(rivals,p,place,current,before);
             DrawLeagueRow(new Rect(0,167+(p-start)*32,w,29),entry,p,rivals.Day>1);
         }
-        if(end-start<LeagueRows)Label(new Rect(4,303,w-8,23),"Следующее обновление утром",11,false,true,Slate);
-        DrawLeagueFactors(w,breakdown);
+        bool shortPage=end-start<LeagueRows;
+        if(shortPage)Label(new Rect(4,303,w-8,23),"Следующее обновление утром",11,false,true,Slate);
+        DrawLeagueFactors(w,shortPage?335:428,breakdown);
     }
 
     void DrawLeaguePaging(float w,float y,int place)
@@ -263,13 +264,13 @@ public sealed partial class CampusFloors
         Label(new Rect(r.xMax-45,r.y,42,r.height),entry.Points.ToString(),11,true,true,ink);
     }
 
-    void DrawLeagueFactors(float w,AcademicState.LeagueBreakdown points)
+    void DrawLeagueFactors(float w,float y,AcademicState.LeagueBreakdown points)
     {
-        Fill(new Rect(0,428,w,87),Mint,7);
-        Label(new Rect(8,430,w-16,19),"Из чего складывается рейтинг",13,true);
+        Fill(new Rect(0,y,w,87),Mint,7);
+        Label(new Rect(8,y+2,w-16,19),"Из чего складывается рейтинг",13,true);
         float column=(w-21)*.5f;
         void Value(int row,int side,string title,int score)=>
-            Label(new Rect(8+column*side,451+row*18,column,17),title+"  "+score,11,true,false,Slate);
+            Label(new Rect(8+column*side,y+23+row*18,column,17),title+"  "+score,11,true,false,Slate);
         Value(0,0,"Преподавание",points.Teaching);
         Value(0,1,"Исследования",points.Research);
         Value(1,0,"Учебные места",points.Facilities);

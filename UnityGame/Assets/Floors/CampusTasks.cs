@@ -295,7 +295,7 @@ internal sealed class CampusTasks : MonoBehaviour
             int pending=awaiting[i];
             bool selected=i==(int)branch;
             if(CampusUI.Button(new Rect(12+tabWidth*i,73,tabWidth-3,32),
-               Tabs[i]+(pending>0?"  +"+pending:""),selected?Accents[i]:CampusUI.Soft,CampusPalette.Navy,13)){
+               Tabs[i]+(pending>0?"  +"+pending:""),selected?Accents[i]:CampusUI.Soft,CampusPalette.Navy,tabWidth<70?11:13)){
                 branch=(GoalBranch)i;page=-1;CampusSound.Play("tap");
             }
         }
