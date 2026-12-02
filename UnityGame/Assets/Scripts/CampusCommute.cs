@@ -29,7 +29,7 @@ internal sealed class CampusCommute : MonoBehaviour
         eveningPlanned=new bool[students.Length];
         for(int i=0;i<students.Length;i++){
             students[i]=CampusSprites.Student(transform,i,Threshold,1.45f+(i%3)*.035f);
-            students[i].Profile=i;
+            students[i].Profile=i;students[i].IsEnrolled=true;
             students[i].gameObject.SetActive(false);
         }
     }
