@@ -276,7 +276,13 @@ internal sealed class CampusProjects : MonoBehaviour
         CampusPalette.Tile(r,CampusPalette.Paper);GUI.BeginGroup(r);
         CampusPalette.Tile(new Rect(0,0,width,43),CampusPalette.Navy);
         CampusPalette.Icon(new Rect(13,12,17,17),CampusIcon.Lab,Accents[(int)selection]);
-        CampusUI.Label(new Rect(37,3,width-78,34),"Проекты кампуса",18,CampusPalette.Paper,true);
+        CampusUI.Label(new Rect(37,3,width-186,34),width>=334?"Проекты кампуса":"Проекты",18,CampusPalette.Paper,true);
+        var transit=new Rect(width-141,6,98,30);
+        if(CampusUI.Button(transit,"Транспорт",CampusPalette.Mint,CampusPalette.Navy,12)){
+            Close();CampusTransitPanel.Open();
+            GUI.EndGroup();GUI.matrix=prev;GUI.depth=depth;
+            return;
+        }
         if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
 
         float step=(width-12)/Tabs.Length;

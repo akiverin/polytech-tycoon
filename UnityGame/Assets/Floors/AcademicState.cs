@@ -223,11 +223,15 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool revenueImported;
     public int sailingJoy;
     public long earnedRevenue;
-    public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort));
+    public int Happiness=>Math.Clamp(40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort+SecurityComfort,0,100);
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
     public int StudyGroups=>ClassroomCount;
 
-    internal int SoloAttendance(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats);
+    internal int SoloAttendance(RoomProgress room)
+    {
+        int present = GroupSize - TransitLateCount(0, manualStart);
+        return Mathf.Min(Mathf.Min(GroupSize - attended, present), room.Seats);
+    }
     public bool Restock(RoomProgress room,int recipe)
     {
         if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;

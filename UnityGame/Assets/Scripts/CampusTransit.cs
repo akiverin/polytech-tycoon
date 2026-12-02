@@ -99,7 +99,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
         CampusPalette.Tile(panel,CampusPalette.Paper);GUI.BeginGroup(panel);
         CampusPalette.Tile(new Rect(0,0,width,42),CampusPalette.Navy);
-        CampusPalette.Icon(new Rect(12,11,19,19),CampusIcon.Calendar,CampusPalette.Sun);
+        CampusPalette.Icon(new Rect(12,11,19,19),CampusIcon.Transit,CampusPalette.Sun);
         CampusUI.Label(new Rect(38,3,width-78,34),"Транспорт кампуса",18,CampusPalette.Paper,true);
         if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
         int stage=state.TransitStage;

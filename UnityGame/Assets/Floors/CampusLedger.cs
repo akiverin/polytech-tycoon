@@ -23,7 +23,7 @@ internal sealed partial class AcademicState
     public int FacultyPayroll {
         get { int total=0;foreach(var teacher in staff)total+=DailySalary(teacher.faculty);return total; }
     }
-    public int DailyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll;
+    public int DailyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll+GuardPayroll;
 
     public CampusDay CurrentDay {
         get {

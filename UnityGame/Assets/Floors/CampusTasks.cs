@@ -136,7 +136,7 @@ internal sealed class CampusTasks : MonoBehaviour
 
     void OnGUI()
     {
-        if(!floors || CampusOptions.Blocked || CampusProjects.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
+        if(!floors || CampusOptions.Blocked || CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusMarina.Opened || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
         var state=floors.GameState;
         int paid=0,ready=0;
         CampusGoal first=null;

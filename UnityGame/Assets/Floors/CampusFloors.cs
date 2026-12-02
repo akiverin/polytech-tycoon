@@ -220,7 +220,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(State.StudyGroups>1)ShowScheduledGroups();
         if(!State.timetableEnabled && journey!=null)journey.Show(journey.OnPlan(plan));
         if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
-        if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked){possibleTap=false;return;}
+        if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked){possibleTap=false;return;}
         if(RankingVisible){
             possibleTap=false;
             if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
@@ -277,7 +277,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     public bool AboveControls(Vector2 pos)
     {
-        if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
+        if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
         if(CampusClock.Over(pos) || CampusTasks.Over(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
@@ -369,7 +369,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void OnGUI()
     {
-        if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
+        if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
         Skin();
         scale=FloorGuiScale;
         var matrix=GUI.matrix;var tint=GUI.color;var depth=GUI.depth;
@@ -464,12 +464,12 @@ public sealed partial class CampusFloors : MonoBehaviour
         }else if(guidePage==2){
             GuideItem(w,0,"Кадры","Рост квалификации","Курсы для преподавателей и развитие кафедр повышают выручку за пары.",true);
             GuideItem(w,1,"Касса","Ведомость за семь дней","В конце суток бюджет оплачивает оклады. При нехватке денег долг покроют будущие доходы.",true);
-            GuideItem(w,2,"Уход","Служба кампуса","После пар и обедов остаётся мусор. Служба нанимает уборщиков.",true);
-            GuideItem(w,3,"Тариф","Чистота и доход","При чистоте ниже 85 ставка падает на 5%. Ниже 65 потери достигают 12%.",true);
+            GuideItem(w,2,"Уход","Чистота и доход","Мусор после пар и обедов снижает тариф. Уборщиков нанимают в службе кампуса.",true);
+            GuideItem(w,3,"Вход","Охрана и гардероб","Наймите охрану и оборудуйте вестибюль. Безопасность влияет на настроение и рейтинг.",true);
         }else if(guidePage==3){
-            GuideItem(w,0,"Карта","Кампусные проекты","Откройте «Проекты» на карте, чтобы строить спортивные и клубные объекты.",true);
+            GuideItem(w,0,"Карта","Кампусные проекты","В «Проектах» можно открыть клубы, спортплощадку и транспортную сеть.",true);
             GuideItem(w,1,"Пруд","Яхты и рыбалка","Клубы у воды открываются и улучшаются отдельно.",true);
-            GuideItem(w,2,"Спорт","Спортивная площадка","Выкупите поле за корпусом, чтобы там шли тренировки.",true);
+            GuideItem(w,2,"Дорога","Опоздания на первую пару","Откройте остановки, автобус и трамвай. Каждый этап сокращает утренние опоздания.",true);
             GuideItem(w,3,"Кадры","Кафедра и преподаватель","Учебный доход зависит от обоих уровней подготовки.",State.DepartmentMode);
         }else{
             GuideItem(w,0,"II · 2","1207 · Типография","Для печатной линии сначала откройте макетную 1307.",State.Get("2-3-1307")!=null);
@@ -554,6 +554,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         var r=chosen;var rec=State.Get(r.Key);
         if(r.kind=="class"){DrawClassroomCard(r,rec);return;}
+        if(r.kind=="cloak" || r.kind=="security"){DrawEntryServiceCard(r,rec);return;}
         if(showingRoom!=r.Key){showingRoom=r.Key;orderRecipe=rec==null?0:rec.menu;}
         bool allowed=State.Available(plan),canteen=r.kind=="canteen";
         int cost=State.OpenPrice(plan,r);

@@ -132,7 +132,8 @@ internal sealed partial class AcademicState
     }
 
     internal int LeagueBest=>bestLeagueRank>0?Math.Min(bestLeagueRank,Rank):Rank;
-    internal int GoalAward(CampusGoal task)=>task.Reward*(100+Math.Max(0,Level-4)*5)/100;
+    internal int GoalAward(CampusGoal task)=>task.Reward*
+        (task.Id=="room-1301" || task.Id=="first-bell"?100:CampusEconomy.Data.milestoneGrantPercent)/100;
 
     internal int CountRooms(Predicate<RoomProgress> included)
     {
