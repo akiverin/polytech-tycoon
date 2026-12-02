@@ -5,6 +5,7 @@ using UnityEngine;
 internal static class CampusStreet
 {
     const float End=122f;
+    internal const float RailTop=.138f, CrossingTop=.199f;
     static readonly Vector3 Axis=new Vector3(CampusTraffic.Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
@@ -58,7 +59,7 @@ internal static class CampusStreet
                 markings.Box(side*1.41f,.117f,z,2.82f,.007f,.028f,"727D7F");
             foreach(float edge in new[]{-.43f,.43f}){
                 markings.Box(track+edge,.123f,0,.10f,.014f,End*2,"444F54");
-                markings.Box(track+edge,.133f,0,.034f,.009f,End*2,"BBC2BF");
+                markings.Box(track+edge,RailTop-.0045f,0,.034f,.009f,End*2,"BBC2BF");
             }
             for(float z=-100;z<=100;z+=11f){
                 if(Mathf.Abs(z-CampusTraffic.Crosswalk)<5)continue;
@@ -70,6 +71,7 @@ internal static class CampusStreet
         Crossing(markings,CampusTraffic.Crosswalk);
         var pavement=markings.Build(parent,"Рельсы, бордюры и разметка",ink,Road(0,0,0));
         pavement.localRotation=Along;
+        CampusStreetLighting.Build(parent,ink,Road(0,0,0),Along);
 
         Link(parent,ink,CampusTraffic.PathPoint(CampusTraffic.Crosswalk),CampusTraffic.WalkPoint(true,0));
         Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.20f));
@@ -95,7 +97,7 @@ internal static class CampusStreet
         street.Box(0,.177f,along,9.42f,.016f,1.58f,"7D8077");
         for(int i=-9;i<=9;i++){
             float x=i*.49f;
-            street.Box(x,.191f,along,.262f,.015f,1.36f,"EEE2BE");
+            street.Box(x,CrossingTop-.0075f,along,.262f,.015f,1.36f,"EEE2BE");
         }
         foreach(int side in new[]{-1,1}){
             street.Box(side*4.82f,.187f,along,.21f,.028f,1.46f,"D0A45D");
@@ -165,9 +167,8 @@ internal static class CampusStreet
                         housings.Box(x,y,zz+mirror*.152f,.223f,.215f,.023f,"182932");
                         var lens=roadLenses[aspect];
                         float z=zz+mirror*.173f;
-                        lens.Box(x,y,z,.155f,.209f,.024f,tint[aspect]);
-                        lens.Box(x,y,z,.213f,.140f,.024f,tint[aspect]);
-                        lens.Box(x-.032f,y+.039f,z+mirror*.019f,.072f,.062f,.015f,"FFF4DC");
+                        SignalLens(lens,x,y,z+mirror*.014f,tint[aspect]);
+                        lens.Box(x-.032f,y+.039f,z+mirror*.024f,.061f,.049f,.012f,"FFF4DC");
                     }
                 }
             }
@@ -186,6 +187,14 @@ internal static class CampusStreet
         return lights;
     }
     const float housingsGap=.119f;
+
+    static void SignalLens(CampusPropMesh picture,float x,float y,float z,string tint)
+    {
+        ColorUtility.TryParseHtmlString("#"+tint,out var color);
+        Vector3 V(float h,float v)=>new(x+h,y+v,z);
+        picture.Face(color,V(-.066f,-.104f),V(.066f,-.104f),V(.105f,-.065f),V(.105f,.065f),
+            V(.066f,.104f),V(-.066f,.104f),V(-.105f,.065f),V(-.105f,-.065f));
+    }
 
     static void PixelPerson(CampusPropMesh picture,float x,float y,float z,string tint,bool walking)
     {

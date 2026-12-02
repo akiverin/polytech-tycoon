@@ -25,7 +25,7 @@ internal static class CampusRoadVehicles
         new("Кампусный пикап","9E544E","693F40","C87F6C",2.95f,1.16f,.39f,.56f),
         new("Трактор","799848","4B6739","A9B766",2.82f,1.22f,.33f,.58f),
     };
-    const string Tire="303745", TireGlint="4B5154", Rim="9A9D88", Rail="42505A", Glass="4F707E",
+    const string TireGlint="4B5154", Rim="9A9D88", Rail="42505A", Glass="4F707E",
         Window="729DA4", Reflection="A7C2B9", Dark="2D3C47", Bumper="6D7163";
 
     internal static Transform Build(int index,Transform parent,Material ink)
@@ -77,12 +77,32 @@ internal static class CampusRoadVehicles
         m.Box(0,.436f,-end-.032f,.13f,.023f,.011f,"646963");
     }
 
+    static readonly Vector2[] TireOutline={
+        new(-.76f,1),new(.76f,1),new(.76f,.76f),new(1,.76f),new(1,-.76f),new(.76f,-.76f),
+        new(.76f,-1),new(-.76f,-1),new(-.76f,-.76f),new(-1,-.76f),new(-1,.76f),new(-.76f,.76f)
+    };
+    static readonly Color32 TireSide=new(48,55,69,255), TireRolling=new(42,49,61,255),
+        TireShoulder=new(69,75,79,255);
+
     static void Wheel(CampusPropMesh m,float side,float halfWidth,float y,float z,float radius,float depth,bool tractor)
     {
         float x=side*halfWidth;
-        m.Box(x,y,z,depth,1.47f*radius,2*radius,Tire);
-        m.Box(x,y,z,depth,2*radius,1.47f*radius,Tire);
-        m.Box(x,y,z,depth,1.76f*radius,1.76f*radius,Tire);
+        Vector3 Point(float face,float u,float v)=>new(x+face*depth*.5f,y+v*radius,z+u*radius);
+        void Cap(float face,float left,float right,float height){
+            m.Face(TireSide,Point(face,left,-height),Point(face,right,-height),
+                Point(face,right,height),Point(face,left,height));
+        }
+        // Three adjoining rectangles cover one stepped extrusion without coplanar overlap.
+        for(int bank=-1;bank<=1;bank+=2){
+            Cap(bank,-.76f,.76f,1);
+            Cap(bank,-1,-.76f,.76f);
+            Cap(bank,.76f,1,.76f);
+        }
+        for(int i=0;i<TireOutline.Length;i++){
+            Vector2 a=TireOutline[i],b=TireOutline[(i+1)%TireOutline.Length];
+            m.Face(a.y+b.y>1.45f?TireShoulder:TireRolling,
+                Point(-1,a.x,a.y),Point(-1,b.x,b.y),Point(1,b.x,b.y),Point(1,a.x,a.y));
+        }
         m.Box(x+side*depth*.52f,y,z,.022f,radius*1.14f,radius*1.14f,tractor?"804E30":TireGlint);
         m.Box(x+side*depth*.58f,y,z,.019f,radius*.61f,radius*.61f,tractor?"D0AC5C":Rim);
         if(tractor){

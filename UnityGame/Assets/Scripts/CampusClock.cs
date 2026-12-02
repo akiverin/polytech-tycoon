@@ -75,32 +75,34 @@ public sealed class CampusClock : MonoBehaviour
     {
         float hour=Hour;
         float dawn=Ramp(Opening,9.7f,hour);
-        float dusk=Ramp(16.2f,19.65f,hour);
+        float duskProgress=Mathf.InverseLerp(16,19.05f,hour);
+        float dusk=Mathf.Lerp(duskProgress,Mathf.SmoothStep(0,1,duskProgress),.45f);
         Sunlight=Mathf.Lerp(.30f,1,dawn)*(1-dusk);
 
         float sunrise=(1-Ramp(8.35f,10.05f,hour))*(.69f+.31f*Ramp(8,8.35f,hour));
-        float sunset=Ramp(15.7f,17.45f,hour)*(1-Ramp(17.65f,19.35f,hour));
-        float blueHour=Ramp(17.8f,19.1f,hour)*(1-Ramp(19.2f,21.5f,hour));
-        float cloud=Sky==0?0:Sky==1?.42f:.8f;
-        float gold=Mathf.Max(sunrise*.85f,sunset)*(1-cloud*.62f);
-        float lamps=Mathf.Max(1-Ramp(8.03f,8.80f,hour),Ramp(17.0f,19.0f,hour));
-        float windowLight=Ramp(17.05f,19.15f,hour);
+        float sunset=Ramp(16,16.95f,hour)*(1-Ramp(17.23f,18.79f,hour));
+        float blueHour=Ramp(17.82f,18.96f,hour)*(1-Ramp(19.14f,21.5f,hour));
+        var weather=LightWeather();
+        float cloud=weather.x,wet=weather.y;
+        float gold=Mathf.Max(sunrise*.85f,sunset)*(1-cloud*.55f);
+        float lamps=Mathf.Max(1-Ramp(8.03f,8.80f,hour),Ramp(16.55f,18.38f,hour));
+        float windowLight=Ramp(16.86f,18.84f,hour);
         float closing=Mathf.InverseLerp(20.3f,Closing,hour);
 
-        Color warmSky=Color.Lerp(new Color(1.23f,.97f,.81f),new Color(1.25f,.94f,.65f),
+        Color warmSky=Color.Lerp(new Color(1.23f,.97f,.81f),new Color(1.31f,.945f,.65f),
             sunset/(sunrise+sunset+.01f));
         Color daylight=Color.Lerp(new Color(1.07f,1.035f,.94f),warmSky,gold);
-        daylight=Color.Lerp(daylight,new Color(.89f,.966f,1.07f),cloud*.48f);
+        daylight=Color.Lerp(daylight,new Color(.89f,.966f,1.07f),cloud*.45f);
         Color night=Color.Lerp(new Color(.35f,.48f,.73f),new Color(.44f,.56f,.85f),blueHour);
         night=Color.Lerp(night,new Color(.57f,.55f,.79f),sunrise*.62f);
-        night=Color.Lerp(night,new Color(.66f,.50f,.60f),sunset*(.60f-cloud*.27f));
+        night=Color.Lerp(night,new Color(.72f,.52f,.61f),sunset*(.64f-cloud*.27f));
         Color tint=Color.Lerp(night,daylight,Sunlight);
         Color incoming=Color.Lerp(new Color(1,.96f,.80f),
             Color.Lerp(new Color(1,.58f,.39f),new Color(1,.65f,.24f),sunset),gold*.88f);
         incoming=Color.Lerp(incoming,new Color(.55f,.78f,1),cloud*(.76f-.45f*gold));
         float beam=Sunlight*(1-cloud*.66f);
         Shader.SetGlobalVector("_CampusTint",new Vector4(tint.r,tint.g,tint.b,1));
-        Shader.SetGlobalVector("_CampusAtmosphere",new Vector4(gold,windowLight,Raining?1:0,blueHour));
+        Shader.SetGlobalVector("_CampusAtmosphere",new Vector4(gold,windowLight,wet,blueHour));
         Shader.SetGlobalVector("_CampusLights",new Vector4(lamps,closing,beam,0));
         Shader.SetGlobalColor("_CampusSunColor",incoming);
         Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
@@ -117,6 +119,17 @@ public sealed class CampusClock : MonoBehaviour
             world.Cam.backgroundColor=outside?sky:
                 Color.Lerp(new Color32(118,126,150,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
         }
+    }
+
+    static Vector2 LightWeather()
+    {
+        const double period=4*SecondsPerHour;
+        const double blendTime=.42*SecondsPerHour;
+        double withinDay=calendar%SecondsPerDay;
+        int previous=withinDay<period?Sky:SkyAt(calendar-withinDay%period-1);
+        static Vector2 Tone(int sky)=>sky==0?Vector2.zero:sky==1?new(.42f,0):new(.80f,1);
+        float blend=Mathf.SmoothStep(0,1,(float)(withinDay%period/blendTime));
+        return Vector2.Lerp(Tone(previous),Tone(Sky),blend);
     }
 
     internal static float ShadowStrength {get;private set;}
@@ -163,7 +176,7 @@ public sealed class CampusClock : MonoBehaviour
 
     static void Draw(float width)
     {
-        bool day=Hour<18.6f;
+        bool day=Sunlight>.30f;
         Rect r=ClockRect(width);
         CampusPalette.Tile(r,CampusPalette.Navy);
         float x=r.x+13,y=r.y+13;

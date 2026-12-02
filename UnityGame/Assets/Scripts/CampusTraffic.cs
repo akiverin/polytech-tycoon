@@ -4,6 +4,7 @@ using UnityEngine;
 internal sealed class CampusTraffic : MonoBehaviour
 {
     internal const float Slope=.16f, Crosswalk=-1.85f, DwellMinutes=17f;
+    internal const float VehicleGround=.126f;
     const float Cycle=120f, Portal=118f, SignalCycle=32f, SignalOffset=22f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
     const float TramCrossing=4.2f, RoadCrossing=6.4f, FollowingDelay=.66f;
@@ -335,10 +336,10 @@ internal sealed class CampusTraffic : MonoBehaviour
             float offset=i>=4?60f:0;
             float phase=Mathf.Repeat(minute-Arrival[line]+offset,Cycle);
             foreach(var follower in vehicle.followers)
-                follower.hull.localPosition=Road(FollowPosition(line,minute,offset,follower,inService),Lanes[line],.126f);
+                follower.hull.localPosition=Road(FollowPosition(line,minute,offset,follower,inService),Lanes[line],VehicleGround);
             if(!inService)continue;
             float z=Sample(line,phase,minute,out float open);
-            vehicle.hull.localPosition=Road(z,Lanes[line],.126f);
+            vehicle.hull.localPosition=Road(z,Lanes[line],VehicleGround);
             float door=DoorZ(IsTram(line)),slide=.145f+open*.38f;
             vehicle.leftDoor.localPosition=new Vector3(.758f,.91f,door-slide);
             vehicle.rightDoor.localPosition=new Vector3(.758f,.91f,door+slide);
