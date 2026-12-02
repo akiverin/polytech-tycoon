@@ -62,12 +62,44 @@ internal sealed class CampusWayfinding
         }
         Box(0,1.73f,0,1.22f,.10f,.56f,teal);
     }
+    void Entrance()
+    {
+        // The glazed vestibule stands on the top step, just behind the columns.
+        var graphite=new Color32(47,64,66,255);
+        var glass=new Color32(100,143,148,255);
+        var reflectedSky=new Color32(161,187,178,255);
+        Box(0,1.18f,1.09f,2.52f,1.18f,.13f,graphite);
+        for(int i=-1;i<=1;i++){
+            float x=i*.8f;
+            Box(x,1.20f,1.008f,.72f,.98f,.035f,glass);
+            Box(x,1.51f,.984f,.69f,.25f,.02f,reflectedSky);
+            Box(x-.15f,1.32f,.982f,.36f,.15f,.022f,reflectedSky);
+            Box(x,1.06f,.977f,.72f,.044f,.024f,graphite);
+            Box(x+.19f,1.10f,.949f,.036f,.23f,.04f,brass);
+            Box(x,.77f,.98f,.72f,.12f,.025f,metal);
+        }
+        // Folded copper on top of the canopy, a painted steel fascia and flushed lamps underneath.
+        var copper=new Color32(176,116,94,255);
+        for(int i=-3;i<=3;i++)
+            Box(i*.51f,1.954f,1.15f,.036f,.022f,1.86f,copper);
+        Box(0,1.849f,.131f,4.0f,.19f,.07f,graphite);
+        Box(0,1.929f,.095f,3.98f,.039f,.022f,brass);
+        Box(-.70f,1.81f,.088f,.58f,.058f,.016f,brass);
+        Box(.70f,1.81f,.088f,.58f,.058f,.016f,brass);
+        for(int i=-1;i<=1;i+=2){
+            Box(i*1.6f,1.55f,.240f,.19f,.14f,.19f,metal);
+            Box(i*1.6f,1.60f,.137f,.16f,.027f,.035f,brass);
+            Box(i*1.6f,.32f,.240f,.24f,.32f,.24f,metal);
+        }
+    }
+
     internal static void Build(Transform parent,Shader shader)
     {
         var details=new CampusWayfinding{origin=new Vector3(1.70f,.04f,-.78f)};
         details.Noticeboard();
         details.origin=new Vector3(-6.60f,.04f,-6.02f);details.BookExchange();
-        var mesh=new Mesh{name="Афиша и полка буккроссинга"};
+        details.origin=new Vector3(-.7f,0,0);details.Entrance();
+        var mesh=new Mesh{name="Входная группа и навигация кампуса"};
         mesh.SetVertices(details.corners);mesh.SetColors(details.colors);mesh.SetTriangles(details.indices,0);
         mesh.UploadMeshData(true);
         var props=new GameObject(mesh.name);props.transform.SetParent(parent,false);
