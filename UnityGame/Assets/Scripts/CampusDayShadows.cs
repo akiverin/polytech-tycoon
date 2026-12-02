@@ -56,7 +56,7 @@ public sealed class CampusDayShadows : MonoBehaviour
         }
 
         // Positions follow the original folded façade and its painted room grid.
-        foreach(int room in new[]{1,3,6,10,12,15}){
+        foreach(int room in new[]{1,3,6,11,12,15}){
             float x=(room+.50f)/.71f-12.65f;
             float slope=x<-.65f?4.65f/11.85f:-.80f/11.95f;
             float z=2.65f+(x+.65f)*slope;
@@ -68,11 +68,15 @@ public sealed class CampusDayShadows : MonoBehaviour
             float length=3.55f+room%4*.53f;
             Fan(path+outward*.32f,path+outward*length,across,.30f,1.12f,0,sill);
             Fan(sill,path+outward*(length-.3f),across,.29f,.92f,1,sill);
-            if(room==3 || room==10 || room==15){
+            if(room==3 || room==11 || room==15){
                 var high=sill+Vector3.up*1.14f+across*.16f;
                 Fan(high,path+outward*(length+1.5f)+across*.16f,across,.23f,.84f,1,high);
             }
         }
+        // The vestibule lights run down the stairs and meet on the approach.
+        var foyer=new Vector3(-.70f,.69f,.95f);
+        Fan(new Vector3(-.70f,.61f,.72f),new Vector3(-.70f,.14f,-2.7f),Vector3.right,1.14f,1.68f,2,foyer);
+        Fan(new Vector3(-.70f,.14f,-.5f),new Vector3(-.70f,.14f,-4.25f),Vector3.right,1.10f,1.84f,2,foyer);
         windows=new Mesh{name="Свет из окон на площади"};
         windows.SetVertices(vertices);windows.SetUVs(0,uv);windows.SetUVs(1,windowsAndFloor);windows.SetTriangles(faces,0);
         windows.UploadMeshData(true);

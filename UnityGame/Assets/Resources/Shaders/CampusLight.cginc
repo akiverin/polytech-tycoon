@@ -17,8 +17,8 @@ half3 CampusGrade(half3 baseColor,half indoors)
 half CampusWindowPower(float x,float floorIndex)
 {
     float room=floor((x+12.65)*.71);
-    float circuit=frac((room*4+floorIndex*7)*.1111111+.041);
-    return lerp(.03,1,smoothstep(.15,.43,circuit));
+    float circuit=frac(room*.618034+floorIndex*.173205+floor(room*.35+floorIndex*.55)*.241+.30);
+    return lerp(.03,.93+circuit*.10,smoothstep(.23,.44,circuit));
 }
 
 half3 CampusWindowHue(float x,float floorIndex)

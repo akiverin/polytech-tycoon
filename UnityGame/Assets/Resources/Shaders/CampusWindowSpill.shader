@@ -19,17 +19,19 @@ Shader "Campus/Pixel window spill" {
        float depth=floor(i.uv.y*26)/26;
        float across=(floor(i.uv.x*18+.5)/18);
        float body=1-smoothstep(.72,1,abs(across));
-       float window=CampusWindowPower(i.window.x,floor(i.window.y/1.15));
-       float ambient=window*_CampusAtmosphere.y;
-       float panes=smoothstep(.025,.12,abs(across));
-       float frame=1-lerp(1,1.15,depth)*(.18*(1-panes));
-       float atmospheric=i.window.z;
-       float gain=lerp(.72,.19+_CampusAtmosphere.z*.09,atmospheric);
+       float floorIndex=floor(i.window.y/1.15);
+       float lobby=step(1.5,i.window.z);
+       float light=lerp(CampusWindowPower(i.window.x,floorIndex),1,lobby);
+       float ambient=light*_CampusAtmosphere.y;
+       float frame=lerp(.82,1,smoothstep(.025,.12,abs(across)));
+       float atmospheric=saturate(i.window.z)*(1-lobby);
+       float gain=lerp(lerp(.70,.40,lobby),.15+_CampusAtmosphere.z*.11,atmospheric);
        float end=1-smoothstep(.10,.99,depth);
        float grain=frac(dot(floor(i.ground*13),float2(.37,.73)));
        float strength=gain*body*end*frame*ambient*(.87+.13*grain);
        clip(strength-.003);
-       return fixed4(CampusWindowHue(i.window.x,floor(i.window.y/1.15))*strength,0);
+       half3 amber=lerp(CampusWindowHue(i.window.x,floorIndex),half3(1,.73,.45),lobby);
+       return fixed4(amber*strength,0);
    }
    ENDCG
   }
