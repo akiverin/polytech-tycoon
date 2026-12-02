@@ -1,0 +1,7 @@
+# Персонажи, городской транспорт и просмотр на iPhone
+
+2026-12-02. Изучены [LPC Style Guide](https://github.com/OpenGameArt/LPC-Style-Guide), [Pixel Art Character на OpenGameArt](https://opengameart.org/content/pixel-art-character) и [Modern Exteriors от LimeZu](https://limezu.itch.io/modernexteriors). Для новых персонажей использованы принципы читаемого силуэта и коротких циклов по направлениям. Пиксели, одежда и предметы нарисованы для проекта. Готовые текстуры пакетов в выпуск не включены. Профили транспорта моделируются в трёхмерной сцене с фарами и габаритами.
+
+На каждого персонажа подготовлен PNG 144 × 624. В атласе 12 рядов по четыре кадра 36 × 52. Ряды показывают ходьбу по четырём направлениям, ожидание, сидение и обед в трёх ракурсах и действие с предметом. Правый сидячий ракурс отражает левый. Доска ожидает выбора, после которого можно импортировать одобренные атласы.
+
+[Unity 6.6](https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/webgl/intro/browsercompatibility) указывает Safari 15 и новее для iOS. На Mac указан локальный IPv4. Сервер отдаёт веб-сборку и сохраняет обратную связь. [Apple описывает добавление сайта на экран «Домой»](https://support.apple.com/guide/iphone/open-as-web-app-iphea86e5236/27/ios/27). Для [нативной установки из Unity](https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/iphone/getting-started/ios-environment-setup) потребуются iOS Build Support и Xcode. На Mac обнаружены Command Line Tools, без Xcode.
