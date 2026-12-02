@@ -37,9 +37,9 @@ Shader "Campus/Daylight on paving" {
        if (_Cast.z>.001) {
            coverage=building(p,float2(-6.575,2.825),float2(5.925,2.5),4.65/11.85,9.6);
            coverage=max(coverage,building(p,float2(5.325,4.75),float2(5.975,2.5),-.8/11.95,9.6));
-           coverage=max(coverage,building(p,float2(-1.6,20),float2(10.5,2.1),0,4.7));
-           coverage=max(coverage,building(p,float2(-1.6,13.65),float2(2,4.3),0,4.7));
-           coverage=max(coverage,building(p,float2(-1.6,8.65),float2(1.05,1.05),0,1.69));
+           coverage=max(coverage,building(p,float2(-.65,20),float2(10.5,2.1),0,4.7));
+           coverage=max(coverage,building(p,float2(-.65,14.57),float2(2,3.38),0,4.7));
+           coverage=max(coverage,building(p-_Cast.xy*2.15,float2(-.65,9.21),float2(1.05,2.1),0,1.4));
        }
        float shade=coverage*_Cast.z*(.32+_CampusAtmosphere.x*.18);
        // The five promenade lanterns share one strip. The inner amber core is
