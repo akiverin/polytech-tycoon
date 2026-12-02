@@ -7,17 +7,17 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal const float VehicleGround=.126f;
     const float Cycle=120f, Portal=118f, SignalCycle=32f, SignalOffset=22f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
-    const float TramCrossing=4.2f, RoadCrossing=6.4f, FollowingDelay=.66f;
-    const float BusLength=4.15f, BumperGap=.82f;
+    const float TramCrossing=4.2f, RoadCrossing=4.9f, MaxHeadway=.61f;
+    const float BusLength=4.15f, MaximumCarLength=3.19f;
+    const int CarsPerConvoy=5;
     static readonly Vector3 Axis=new Vector3(Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
     static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
     static readonly int[] Arrival={488,491,494,497};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
-    static readonly int[][] RoadConvoys={
-        new[]{0,4,6,1},new[]{2,5,8,7},new[]{3,1,7,5},new[]{4,6,0,2}
-    };
+    static readonly int[] CityTrafficWeights={0,0,1,1,2,2,3,3,4,4,5,6,7,8};
+    CarAppearance[] carAppearances;
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[8];
     readonly Transform[] stops=new Transform[4];
@@ -31,15 +31,39 @@ internal sealed class CampusTraffic : MonoBehaviour
         public Follower[] followers;
     }
 
-    readonly struct Follower
+    sealed class Follower
     {
-        public readonly Transform hull;
-        public readonly float lag, setback;
-        public Follower(Transform hull,float lag,float setback)
+        internal Transform hull;
+        internal MeshFilter silhouette,lights;
+        internal float lag,setback;
+        internal int seed,trip=int.MinValue;
+    }
+
+    readonly struct CarAppearance
+    {
+        internal readonly string name;
+        internal readonly Mesh silhouette,lights;
+        internal readonly Material lighting;
+
+        internal CarAppearance(Transform template)
         {
-            this.hull=hull;this.lag=lag;this.setback=setback;
+            name=template.name;
+            silhouette=template.GetComponent<MeshFilter>().sharedMesh;
+            var glow=template.GetChild(0);
+            lights=glow.GetComponent<MeshFilter>().sharedMesh;
+            lighting=glow.GetComponent<MeshRenderer>().sharedMaterial;
         }
     }
+
+    static uint Mix(int value)
+    {
+        uint key=unchecked((uint)value);
+        key=(key^(key>>16))*0x7feb352du;
+        key=(key^(key>>15))*0x846ca68bu;
+        return key^(key>>16);
+    }
+
+    static float Variation(int seed)=> (Mix(seed)&1023u)/1023f;
 
     internal static Vector3 Road(float z,float lane,float height=.12f)
         =>new Vector3(-23+Slope*z,height,z)+Right*lane;
@@ -140,9 +164,9 @@ internal sealed class CampusTraffic : MonoBehaviour
         float atLine=start+DwellMinutes+1.6f;
         float crossing=tram?TramCrossing:RoadCrossing;
         // The entire queued group clears the zebra before amber starts.
-        float release=VehicleRelease(atLine,crossing+(tram?.45f:FollowingDelay*RoadConvoys[0].Length+.55f));
+        float release=VehicleRelease(atLine,crossing+(tram?.45f:MaxHeadway*CarsPerConvoy+.65f));
         float crossed=release+crossing;
-        float after=Crosswalk+direction*(tram?8.15f:22f);
+        float after=Crosswalk+direction*(tram?8.15f:31f);
         if(minute<atLine)return Approach(stop,lineHold,(minute-start-DwellMinutes)/(atLine-start-DwellMinutes),true,true);
         if(minute<release)return lineHold;
         if(minute<crossed)return Approach(lineHold,after,(minute-release)/crossing,true,false);
@@ -161,17 +185,19 @@ internal sealed class CampusTraffic : MonoBehaviour
 
     static float WithoutBus(int line,float phase,float minute)
     {
-        float direction=Direction(line);
-        float start=minute-phase;
+        float direction=Direction(line),start=minute-phase;
+        int trip=Mathf.FloorToInt(start/Cycle);
         float hold=Crosswalk-direction*3.1f;
-        const float reach=49f;
-        float release=VehicleRelease(start+reach,RoadCrossing+FollowingDelay*RoadConvoys[0].Length+.55f);
-        if(phase<reach)return Approach(-direction*Portal,hold,phase/reach,false,true);
+        float startDrive=7+Variation(trip*7919+line*113)*7;
+        float reach=44+Variation(trip*2213+line*863)*4;
+        float release=VehicleRelease(start+reach,RoadCrossing+MaxHeadway*CarsPerConvoy+.65f);
+        if(phase<reach)return Approach(-direction*Portal,hold,(phase-startDrive)/(reach-startDrive),false,true);
         if(minute<release)return hold;
         float crossed=release+RoadCrossing;
-        float past=Crosswalk+direction*22f;
+        float past=Crosswalk+direction*31f;
         if(minute<crossed)return Approach(hold,past,(minute-release)/RoadCrossing,true,false);
-        return Approach(past,direction*Portal,(minute-crossed)/(start+Cycle-crossed),false,false);
+        float farSide=start+102;
+        return Approach(past,direction*Portal,(minute-crossed)/(farSide-crossed),false,false);
     }
 
     static float FollowPosition(int line,float minute,float offset,Follower follower,bool bus)
@@ -190,6 +216,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         state=FindAnyObjectByType<CampusFloors>()?.GameState;
         var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         signals=CampusStreet.Build(transform,ink,CampusStops,stops);
+        CacheCarAppearances(ink);
         for(int i=0;i<fleet.Length;i++){
             int line=i%4;
             bool tram=IsTram(line);
@@ -213,21 +240,51 @@ internal sealed class CampusTraffic : MonoBehaviour
         return leaf.Build(hull,"Створка двери",ink,Vector3.zero);
     }
 
+    void CacheCarAppearances(Material ink)
+    {
+        carAppearances=new CarAppearance[CampusRoadVehicles.Designs.Length];
+        var library=new GameObject("Варианты городских машин");
+        library.transform.SetParent(transform,false);
+        library.SetActive(false);
+        for(int i=0;i<carAppearances.Length;i++){
+            var model=CampusRoadVehicles.Build(i,library.transform,ink);
+            carAppearances[i]=new CarAppearance(model);
+        }
+        Destroy(library);
+    }
+
     Follower[] BuildConvoy(int index,Quaternion rotation,Material ink)
     {
-        var composition=RoadConvoys[index];
-        var convoy=new Follower[composition.Length];
-        float setback=0,lengthAhead=BusLength;
+        var convoy=new Follower[CarsPerConvoy];
+        float setback=(BusLength-MaximumCarLength)*.5f,lag=0;
         for(int i=0;i<convoy.Length;i++){
-            int kind=composition[i];
-            float length=CampusRoadVehicles.Designs[kind].Length;
-            setback+=((lengthAhead+length)*.5f+BumperGap)*Axis.z;
-            var hull=CampusRoadVehicles.Build(kind,transform,ink);
+            int seed=3701+index*6163+i*721;
+            setback+=(MaximumCarLength+.79f+Variation(seed)*.55f)*Axis.z;
+            lag+=Mathf.Lerp(.29f,MaxHeadway,Variation(seed+413));
+            var obj=new GameObject("Машина в городском потоке"){layer=gameObject.layer};
+            var hull=obj.transform;
+            hull.SetParent(transform,false);
             hull.localRotation=rotation;
-            convoy[i]=new Follower(hull,FollowingDelay*(i+1),setback);
-            lengthAhead=length;
+            var silhouette=obj.AddComponent<MeshFilter>();
+            obj.AddComponent<MeshRenderer>().sharedMaterial=ink;
+            var glow=new GameObject("Фары и габариты"){layer=gameObject.layer};
+            glow.transform.SetParent(hull,false);
+            var lights=glow.AddComponent<MeshFilter>();
+            glow.AddComponent<MeshRenderer>().sharedMaterial=carAppearances[0].lighting;
+            convoy[i]=new Follower{hull=hull,silhouette=silhouette,lights=lights,lag=lag,setback=setback,seed=seed};
         }
         return convoy;
+    }
+
+    void PickAppearance(Follower car,int trip)
+    {
+        if(car.trip==trip)return;
+        car.trip=trip;
+        int kind=CityTrafficWeights[(int)(Mix(car.seed+trip*11717)%CityTrafficWeights.Length)];
+        var design=carAppearances[kind];
+        car.hull.name=design.name;
+        car.silhouette.sharedMesh=design.silhouette;
+        car.lights.sharedMesh=design.lights;
     }
 
     static CampusPropMesh Carriage(bool tram,int variant)
@@ -343,8 +400,13 @@ internal sealed class CampusTraffic : MonoBehaviour
             if(switchRoutes)vehicle.hull.gameObject.SetActive(inService);
             float offset=i>=4?60f:0;
             float phase=Mathf.Repeat(minute-Arrival[line]+offset,Cycle);
-            foreach(var follower in vehicle.followers)
-                follower.hull.localPosition=Road(FollowPosition(line,minute,offset,follower,inService),Lanes[line],VehicleGround);
+            float absoluteMinute=(float)CampusClock.CampusMinutes;
+            int trip=Mathf.FloorToInt((absoluteMinute-Arrival[line]+offset)/Cycle);
+            foreach(var follower in vehicle.followers){
+                float followerZ=FollowPosition(line,minute,offset,follower,inService);
+                if(follower.trip==int.MinValue || Mathf.Abs(followerZ)>87)PickAppearance(follower,trip);
+                follower.hull.localPosition=Road(followerZ,Lanes[line],VehicleGround);
+            }
             if(!inService)continue;
             float z=Sample(line,phase,minute,out float open);
             vehicle.hull.localPosition=Road(z,Lanes[line],VehicleGround);

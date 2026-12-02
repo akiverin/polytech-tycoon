@@ -9,6 +9,8 @@ internal sealed class CampusCommute : MonoBehaviour
     static readonly Vector3 Promenade=CampusTravelArt.PromenadeJoin;
     static readonly Vector3 WestGate=new Vector3(-13f,.13f,-4.7f);
     static readonly Vector3 Threshold=new Vector3(-.72f,.51f,1.93f);
+    static CampusFootpath publicApproach;
+    static readonly CampusFootpath[] leisurePaths=new CampusFootpath[5];
     static CampusCommute instance;
     CampusWorld world;
     CampusLife crowd;
@@ -73,7 +75,12 @@ internal sealed class CampusCommute : MonoBehaviour
                     visible=PlaceRider(rider,leisure,LeisureCaption(venue.Value),walking);
                 }else if(Sample(line,sequence,entry,publicRoute,gear,departure,out var spot,out string activity,out bool waits,out bool onboard,out bool cycling)){
                     rider.SetRide(waits || onboard || !cycling || CampusClock.Raining?CampusRide.OnFoot:gear);
-                    if(!onboard)visible=PlaceRider(rider,spot,activity,!waits);
+                    if(!onboard){
+                        if(morning){
+                            Step(rider,ArrivalLane(spot,i),activity,world.Cam,!waits);
+                            FitDoorway(rider,spot.y);visible=true;
+                        }else visible=PlaceRider(rider,spot,activity,!waits);
+                    }
                 }
                 // The original save ledger assigns its first 16 flags to students and the next flags to staff.
                 if(i<16)LogPassenger(i,line,sequence,entry,publicRoute,gear,minute,departure);
@@ -89,6 +96,14 @@ internal sealed class CampusCommute : MonoBehaviour
             int line=1+i%3,person=EmployeeQueue(CampusJob.Cleaner,3+i%2);
             LogPassenger(24+i,line,person,EmployeeEntry(person),CampusTraffic.Runs(tier,line),CampusRide.OnFoot,minute);
         }
+    }
+
+    static Vector3 ArrivalLane(Vector3 position,int rider)
+    {
+        float capacity=Mathf.InverseLerp(-6.3f,-3.3f,position.z)*
+            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.75f,2.4f,Mathf.Abs(position.x+.72f))));
+        int slot=(rider%AcademicState.GroupSize+2*(rider/AcademicState.GroupSize))%6;
+        return position+Vector3.right*((slot-2.5f)*.34f*capacity);
     }
 
     internal static bool IsEntranceApproach(Vector2 point)=>point.x>-8.5f && point.x<8.5f && point.y>-7.3f && point.y<2.1f;
@@ -184,7 +199,7 @@ internal sealed class CampusCommute : MonoBehaviour
 
     readonly struct WalkToStop
     {
-        internal readonly Vector3 curb, island, sidewalk, approach;
+        internal readonly Vector3 curb, island, sidewalk;
         internal readonly float leave, reachCrossing, enterCrossing, exitCrossing, platform, doorTime;
         internal readonly int pickup;
 
@@ -194,7 +209,6 @@ internal sealed class CampusCommute : MonoBehaviour
             curb=CampusTraffic.StopPoint(morning,cohort);
             island=CampusTraffic.CrossingPoint(morning,cohort);
             sidewalk=CampusTraffic.PathPoint(CampusTraffic.Crosswalk);
-            approach=CampusTraffic.WalkPoint(morning,cohort);
             float across=Vector3.Distance(island,sidewalk);
             float crossingMinutes=across/PlatformPace;
             float approachMinutes=Vector3.Distance(curb,island)/PlatformPace;
@@ -249,8 +263,7 @@ internal sealed class CampusCommute : MonoBehaviour
                 activity="Переходит улицу";
             }else{
                 float t=Mathf.InverseLerp(walk.exitCrossing, morningEntry,now);
-                sample=Route(t,walk.sidewalk+lineOffset,walk.approach,WestGate,Promenade,Entrance,Threshold);
-                sample.x+=Mathf.Sin(t*Mathf.PI)*(person%5-2)*.21f;
+                sample=StopToEntrance(t,walk.sidewalk+lineOffset,(person%4-1.5f)*.23f);
                 activity="Идёт с остановки в университет";
             }
             return true;
@@ -258,8 +271,7 @@ internal sealed class CampusCommute : MonoBehaviour
 
         if(now<walk.reachCrossing){
             float t=Mathf.InverseLerp(walk.leave,walk.reachCrossing,now);
-            sample=Route(t,Threshold,Entrance,Promenade,WestGate,walk.approach,walk.sidewalk+queueOffset);
-            sample.x+=Mathf.Sin(t*Mathf.PI)*(person%5-2)*.21f;
+            sample=StopToEntrance(1-t,walk.sidewalk+queueOffset,(person%4-1.5f)*.23f);
             waiting=now<walk.leave;activity="Идёт к остановке";
         }else if(now<walk.enterCrossing){
             sample=CrossingQueue(now,walk.enterCrossing,walk.sidewalk,queueOffset,lineOffset);
@@ -308,12 +320,44 @@ internal sealed class CampusCommute : MonoBehaviour
 
     CampusVenue? EveningVenue(int person,int group)
     {
-        if(CampusClock.Raining)return state.VenueTier(CampusVenue.Park)>0?CampusVenue.Park:null;
-        CampusVenue shore=(person+group)%2==0?CampusVenue.Marina:CampusVenue.Fishing;
-        if(state.VenueTier(shore)>0)return shore;
-        if(state.VenueTier(CampusVenue.Marina)>0)return CampusVenue.Marina;
-        if(state.VenueTier(CampusVenue.Court)>0)return CampusVenue.Court;
-        return state.VenueTier(CampusVenue.Park)>0?CampusVenue.Park:null;
+        int rotate=(person+group*2+CampusClock.DayIndex)%5;
+        for(int i=0;i<5;i++){
+            var venue=(CampusVenue)((rotate+i)%5);
+            if(state.VenueTier(venue)>0 && (!CampusClock.Raining || venue==CampusVenue.Park || venue==CampusVenue.Circuit))
+                return venue;
+        }
+        return null;
+    }
+
+    static CampusFootpath LeisurePath(CampusVenue venue)
+    {
+        int index=(int)venue;
+        if(leisurePaths[index]!=null)return leisurePaths[index];
+        Vector3[] destination=venue switch{
+            CampusVenue.Marina=>CampusLakeside.ToMarina,
+            CampusVenue.Fishing=>CampusLakeside.ToFishing,
+            CampusVenue.Court=>CampusLakeside.ToCourt,
+            CampusVenue.Park=>CampusLakeside.ToPark,
+            _=>CampusLakeside.ToCircuit
+        };
+        var route=new Vector3[destination.Length+3];
+        route[0]=Threshold;route[1]=Entrance;route[2]=new Vector3(-.72f,.151f,-3.57f);
+        destination.CopyTo(route,3);
+        return leisurePaths[index]=new CampusFootpath(route);
+    }
+
+    static Vector3 StopToEntrance(float progress,Vector3 start,float lane)
+    {
+        if(publicApproach==null){
+            var road=CampusLakeside.WestGate;
+            var route=new Vector3[road.Length+3];
+            road.CopyTo(route,0);
+            route[^3]=new Vector3(-.72f,.151f,-3.57f);
+            route[^2]=Entrance;route[^1]=Threshold;
+            publicApproach=new CampusFootpath(route);
+        }
+        var walking=publicApproach.At(publicApproach.Length*progress,lane*Mathf.Sin(progress*Mathf.PI));
+        return walking+(start-publicApproach.At(0))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(progress*8)));
     }
 
     static bool SampleLeisure(CampusVenue venue,int person,float start,float end,out Vector3 spot,out bool moving)
@@ -321,30 +365,12 @@ internal sealed class CampusCommute : MonoBehaviour
         float now=Minute;
         spot=Entrance;moving=false;
         if(now<start || now>=end)return false;
-        bool shore=venue==CampusVenue.Marina || venue==CampusVenue.Fishing;
-        float side=(person%3-1)*.52f;
-        Vector3 destination=venue switch {
-            CampusVenue.Marina=>new Vector3(3.58f+side,.16f,-7.25f),
-            CampusVenue.Fishing=>new Vector3(22.7f+side,.16f,-5.48f),
-            CampusVenue.Court=>new Vector3(6.1f+side,.15f,24.36f),
-            _=>new Vector3(23f+side,.15f,29.3f)
-        };
-        float trip=venue==CampusVenue.Marina?9f:15f;
-        float amount=Mathf.Clamp01(Mathf.Min(now-start,end-now)/trip);
-        moving=amount<.999f;
-        if(shore){
-            var mainGate=new Vector3(-.72f,.14f,-6.78f);
-            var along=new Vector3(destination.x,.16f,-6.90f);
-            spot=Route(amount,Threshold,Entrance,Promenade,mainGate,along,destination);
-        }else{
-            var sidePath=new Vector3(14.86f,.15f,-5.40f);
-            if(venue==CampusVenue.Court)
-                spot=Route(amount,Threshold,Entrance,sidePath,new Vector3(14.86f,.15f,22.85f),
-                    new Vector3(6.1f,.15f,22.85f),destination);
-            else
-                spot=Route(amount,Threshold,Entrance,sidePath,new Vector3(14.86f,.15f,11.86f),
-                    new Vector3(17.25f,.15f,11.86f),destination);
-        }
+        var path=LeisurePath(venue);
+        float trip=Mathf.Min((end-start)*.42f,Mathf.Max(6f,path.Length/2.5f));
+        float distance=path.Length*Mathf.Clamp01(Mathf.Min(now-start,end-now)/trip);
+        moving=distance<path.Length-.015f;
+        float lane=(person%4-1.5f)*.37f*Mathf.Min(1,distance/2.3f);
+        spot=path.At(distance,lane);
         return true;
     }
 
@@ -352,6 +378,7 @@ internal sealed class CampusCommute : MonoBehaviour
         CampusVenue.Marina=>"Проводит вечер в яхт-клубе",
         CampusVenue.Fishing=>"Остался на рыбалку после пары",
         CampusVenue.Court=>"Остался поиграть после пары",
+        CampusVenue.Circuit=>"Смотрит заезд после пары",
         _=>"Гуляет в парке после пары"
     };
 
@@ -367,14 +394,4 @@ internal sealed class CampusCommute : MonoBehaviour
         return t<sillAt?Vector3.Lerp(start,sill,t/sillAt):Vector3.Lerp(sill,end,(t-sillAt)/(1-sillAt));
     }
 
-    static Vector3 Route(float progress,Vector3 a,Vector3 b,Vector3 c,Vector3 d,Vector3 e,Vector3 f)
-    {
-        float ab=Vector3.Distance(a,b),bc=Vector3.Distance(b,c),cd=Vector3.Distance(c,d),de=Vector3.Distance(d,e);
-        float ef=Vector3.Distance(e,f),left=progress*(ab+bc+cd+de+ef);
-        if(left<=ab)return Vector3.MoveTowards(a,b,left);left-=ab;
-        if(left<=bc)return Vector3.MoveTowards(b,c,left);left-=bc;
-        if(left<=cd)return Vector3.MoveTowards(c,d,left);left-=cd;
-        if(left<=de)return Vector3.MoveTowards(d,e,left);left-=de;
-        return Vector3.MoveTowards(e,f,left);
-    }
 }

@@ -3,246 +3,288 @@ using UnityEngine;
 
 public sealed class CampusLife : MonoBehaviour
 {
-    static readonly Vector2[] Promenade={
-        V(-16.5f,2.68f),V(-15,2.7f),V(-13,4.7f),V(-8,5.25f),V(-4,5.6f),V(-.72f,5.3f),
-        V(2,5.08f),V(5,4.8f),V(13,3.8f),V(20,3.7f),V(33,2.7f),V(42,1.66f)
-    };
-    static Vector2 V(float x,float z)=>new Vector2(x,-z);
-    const int FirstArrival=510;
-    const float PatioGap=.42f,RollingGap=.68f;
-    enum Activity { Walk, Stand, ApproachSeat, Sit, LeaveSeat }
-    sealed class Visitor {
-        public CampusActor actor;
-        public Transform shadow;
-        public Vector2 position,resume;
-        public int number,target,step,chair=-1;
-        public float speed,phase,timer,lane;
-        public Activity state;
-        public bool student,indoors,atEntrance,leisure;
+    const int StudentCount=18;
+    const float WalkGap=.46f,RollingGap=.77f;
+    enum Activity { Walk, JoiningPath, Bench, WaitingAtProject }
+    sealed class Visitor
+    {
+        internal CampusActor actor;
+        internal Transform shadow;
+        internal CampusFootpath path;
+        internal CampusVenue? venue;
+        internal Vector3 position;
+        internal float distance, speed, lane, pause, nextVisit;
+        internal int direction,chair=-1,number,visit;
+        internal Activity activity;
     }
-    CampusFloors school;
-    CampusCommute commute;
-    static readonly Vector2 DoorApproach=Ground(CampusTravelArt.PromenadeJoin);
-    static Vector2 TravelDoor(bool entering)=>V(-.72f+(entering?-.25f:.25f),-1.93f);
     readonly List<Visitor> visitors=new();
-    readonly bool[] occupied=new bool[CampusBenches.Count];
-    static Vector2 Ground(Vector3 p)=>new Vector2(p.x,p.z);
-    static Vector3 Point(Vector2 p,float y)=>new Vector3(p.x,y,p.y);
+    CampusCommute commute;
+    CampusFloors school;
+    Mesh shadowShape;
+    Material shadowInk;
+    bool[] occupied;
+    CampusFootpath shore,stroll;
+    float junction;
+
     void Start()
     {
         school=FindAnyObjectByType<CampusFloors>();
         commute=GetComponent<CampusCommute>();
-        var shadowShape=FootShadow();
-        var shadowInk=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
+        gameObject.AddComponent<CampusPublicWalkers>();
+        shore=CampusOutdoorRoutes.Shore;
+        stroll=CampusOutdoorRoutes.Stroll;
+        junction=shore.Nearest(CampusTravelArt.PromenadeJoin);
+        occupied=new bool[CampusBenches.Count];
+        shadowShape=FootShadow();
+        shadowInk=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         shadowInk.SetInt("_Src",5);shadowInk.SetInt("_Dst",10);shadowInk.SetInt("_Write",0);shadowInk.renderQueue=2991;
+
         var random=new System.Random(763);
-        float R()=>(float)random.NextDouble();
-        int groups=school?school.GameState.StudyGroups:0;
-        float minute=CampusCommute.Minute;
-        for(int i=0;i<35;i++){
-            bool student=i>=5;
-            var path=Promenade;
-            int a=random.Next(path.Length-1);
-            var pos=Vector2.Lerp(path[a],path[a+1],R());
-            var v=new Visitor{step=i%2==0?-1:1,speed=.79f+R()*.34f,lane=.34f+R()*.025f,
-                phase=R()*13,student=student,number=i-5,leisure=i%5==0};
-            float height=1.38f+R()*.23f;
-            if(student){
-                for(int attempt=0;attempt<24;attempt++){
-                    a=random.Next(path.Length-1);
-                    Vector2 forward=(path[a+1]-path[a]).normalized*v.step;
-                    pos=Vector2.Lerp(path[a],path[a+1],R())+new Vector2(-forward.y,forward.x)*v.lane;
-                    if(CanAdvance(v,pos,pos,true))break;
-                }
+        float RandomUnit()=>(float)random.NextDouble();
+        for(int i=0;i<StudentCount;i++){
+            var visitor=new Visitor
+            {
+                number=i,path=shore,direction=i%2==0?1:-1,speed=.78f+RandomUnit()*.26f,
+                lane=.42f+RandomUnit()*.17f,nextVisit=10+i*2.7f,
+                distance=shore.Length*(i+.54f)/StudentCount
+            };
+            if(i%2==1 && i<11){
+                visitor.venue=(CampusVenue)((i/2)%5);
+                var alternative=CampusOutdoorRoutes.To(visitor.venue.Value);
+                if(CanVisit(visitor.venue.Value)){
+                    visitor.path=alternative;
+                    visitor.distance=alternative.Length*(.40f+(i%3)*.17f);
+                }else visitor.venue=null;
             }
-            v.target=v.step==1?a+1:a;
-            if(i<5){
-                v.state=Activity.Sit;v.chair=i;occupied[i]=true;pos=Ground(CampusBenches.Seat(i));v.step=1;
-                v.target=Nearest(Promenade,pos);v.resume=Promenade[v.target];v.timer=4+i*2.7f;
-            }else if(i%6==0){v.state=Activity.Stand;v.timer=1+R()*3.5f;}
-            v.actor=CampusSprites.Student(transform,i%CampusSprites.LookCount,Point(pos,.11f),height);
-            v.actor.IsStudent=student;
-            var shadow=new GameObject("Тень");shadow.transform.SetParent(transform,false);shadow.layer=gameObject.layer;
+            if(i>=11 && i<16){
+                visitor.path=stroll;
+                visitor.distance=stroll.Length*(i-10)/6;
+            }
+            visitor.position=visitor.path.At(visitor.distance,visitor.direction*visitor.lane);
+            if(i<3 && i<occupied.Length){
+                occupied[i]=true;visitor.chair=i;visitor.position=CampusBenches.Seat(i);
+                visitor.distance=shore.Nearest(visitor.position);
+                visitor.activity=Activity.Bench;visitor.pause=7f+i*2.8f;
+            }
+            visitor.actor=CampusSprites.Student(transform,(i*7+11)%CampusSprites.LookCount,
+                visitor.position,1.34f+RandomUnit()*.20f);
+            visitor.actor.Profile=100+i;
+            var shadow=new GameObject("Тень прохожего кампуса"){layer=gameObject.layer};
+            shadow.transform.SetParent(transform,false);
             shadow.AddComponent<MeshFilter>().sharedMesh=shadowShape;
-            shadow.AddComponent<MeshRenderer>().sharedMaterial=shadowInk;v.shadow=shadow.transform;
-            v.position=pos;
-            if(student && minute>=539 && Classbound(v,minute,groups)){
-                v.indoors=true;
-                v.position=TravelDoor(false);
-                v.actor.transform.position=Point(v.position,.5f);
-                v.actor.gameObject.SetActive(false);shadow.SetActive(false);
-            }
-            visitors.Add(v);
+            shadow.AddComponent<MeshRenderer>().sharedMaterial=shadowInk;
+            visitor.shadow=shadow.transform;
+            visitor.shadow.position=Contact(visitor.position);
+            visitors.Add(visitor);
         }
     }
-    static Mesh FootShadow(){
+
+    void OnDestroy()
+    {
+        if(shadowInk)Destroy(shadowInk);
+        if(shadowShape)Destroy(shadowShape);
+    }
+
+    static Vector2 Ground(Vector3 p)=>new(p.x,p.z);
+    static Vector3 Contact(Vector3 p)=>new(p.x,.116f,p.z);
+
+    static Mesh FootShadow()
+    {
         const int n=12;
-        var pos=new Vector3[n+1];var colors=new Color32[n+1];var idx=new int[n*3];
-        colors[0]=new Color32(56,50,43,118);
+        var points=new Vector3[n+1];var ink=new Color32[n+1];var triangles=new int[n*3];
+        ink[0]=new Color32(56,50,43,118);
         for(int i=0;i<n;i++){
             float a=2*Mathf.PI*i/n;
-            pos[i+1]=new Vector3(.10f+Mathf.Cos(a)*.32f,0,.05f+Mathf.Sin(a)*.16f);
-            colors[i+1]=new Color32(70,65,57,38);
-            idx[i*3]=0;idx[i*3+1]=i+1;idx[i*3+2]=1+(i+1)%n;
+            points[i+1]=new Vector3(.10f+Mathf.Cos(a)*.32f,0,.05f+Mathf.Sin(a)*.16f);
+            ink[i+1]=new Color32(70,65,57,38);
+            triangles[i*3+1]=i+1;triangles[i*3+2]=1+(i+1)%n;
         }
-        var mesh=new Mesh{name="Тень студента"};mesh.vertices=pos;mesh.colors32=colors;mesh.triangles=idx;return mesh;
-    }
-    static int Nearest(Vector2[] path,Vector2 pos){
-        int best=0;for(int i=1;i<path.Length;i++)if((path[i]-pos).sqrMagnitude<(path[best]-pos).sqrMagnitude)best=i;return best;
-    }
-    static float Dismissal(Visitor visitor,int groups)
-    {
-        int group=visitor.number/AcademicState.GroupSize%Mathf.Max(1,groups);
-        return AcademicState.GroupEndMinute(group)+2.4f+visitor.number%AcademicState.GroupSize*.55f;
+        var mesh=new Mesh{name="Тень студента"};
+        mesh.vertices=points;mesh.colors32=ink;mesh.triangles=triangles;
+        mesh.UploadMeshData(true);
+        return mesh;
     }
 
-    static bool Classbound(Visitor visitor,float minute,int groups)=>
-        groups>0 && minute>=FirstArrival+visitor.number*.28f && minute<Dismissal(visitor,groups);
+    bool CanVisit(CampusVenue venue)
+        =>school && school.GameState.VenueTier(venue)>0 &&
+            (!CampusClock.Raining || venue==CampusVenue.Park || venue==CampusVenue.Circuit);
 
-    bool CanAdvance(Visitor visitor,Vector2 from,Vector2 next,bool placement=false,bool rolling=false)
+    static string VisitActivity(CampusVenue venue)=>venue switch{
+        CampusVenue.Park=>"Гуляет в прогулочном парке",
+        CampusVenue.Court=>"Ждёт начала игры на спортплощадке",
+        CampusVenue.Fishing=>"Обсуждает улов с рыболовами",
+        CampusVenue.Marina=>"Выбирает маршрут в яхт-клубе",
+        _=>"Наблюдает за испытаниями на полигоне"
+    };
+
+    bool TryProject(Visitor visitor)
     {
-        Vector2 direction=(next-from).normalized;
-        bool entrance=CampusCommute.IsEntranceApproach(next);
-        float entranceGap=CampusCommute.ForecourtGap;
-        if(entrance && commute && commute.CrowdAhead(visitor.actor,from,next,entranceGap,placement))return false;
-        foreach(var other in visitors){
-            if(other==visitor || other.indoors)continue;
-            Vector2 ahead=other.position-from;
-            float lateral=Mathf.Abs(ahead.x*direction.y-ahead.y*direction.x);
-            float minimum=placement?RollingGap:lateral>.32f?.31f:rolling?RollingGap:PatioGap;
-            if(entrance)minimum=Mathf.Max(minimum,entranceGap);
-            if(CampusCommute.BlocksStep(other.position,from,next,minimum,placement))return false;
+        if(Time.time<visitor.nextVisit || Mathf.Abs(visitor.distance-junction)>.70f)return false;
+        int choice=(visitor.number+visitor.visit++)%5;
+        visitor.nextVisit=Time.time+34+visitor.number%5*5;
+        for(int offset=0;offset<5;offset++){
+            var destination=(CampusVenue)((choice+offset)%5);
+            if(!CanVisit(destination))continue;
+            bool reserved=false;
+            foreach(var other in visitors)
+                if(other!=visitor && other.venue==destination){reserved=true;break;}
+            if(reserved)continue;
+            visitor.venue=destination;
+            visitor.path=CampusOutdoorRoutes.To(destination);
+            visitor.distance=0;
+            visitor.direction=1;
+            visitor.activity=Activity.JoiningPath;
+            return true;
         }
-        return true;
-    }
-
-    internal bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining)
-    {
-        foreach(var visitor in visitors)
-            if(!visitor.indoors && CampusCommute.BlocksStep(visitor.position,from,next,gap,joining))return true;
         return false;
     }
 
-    Vector2 NextEntranceStep(Vector2 from)
+    bool CanAdvance(Visitor visitor,Vector3 position,float gap)
     {
-        const int junction=5;
-        if(from.x<DoorApproach.x-.22f){
-            for(int i=0;i<junction;i++){
-                if(Promenade[i].x>from.x+.18f)return Promenade[i]+Vector2.up*.20f;
-            }
-        }else if(from.x>DoorApproach.x+.22f){
-            for(int i=Promenade.Length-1;i>junction;i--){
-                if(Promenade[i].x<from.x-.18f)return Promenade[i]+Vector2.down*.20f;
-            }
-        }
-        return DoorApproach+Vector2.left*.25f;
+        var before=Ground(visitor.position);var next=Ground(position);
+        if(commute && commute.CrowdAhead(visitor.actor,before,next,gap,false))return false;
+        return !CrowdAhead(before,next,gap,false,visitor);
     }
 
-    bool VisitUniversity(Visitor visitor,float minute,float dt,Camera camera,int groups)
+    internal bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining,CampusActor except=null)
+        =>CrowdAhead(from,next,gap,joining,except,null);
+
+    bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining,Visitor except)
+        =>CrowdAhead(from,next,gap,joining,null,except);
+
+    bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining,CampusActor except,Visitor ignore)
     {
-        if(!visitor.student)return false;
-        bool classbound=Classbound(visitor,minute,groups);
-        if(visitor.indoors){
-            // Commuting students have their own route actors. The ambient crowd
-            // represents only the classmates who stay to use the outdoor campus.
-            if(classbound || !visitor.leisure || minute<Dismissal(visitor,groups))return true;
-            var threshold=TravelDoor(false);
-            if(!CanAdvance(visitor,threshold,threshold,true))return true;
-            visitor.indoors=false;visitor.atEntrance=true;
-            visitor.position=threshold;
-            visitor.actor.transform.position=Point(threshold,.51f);
-            visitor.actor.gameObject.SetActive(true);visitor.shadow.gameObject.SetActive(true);
-        }else if(!classbound && !visitor.atEntrance)return false;
-        visitor.actor.SetRide(CampusRide.OnFoot);
-        if(visitor.chair>=0){
-            occupied[visitor.chair]=false;
-            visitor.chair=-1;
-            visitor.state=Activity.Walk;
-        }
-        var old=visitor.position;
-        var junction=DoorApproach+Vector2.right*(classbound?-.25f:.25f);
-        bool nearDoor=(old-junction).sqrMagnitude<.016f;
-        if(classbound && nearDoor)visitor.atEntrance=true;
-        var goal=classbound?(visitor.atEntrance?TravelDoor(true):NextEntranceStep(old)):junction;
-        const float speed=2.45f;
-        var next=Vector2.MoveTowards(old,goal,dt*speed);
-        bool walking=CanAdvance(visitor,old,next);
-        if(!walking)next=old;
-        float stepHeight=.11f+Mathf.InverseLerp(-.41f,1.93f,next.y)*.40f;
-        CampusCommute.Step(visitor.actor,Point(next,stepHeight),classbound?"Идёт на занятие":"Выходит из корпуса",camera,walking);
-        visitor.position=next;
-        visitor.shadow.position=Point(next,.145f);
-        if((next-goal).sqrMagnitude>.0005f)return true;
-        if(classbound && visitor.atEntrance){
-            visitor.indoors=true;visitor.atEntrance=false;
-            visitor.actor.gameObject.SetActive(false);visitor.shadow.gameObject.SetActive(false);
-        }else if(!classbound){
-            visitor.atEntrance=false;
-            visitor.target=Mathf.Clamp(Nearest(Promenade,next)+visitor.step,0,Promenade.Length-1);
-            visitor.state=Activity.Walk;
-        }
-        return true;
+        foreach(var visitor in visitors)
+            if(visitor!=ignore && visitor.actor!=except && CampusCommute.BlocksStep(Ground(visitor.position),from,next,gap,joining))return true;
+        return false;
     }
+
     void Update()
     {
-        var cam=CampusWorld.ActiveCamera;if(!cam)return;
-        float dt=Mathf.Min(Time.deltaTime,.12f);
-        float minute=CampusCommute.Minute;
-        bool dry=!CampusClock.Raining;
-        int groups=school?school.GameState.StudyGroups:0;
-        foreach(var v in visitors){
-            if(VisitUniversity(v,minute,dt,cam,groups))continue;
-            v.actor.Activity=v.state==Activity.Sit?"Читаю на набережной":v.state==Activity.Stand?"Встречаю друзей":"Гуляю по кампусу";
-            Vector2 pos=v.position;
-            v.phase+=dt;int frame=(int)(v.phase*7.7f);
-            if(v.state==Activity.Stand||v.state==Activity.Sit){
-                v.actor.SetRide(CampusRide.OnFoot);
-                bool sitting=v.state==Activity.Sit;
-                v.actor.transform.position=sitting?CampusBenches.Seat(v.chair):Point(pos,.11f);
-                v.position=Ground(v.actor.transform.position);v.shadow.position=Point(v.position,.145f);
-                if(sitting)v.actor.SetSeated(false,(int)(v.phase*1.35f),CampusBenches.Facing(v.chair));
-                else v.actor.SetPose(4,(int)(v.phase*1.75f));
-                if((v.timer-=dt)<=0){v.state=sitting?Activity.LeaveSeat:Activity.Walk;if(sitting)occupied[v.chair]=false;}
-                continue;
+        var camera=CampusWorld.ActiveCamera;
+        if(!camera || (camera.cullingMask & (1<<8))==0)return;
+        float dt=Mathf.Min(Time.deltaTime,.10f);
+        foreach(var visitor in visitors){
+            switch(visitor.activity){
+                case Activity.Bench:
+                    visitor.actor.SetRide(CampusRide.OnFoot);
+                    visitor.actor.SetSeated(false,(int)(Time.time*1.35f),CampusBenches.Facing(visitor.chair));
+                    visitor.actor.Activity="Читает на скамейке";
+                    if((visitor.pause-=dt)<=0){
+                        occupied[visitor.chair]=false;
+                        visitor.activity=Activity.JoiningPath;
+                    }
+                    break;
+                case Activity.JoiningPath:
+                    JoinPath(visitor,dt,camera);
+                    break;
+                case Activity.WaitingAtProject:
+                    UpdateProject(visitor,dt,camera);
+                    break;
+                default:
+                    Roam(visitor,dt,camera);
+                    break;
             }
-            Vector2 dest;
-            if(v.state==Activity.ApproachSeat)dest=Ground(CampusBenches.Seat(v.chair));
-            else if(v.state==Activity.LeaveSeat)dest=v.resume;
-            else{
-                Vector2 previous=Promenade[Mathf.Clamp(v.target-v.step,0,Promenade.Length-1)];
-                Vector2 following=Promenade[Mathf.Clamp(v.target+v.step,0,Promenade.Length-1)];
-                Vector2 dir=(following-previous).normalized;
-                dest=Promenade[v.target]+new Vector2(-dir.y,dir.x)*v.lane;
-            }
-            var direction=(dest-pos).normalized;
-            CampusRide ride=v.state==Activity.Walk && dry?
-                CampusTravelArt.RideFor(v.actor.Look,CampusClock.DayIndex):CampusRide.OnFoot;
-            v.actor.SetRide(ride);
-            v.actor.Activity=ride==CampusRide.Bicycle?"Едет на велосипеде":ride==CampusRide.Scooter?"Едет на самокате":v.actor.Activity;
-            float pace=ride==CampusRide.Bicycle?1.86f:ride==CampusRide.Scooter?1.56f:1;
-            var next=Vector2.MoveTowards(pos,dest,dt*v.speed*pace);
-            bool rolling=ride!=CampusRide.OnFoot;
-            if(!CanAdvance(v,pos,next,rolling:rolling)){
-                if(!rolling)v.actor.SetPose(4,(int)(v.phase*1.75f));
-                continue;
-            }
-            v.actor.transform.position=Point(next,.11f);
-            v.position=next;v.shadow.position=Point(next,.145f);
-            Vector3 motion=Point(direction,0);
-            float across=Vector3.Dot(cam.transform.right,motion),up=Vector3.Dot(cam.transform.forward,motion);
-            int row=Mathf.Abs(across)>Mathf.Abs(up)?(across>0?3:1):(up>0?2:0);
-            v.actor.SetPose(row,frame);
-            if((next-dest).sqrMagnitude>.0002f)continue;
-            if(v.state==Activity.ApproachSeat){v.state=Activity.Sit;v.timer=5+Random.value*7;continue;}
-            if(v.state==Activity.LeaveSeat){v.state=Activity.Walk;v.chair=-1;continue;}
-            if(v.target==0||v.target==Promenade.Length-1)v.step=-v.step;
-            v.target+=v.step;
-            if(rolling)continue;
-            for(int j=0;j<occupied.Length;j++){
-                if(occupied[j]||(next-Ground(CampusBenches.Seat(j))).sqrMagnitude>4||Random.value>.35f)continue;
-                occupied[j]=true;v.chair=j;v.resume=next;v.state=Activity.ApproachSeat;break;
-            }
-            if(v.state==Activity.Walk && Random.value<.17f){v.state=Activity.Stand;v.timer=1.2f+Random.value*3.1f;}
+            visitor.shadow.position=Contact(visitor.position);
         }
+    }
+
+    void JoinPath(Visitor visitor,float dt,Camera camera)
+    {
+        var end=visitor.path.At(visitor.distance,visitor.direction*visitor.lane*(visitor.path==shore?1:.72f));
+        Vector3 next=Vector3.MoveTowards(visitor.position,end,dt*.85f);
+        if(CanAdvance(visitor,next,WalkGap))Move(visitor,next,"Идёт по набережной",camera,true);
+        if((visitor.position-end).sqrMagnitude<.002f){
+            visitor.chair=-1;
+            visitor.activity=Activity.Walk;
+        }
+    }
+
+    void UpdateProject(Visitor visitor,float dt,Camera camera)
+    {
+        CampusVenue venue=visitor.venue.Value;
+        if((visitor.pause-=dt)>0 && CanVisit(venue)){
+            visitor.actor.SetRide(CampusRide.OnFoot);
+            Move(visitor,visitor.position,VisitActivity(venue),camera,false);
+            return;
+        }
+        visitor.direction=-1;
+        visitor.activity=Activity.Walk;
+    }
+
+    void Roam(Visitor visitor,float dt,Camera camera)
+    {
+        bool onShore=visitor.path==shore;
+        if(onShore && TryProject(visitor))return;
+        bool atJunction=onShore && Mathf.Abs(visitor.distance-junction)<3;
+        CampusRide ride=onShore && !atJunction && !CampusClock.Raining?
+            CampusTravelArt.RideFor(visitor.actor.Look,CampusClock.DayIndex):CampusRide.OnFoot;
+        if(onShore && ride==CampusRide.OnFoot && TryBench(visitor,dt,camera))return;
+        visitor.actor.SetRide(ride);
+        float multiplier=ride==CampusRide.Bicycle?1.86f:ride==CampusRide.Scooter?1.56f:1;
+        float limit=visitor.path.Length;
+        float distance=Mathf.Clamp(visitor.distance+dt*visitor.speed*multiplier*visitor.direction,0,limit);
+        float lane=visitor.direction*visitor.lane*(onShore?1:.72f);
+        Vector3 target=visitor.path.At(distance,lane);
+        float gap=ride==CampusRide.OnFoot?WalkGap:RollingGap;
+        string activity=ride==CampusRide.Bicycle?"Едет по велодорожке":ride==CampusRide.Scooter?
+            "Едет на электросамокате":visitor.venue.HasValue?VisitActivity(visitor.venue.Value):
+            visitor.path==stroll?"Гуляет во дворе кампуса":"Гуляет по набережной";
+        if(!Advance(visitor,ref target,distance,lane,gap)){
+            Move(visitor,visitor.position,activity,camera,false);
+            return;
+        }
+        Move(visitor,target,activity,camera,true);
+        visitor.distance=distance;
+        if(distance>0 && distance<limit)return;
+        if(onShore){visitor.direction=-visitor.direction;return;}
+        if(visitor.path==stroll){visitor.distance=visitor.direction>0?0:limit;return;}
+        if(visitor.direction>0){
+            visitor.activity=Activity.WaitingAtProject;
+            visitor.pause=9+visitor.number%4*2;
+            return;
+        }
+        visitor.distance=junction;
+        visitor.direction=visitor.number%2==0?1:-1;
+        visitor.path=shore;
+        visitor.venue=null;
+        visitor.activity=Activity.JoiningPath;
+    }
+
+    bool Advance(Visitor visitor,ref Vector3 target,float distance,float lane,float gap)
+    {
+        if(CanAdvance(visitor,target,gap))return true;
+        // The extra paving width lets people pass a stationary walker at an intersection.
+        float outer=Mathf.Sign(lane)*Mathf.Min(.94f,Mathf.Abs(lane)+.33f);
+        Vector3 bypass=Vector3.MoveTowards(visitor.position,visitor.path.At(distance,outer),
+            Vector3.Distance(visitor.position,target));
+        if(!CanAdvance(visitor,bypass,gap))return false;
+        target=bypass;
+        return true;
+    }
+
+    bool TryBench(Visitor visitor,float dt,Camera camera)
+    {
+        if(visitor.chair<0 && Time.time>=visitor.nextVisit && (visitor.number+visitor.visit)%4==0){
+            for(int i=0;i<occupied.Length;i++){
+                var spot=CampusBenches.Seat(i);
+                if(occupied[i] || (Ground(spot)-Ground(visitor.position)).sqrMagnitude>1.45f)continue;
+                occupied[i]=true;visitor.chair=i;
+                visitor.nextVisit=Time.time+26;
+                break;
+            }
+        }
+        if(visitor.chair<0)return false;
+        var seat=CampusBenches.Seat(visitor.chair);
+        var next=Vector3.MoveTowards(visitor.position,seat,dt*1.05f);
+        if(CanAdvance(visitor,next,WalkGap))Move(visitor,next,"Идёт к скамейке",camera,true);
+        if((visitor.position-seat).sqrMagnitude<.002f){visitor.activity=Activity.Bench;visitor.pause=7f;}
+        return true;
+    }
+
+    static void Move(Visitor visitor,Vector3 position,string detail,Camera camera,bool walking)
+    {
+        visitor.position=position;
+        CampusCommute.Step(visitor.actor,position,detail,camera,walking);
     }
 }

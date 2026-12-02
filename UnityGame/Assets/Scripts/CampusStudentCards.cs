@@ -28,7 +28,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         bool hasBuilding=Physics.Raycast(ray,out var wall,cam.farClipPlane,1<<8);
         foreach(var actor in FindObjectsByType<CampusActor>())
         {
-            if(((1<<actor.gameObject.layer)&cam.cullingMask)==0)continue;
+            if(!actor.Selectable || ((1<<actor.gameObject.layer)&cam.cullingMask)==0)continue;
             if(room!=null){var local=Quaternion.Inverse(room.Rotation)*(actor.transform.position-room.Position);if(Mathf.Abs(local.x)>room.width*.5f || Mathf.Abs(local.z)>room.depth*.5f)continue;}
             var foot=cam.WorldToScreenPoint(actor.transform.position);
             float full=actor.transform.localScale.x*Screen.height/(2*cam.orthographicSize);
