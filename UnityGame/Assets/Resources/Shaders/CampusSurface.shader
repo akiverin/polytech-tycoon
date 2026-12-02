@@ -16,7 +16,17 @@ Shader "Campus/Pixel Surface" {
     }
     fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
       half3 shaded=CampusGrade(c.rgb,0);
-      if(_CampusFacade>.5){
+      if(_CampusFacade>1.5){
+        float wall=step(.49,abs(frac(i.world.z*.25)-.5));
+        float room=floor(i.world.y/1.09);
+        float bay=i.world.x+wall*i.world.z*.43;
+        half source=CampusWindowPower(bay,room+1.0)*_CampusAtmosphere.y;
+        half glass=saturate((c.b+c.g-c.r*1.77)*3.1+.08);
+        half3 hot=lerp(half3(1,.70,.39),half3(.98,.89,.64),frac(floor(bay*.7)*.618+room*.173));
+        half details=.58+dot(c.rgb,half3(.22,.62,.16))*.52;
+        shaded=lerp(shaded,saturate(hot*details+half3(.08,.063,.034)),glass*source*.98);
+      }
+      else if(_CampusFacade>.5){
         float y=floor((1-i.uv.y)*_MainTex_TexelSize.w);
         float pane=fmod(y+25,34);
         float roomY=floor(i.world.y/1.15);

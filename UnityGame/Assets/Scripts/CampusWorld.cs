@@ -186,14 +186,13 @@ public sealed class CampusWorld : MonoBehaviour
         float bw=Mathf.Min(508,w-16),bx=(w-bw)/2,by=h-58;
         CampusUI.Fill(new Rect(bx+1,by+3,bw,48),new Color(.06f,.10f,.15f,.24f),11);
         CampusUI.Fill(new Rect(bx,by,bw,48),CampusPalette.Navy,11);
-        float step=(bw-8)/5;
+        float step=(bw-8)/4;
         Rect Cell(int i)=>new Rect(bx+4+step*i,by+4,step,40);
         if(GUI.Button(new Rect(11,11,brand,46),GUIContent.none,GUIStyle.none))floors.ToggleRanking();
         if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,true)){Home();CampusSound.Play("tap");}
-        if(CampusPalette.Nav(Cell(1),CampusIcon.Sail,w<430?"Пруд":"Яхт-клуб",CampusPalette.Peach))marina.Open();
-        if(CampusPalette.Nav(Cell(2),CampusIcon.Lab,"Проекты",CampusPalette.Sun))projects.Open();
-        if(CampusPalette.Nav(Cell(3),CampusIcon.Staff,"Кадры",CampusPalette.Violet))floors.ToggleStaff();
-        if(CampusPalette.Nav(Cell(4),CampusIcon.Guide,w<430?"Справка":"Справочник",CampusPalette.Mint))floors.ToggleGuide();
+        if(CampusPalette.Nav(Cell(1),CampusIcon.Lab,"Проекты",CampusPalette.Sun))projects.Open();
+        if(CampusPalette.Nav(Cell(2),CampusIcon.Staff,"Ректорат",CampusPalette.Violet))floors.ToggleStaff();
+        if(CampusPalette.Nav(Cell(3),CampusIcon.Guide,w<430?"Справка":"Справочник",CampusPalette.Mint))floors.ToggleGuide();
         GUI.matrix=previousMatrix;
     }
 }

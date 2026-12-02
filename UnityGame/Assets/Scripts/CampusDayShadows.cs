@@ -77,6 +77,12 @@ public sealed class CampusDayShadows : MonoBehaviour
         var foyer=new Vector3(-.70f,.69f,.95f);
         Fan(new Vector3(-.70f,.61f,.72f),new Vector3(-.70f,.14f,-2.7f),Vector3.right,1.14f,1.68f,2,foyer);
         Fan(new Vector3(-.70f,.14f,-.5f),new Vector3(-.70f,.14f,-4.25f),Vector3.right,1.10f,1.84f,2,foyer);
+        // The lower workshop wing has its own windows on the park side.
+        foreach(float x in new[]{-10.0f,-6.2f,-1.7f,3.8f,6.6f}){
+            var sill=new Vector3(x,.66f,22.17f);
+            Fan(new Vector3(x,.137f,22.19f),new Vector3(x+.17f,.137f,25.9f),Vector3.right,.26f,.89f,0,sill);
+            Fan(sill,new Vector3(x+.17f,.137f,25.55f),Vector3.right,.245f,.76f,1,sill);
+        }
         windows=new Mesh{name="Свет из окон на площади"};
         windows.SetVertices(vertices);windows.SetUVs(0,uv);windows.SetUVs(1,windowsAndFloor);windows.SetTriangles(faces,0);
         windows.UploadMeshData(true);

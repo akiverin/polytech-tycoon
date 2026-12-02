@@ -7,7 +7,7 @@ public sealed class CampusLife : MonoBehaviour
     // The college cohort belongs to the floor simulation. These pedestrians include visitors.
     readonly Vector2[][] routes={
         new[]{V(-15,2.7f),V(-13,4.7f),V(-8,5.25f),V(-4,5.6f),V(2,5.08f),V(5,4.8f),V(13,3.8f),V(20,3.7f)},
-        new[]{V(-.7f,-.2f),V(-.7f,2),V(-.7f,5.2f),V(-4,5.6f),V(-8,5.3f),V(-13,4.7f),V(-15,2.7f),V(-21,2.05f)},
+        new[]{V(-.7f,-.2f),V(-.7f,2),V(-.7f,5.2f),V(-4,5.6f),V(-8,5.3f),V(-13,4.7f),V(-15,2.7f),V(-16.5f,2.68f)},
         new[]{V(-13.8f,3.8f),V(-14,-8),V(-15,-16),V(-16,-24),V(-11,-29),V(2,-31),V(14,-30)},
         new[]{V(5,4.8f),V(12,4),V(14,-3),V(13,-11),V(13,-23),V(14,-30),V(22,-33.5f)},
         new[]{V(-14,-8.7f),V(-7,-9),V(0,-9),V(8,-10.3f),V(13,-11)},
@@ -21,8 +21,7 @@ public sealed class CampusLife : MonoBehaviour
         public float speed,phase,timer,lane,height; public Activity state; public Vector2 resume;
     }
     readonly List<Visitor> visitors=new();
-    readonly Vector2[] benches={V(-8,5.8f),V(-1,5.8f),V(8,5.8f),V(16,5.8f),V(-16,5.8f)};
-    readonly bool[] occupied=new bool[5];
+    readonly bool[] occupied=new bool[CampusBenches.Count];
     static Vector2 Ground(Vector3 p)=>new Vector2(p.x,p.z);
     static Vector3 Point(Vector2 p,float y)=>new Vector3(p.x,y,p.y);
     void Start()
@@ -40,7 +39,7 @@ public sealed class CampusLife : MonoBehaviour
                 phase=R()*13,height=1.38f+R()*.23f};
             if(i%2==0){v.step=-1;v.target=a;}
             if(i<5){
-                v.state=Activity.Sit;v.chair=i;occupied[i]=true;pos=benches[i];v.route=routes[0];v.step=1;
+                v.state=Activity.Sit;v.chair=i;occupied[i]=true;pos=Ground(CampusBenches.Seat(i));v.route=routes[0];v.step=1;
                 v.target=Nearest(v.route,pos);v.resume=v.route[v.target];v.timer=4+i*2.7f;
             }else if(i%6==0){v.state=Activity.Stand;v.timer=1+R()*3.5f;}
             v.actor=CampusSprites.Student(transform,i%CampusSprites.LookCount,Point(pos,.11f),v.height);
@@ -75,14 +74,14 @@ public sealed class CampusLife : MonoBehaviour
             v.phase+=dt;int frame=(int)(v.phase*7.7f);
             if(v.state==Activity.Stand||v.state==Activity.Sit){
                 bool sitting=v.state==Activity.Sit;
-                v.actor.transform.position=Point(pos,sitting?.29f:.11f);
-                if(sitting)v.actor.SetSeated(false,(int)(v.phase*1.35f),Vector3.back);
+                v.actor.transform.position=sitting?CampusBenches.Seat(v.chair):Point(pos,.11f);
+                if(sitting)v.actor.SetSeated(false,(int)(v.phase*1.35f),CampusBenches.Facing(v.chair));
                 else v.actor.SetPose(4,(int)(v.phase*1.75f));
                 if((v.timer-=dt)<=0){v.state=sitting?Activity.LeaveSeat:Activity.Walk;if(sitting)occupied[v.chair]=false;}
                 continue;
             }
             Vector2 dest;
-            if(v.state==Activity.ApproachSeat)dest=benches[v.chair];
+            if(v.state==Activity.ApproachSeat)dest=Ground(CampusBenches.Seat(v.chair));
             else if(v.state==Activity.LeaveSeat)dest=v.resume;
             else{
                 Vector2 dir=(v.route[v.target]-v.route[Mathf.Clamp(v.target-v.step,0,v.route.Length-1)]).normalized;
@@ -114,8 +113,8 @@ public sealed class CampusLife : MonoBehaviour
             if(v.state==Activity.LeaveSeat){v.state=Activity.Walk;v.chair=-1;continue;}
             if(v.target==0||v.target==v.route.Length-1)v.step=-v.step;
             v.target+=v.step;
-            for(int j=0;j<benches.Length;j++){
-                if(occupied[j]||(next-benches[j]).sqrMagnitude>4||Random.value>.35f)continue;
+            for(int j=0;j<occupied.Length;j++){
+                if(occupied[j]||(next-Ground(CampusBenches.Seat(j))).sqrMagnitude>4||Random.value>.35f)continue;
                 occupied[j]=true;v.chair=j;v.resume=next;v.state=Activity.ApproachSeat;break;
             }
             if(v.state==Activity.Walk && Random.value<.17f){v.state=Activity.Stand;v.timer=1.2f+Random.value*3.1f;}

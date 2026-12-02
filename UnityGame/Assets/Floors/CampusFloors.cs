@@ -318,6 +318,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             roomTarget=Mathf.Max(0,rooms.FindIndex(r=>r.id==chosen?.Key));
             var owner=rooms.Count>0?rooms[roomTarget].instructor:-1;
             staffPage=owner>=0?owner:0;
+            FocusDepartmentForCurrentFloor();
         }
         CampusSound.Play("tap");
     }
@@ -402,23 +403,20 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void DrawDesk()
     {
-        Fill(new Rect(0,0,Width,Height),new Color32(10,30,34,168));
-        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?335:desk==DeskTab.Finance?360:LeaguePanelHeight;
-        float w=Mathf.Min(412,Width-18),h=Mathf.Min(contentHeight+114,Height-20);
+        CampusPalette.ModalBackground(Width,Height);
+        float contentHeight=desk==DeskTab.Guide?300:desk==DeskTab.Staff?FacultyDeskHeight:desk==DeskTab.Finance?360:LeaguePanelHeight;
+        float w=Mathf.Min(470,Width-16),h=Mathf.Min(contentHeight+128,Height-16);
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
         var page=new Rect(0,0,w,h);Plate(page,Cream,12);
-        // Keep the university identity and treasury in view during hiring and purchasing.
-        Fill(new Rect(1,1,w-2,53),Navy,11);
-        Label(new Rect(14,3,w-112,28),"Ректорат",20,true,false,Cream);
-        Label(new Rect(14,29,w-65,17),"Уровень "+State.Level+"   ·   "+Money(State.money)+" ₽",12,false,false,new Color32(255,215,154,255));
-        if(Button(new Rect(w-40,12,29,28),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
-        string[] labels={"Справочник","Сотрудники","Лига","Финансы"};float tw=(w-20)/labels.Length;
-        for(int i=0;i<labels.Length;i++){
-            var tab=(DeskTab)(i+1);
-            if(Button(new Rect(9+tw*i,62,tw-3,29),labels[i],desk==tab) && desk!=tab)Desk(tab);
-        }
-        var view=new Rect(10,102,w-20,h-113);
+        CampusPalette.Header(w,"Ректорат","Ур. "+State.Level+" · "+Money(State.money)+" ₽",CampusIcon.College,CampusPalette.Sun);
+        if(Button(new Rect(w-43,16,31,34),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
+        float tw=(w-18)/4;
+        DeskSection(new Rect(9,72,tw-2,37),DeskTab.Staff,State.DepartmentMode?"Кафедры":"Кадры",CampusIcon.Staff,CampusPalette.Violet);
+        DeskSection(new Rect(9+tw,72,tw-2,37),DeskTab.Guide,"Справка",CampusIcon.Guide,CampusPalette.Mint);
+        DeskSection(new Rect(9+tw*2,72,tw-2,37),DeskTab.League,"Лига",CampusIcon.College,CampusPalette.Peach);
+        DeskSection(new Rect(9+tw*3,72,tw-2,37),DeskTab.Finance,"Касса",CampusIcon.Wallet,CampusPalette.Sun);
+        var view=new Rect(11,115,w-22,h-124);
         float ch=contentHeight;
         float cw=view.width-(ch>view.height?18:0);
         guideScroll=GUI.BeginScrollView(view,guideScroll,new Rect(0,0,cw,ch),false,false);
@@ -427,6 +425,16 @@ public sealed partial class CampusFloors : MonoBehaviour
         else if(desk==DeskTab.Finance)DrawFinances(cw);
         else DrawStaff(cw);
         GUI.EndScrollView();GUI.EndGroup();
+    }
+
+    void DeskSection(Rect r,DeskTab tab,string title,CampusIcon icon,Color accent)
+    {
+        bool active=desk==tab;
+        CampusPalette.Tile(r,active?accent:new Color32(57,59,91,255));
+        Color ink=active?Navy:CampusPalette.Paper;
+        CampusPalette.Icon(new Rect(r.x+7,r.y+10,13,13),icon,active?Navy:accent);
+        Label(new Rect(r.x+23,r.y+1,r.width-25,r.height-4),title,r.width<77?11:13,true,false,ink);
+        if(!active && GUI.Button(r,GUIContent.none,GUIStyle.none))Desk(tab);
     }
 
     void GuideItem(float w,int index,string gate,string title,string text,bool ready)
@@ -442,26 +450,25 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawGuide(float w)
     {
         if(guidePage==0){
-            GuideItem(w,0,"Старт","Первый поток","Откройте 1301. Волкова встретит группу автоматически.",true);
+            GuideItem(w,0,"Старт","Первый поток","Откройте 1301. Группа и преподаватель появятся автоматически.",true);
             GuideItem(w,1,"Ур. 1","Столовая и очередь","Откройте зал, запасите порции и проведите пару.",true);
-            GuideItem(w,2,"Ур. 2","Отдел кадров и яхт-клуб","Нанимайте педагогов и отправляйте яхты в рейс.",State.Level>=2);
-            GuideItem(w,3,"Ур. 2","Второй поток","Откройте 1302 и наймите второго педагога. Группы сами сменяют друг друга.",State.Level>=2);
+            GuideItem(w,2,"8 ауд.","Кафедры по этажам","Когда открыто восемь аудиторий, кадры делятся на кафедры.",State.DepartmentMode);
+            GuideItem(w,3,"Пары","Новые группы","Каждая открытая аудитория получает группу и преподавателя.",true);
         }else if(guidePage==1){
             GuideItem(w,0,"Ур. 3–4","Новые специалисты","Медиатехнологии, архитектура и робототехника.",State.Level>=3);
             GuideItem(w,1,"Пары","Этажи корпуса I","Первые три этажа доступны сразу. Условия остальных указаны в меню этажей.",State.lessons>=2);
             GuideItem(w,2,"10 пар","Полномочия ректора","Можно выкупить первый этаж корпуса II.",State.lessons>=10);
             GuideItem(w,3,"Цикл","Уровень и время","Развивайте учебные комнаты и кампус. Ориентиры и условия роста смотрите в лиге.",true);
         }else if(guidePage==2){
-            GuideItem(w,0,"Пары","Два потока","Откройте 1302 и наймите второго педагога. Группы распределятся автоматически.",State.Level>=2);
+            GuideItem(w,0,"Кадры","Рост квалификации","Курсы для преподавателей и развитие кафедр повышают выручку за пары.",true);
             GuideItem(w,1,"Касса","Ведомость за семь дней","В конце суток бюджет оплачивает оклады. При нехватке денег долг покроют будущие доходы.",true);
             GuideItem(w,2,"Уход","Служба кампуса","После пар и обедов остаётся мусор. Служба нанимает уборщиков.",true);
             GuideItem(w,3,"Тариф","Чистота и доход","При чистоте ниже 85 ставка падает на 5%. Ниже 65 потери достигают 12%.",true);
         }else if(guidePage==3){
-            GuideItem(w,0,"Досье","Как считаются 1–5 звёзд","У каждого одна стартовая звезда. Степень и звание добавляют ещё до четырёх.",true);
-            GuideItem(w,1,"Степень","Кандидат и доктор наук","Кандидат наук добавляет одну звезду, доктор наук — две.",true);
-            GuideItem(w,2,"Звание","Доцент и профессор","Звание доцента даёт одну звезду, профессора — две. Должность указывается отдельно.",true);
-            if(Button(new Rect(0,189,w*.5f-3,36),"Степени · № 842"))Application.OpenURL(AcademicState.DegreesUrl);
-            if(Button(new Rect(w*.5f+2,189,w*.5f-2,36),"Звания · № 1746"))Application.OpenURL(AcademicState.TitlesUrl);
+            GuideItem(w,0,"Карта","Кампусные проекты","Откройте «Проекты» на карте, чтобы строить спортивные и клубные объекты.",true);
+            GuideItem(w,1,"Пруд","Яхты и рыбалка","Клубы у воды открываются и улучшаются отдельно.",true);
+            GuideItem(w,2,"Спорт","Спортивная площадка","Выкупите поле за корпусом, чтобы там шли тренировки.",true);
+            GuideItem(w,3,"Кадры","Кафедра и преподаватель","Учебный доход зависит от обоих уровней подготовки.",State.DepartmentMode);
         }else{
             GuideItem(w,0,"II · 2","1207 · Типография","Для печатной линии сначала откройте макетную 1307.",State.Get("2-3-1307")!=null);
             GuideItem(w,1,"II · 3","1307 · Макеты   /   1313 · Звук","Макетная открывается за 10 пар, студия звука требует 3-й уровень.",State.lessons>=10);
@@ -499,7 +506,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             if(!CampusPalette.Nav(target,icons[i],labels[i],colors[i],selected || i==1 && chosen!=null))continue;
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
-            if(i==3){OpenHandbook();return;}
+            if(i==3){OpenStaff();return;}
             Toggle(i==1?Flyout.Rooms:Flyout.Floors);
         }
     }
