@@ -43,8 +43,8 @@ internal sealed class CampusCommute : MonoBehaviour
         }
         for(int i=0;i<size;i++)LogPassenger(i,i/4,i%4,minute);
         foreach(var faculty in state.staff)
-            if(faculty.faculty<8)LogPassenger(16+faculty.faculty,2+faculty.faculty%2,faculty.faculty/2,minute);
-        for(int i=0;i<(state.cleaners?.Count??0);i++)LogPassenger(24+i,1+i%3,3+i%2,minute);
+            if(faculty.faculty<8)LogPassenger(16+faculty.faculty,2+faculty.faculty%2,EmployeeQueue(CampusJob.Faculty,faculty.faculty/2),minute);
+        for(int i=0;i<(state.cleaners?.Count??0);i++)LogPassenger(24+i,1+i%3,EmployeeQueue(CampusJob.Cleaner,3+i%2),minute);
     }
 
     void LogPassenger(int id,int cohort,int sequence,float minute)
@@ -55,10 +55,12 @@ internal sealed class CampusCommute : MonoBehaviour
             state.CreditTransit(1<<id,false);
     }
 
+    static int EmployeeQueue(CampusJob job,int sequence)=>sequence+(job==CampusJob.Cleaner?1:3);
+
     // Staff use the very same walkers that appear in the rectorate and on the teaching floors.
     internal static bool Staff(CampusActor actor,int cohort,int person,Camera cam,out bool aboard)
     {
-        if(!Sample(cohort,person,out var spot,out string detail,out bool waiting,out aboard))return false;
+        if(!Sample(cohort,EmployeeQueue(actor.Job,person),out var spot,out string detail,out bool waiting,out aboard))return false;
         actor.Building=actor.Floor=0;
         actor.gameObject.layer=8;
         if(aboard)spot=CampusTraffic.StopPoint(Minute<MorningHandoff,cohort);
