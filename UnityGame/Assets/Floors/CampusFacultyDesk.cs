@@ -3,7 +3,7 @@ using UnityEngine;
 public sealed partial class CampusFloors
 {
     static readonly byte[] StarPixels={8,8,127,62,28,54,34};
-    int facultyTab, reportBack;
+    int facultyTab;
     void Stars(float x,float y,int stars)
     {
         for(int i=0;i<5;i++)for(int row=0;row<7;row++)for(int col=0;col<7;col++)
@@ -83,42 +83,5 @@ public sealed partial class CampusFloors
             && State.TakeElective(id,1))CampusSound.Play("upgrade");
         if(Button(new Rect(half+2,328,half-2,34),"Практикум",false,State.CanAfford(AcademicState.ElectivePrice))
             && State.TakeElective(id,2))CampusSound.Play("upgrade");
-    }
-    void Amount(float w,float y,string title,long rubles,bool strong=false)
-    {
-        Label(new Rect(4,y,w*.55f,19),title,13,strong);
-        var style=strong?bold:text;
-        string amount=Money(rubles)+" ₽";
-        style.fontSize=13;
-        float width=style.CalcSize(new GUIContent(amount)).x+2;
-        Label(new Rect(w-width-4,y,width,19),amount,13,strong);
-    }
-    void DrawFinances(float w)
-    {
-        var now=State.CurrentDay;
-        reportBack=Mathf.Clamp(reportBack,0,State.ledger.Count-1);
-        var book=State.ledger[State.ledger.Count-1-reportBack];
-        if(Button(new Rect(0,0,32,28),"‹",false,reportBack+1<State.ledger.Count))reportBack++;
-        if(Button(new Rect(w-32,0,32,28),"›",false,reportBack>0))reportBack--;
-        Label(new Rect(36,0,w-72,28),"День "+book.day+(book==now?"   ·   сегодня":""),17,true,true);
-        Amount(w,34,"На начало дня",book.opening);
-        Amount(w,52,"Оплата занятий",book.tuition);
-        Amount(w,70,"Продажа обедов",book.meals);
-        Amount(w,88,"Рейсы у пруда",book.marina);
-        Amount(w,106,"Инженерные контракты",book.engineering);
-        Amount(w,124,"Гранты за задачи",book.grants);
-        Amount(w,142,"Расходы на пары",-book.teachingCosts);
-        Amount(w,160,"Закупка еды",-book.food);
-        Amount(w,178,"Открытия и оснащение",-book.construction);
-        Amount(w,196,"Найм и курсы",-book.personnel);
-        Amount(w,214,"Кампус и заезды",-book.operations);
-        Amount(w,232,"Выплачено окладов",-book.wages);
-        Fill(new Rect(0,251,w,25),Mint,5);
-        Amount(w,254,"Итого в кассе",book.Closing,true);
-        Label(new Rect(2,280,w-4,19),"Оклады в сутки · "+Price(State.DailyPayroll)+"   Долг · "+Money(State.unpaidPayroll)+" ₽",12,true);
-        string note=State.unpaidPayroll>0?"На выплату долга идёт до "+CampusEconomy.Data.payrollRecoveryPercent+"% новых поступлений.":
-            "Чистота "+State.Cleanliness+" / 100 · Тариф за пару "+(100-State.TeachingPenalty)+"%";
-        Label(new Rect(2,301,w-4,19),note,11,false,false,Slate,true);
-        if(Button(new Rect(0,327,w,29),"Управление службой кампуса")){Desk(DeskTab.Closed);CampusServices.Show();}
     }
 }

@@ -231,7 +231,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool revenueImported;
     public int sailingJoy;
     public long earnedRevenue;
-    public int Happiness=>Math.Clamp(40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort+SecurityComfort,0,100);
+    int BaseHappiness=>40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort+SecurityComfort;
+    public int Happiness=>Math.Clamp(BaseHappiness+ScholarshipHappiness,0,100);
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
     public int StudyGroups=>ClassroomCount;
 

@@ -42,8 +42,8 @@ internal sealed partial class AcademicState
 
     internal readonly struct LeagueBreakdown
     {
-        internal readonly int Teaching, Research, Facilities, Satisfaction, Sustainability, Campus;
-        internal int Total=>Teaching+Research+Facilities+Satisfaction+Sustainability+Campus;
+        internal readonly int Teaching, Research, Facilities, Satisfaction, Sustainability, Campus, StudentSupport;
+        internal int Total=>Teaching+Research+Facilities+Satisfaction+Sustainability+Campus+StudentSupport;
 
         internal LeagueBreakdown(AcademicState state)
         {
@@ -58,6 +58,7 @@ internal sealed partial class AcademicState
             Research=state.engineeringLevel*90+Math.Min(33,state.engineeringTrials)*14+specialists*65;
             Facilities=Math.Min(1660,state.ClassroomCount*20+state.UpgradedFacilities*2);
             Satisfaction=Math.Max(0,state.Happiness-33)*7;
+            StudentSupport=state.ScholarshipLeagueScore;
             long revenue=state.earnedRevenue;
             Sustainability=(int)Math.Max(0,
                 Math.Min(650,revenue/225000)+Math.Min(600,Math.Max(0,revenue-146250000)/1400000)
@@ -119,7 +120,7 @@ internal sealed partial class AcademicState
         if(bestUniversityLevel>0)return;
         long previous=(long)lessons*6+UpgradedFacilities+yachtLevel*8L+Math.Max(0,staff.Count-1)*4;
         foreach(var teacher in staff)previous+=4*teacher.grade;
-        previous+=(Happiness-40)/2+Education+earnedRevenue/120000+8*(StudyGroups-1);
+        previous+=(Math.Clamp(BaseHappiness,0,100)-40)/2+Education+earnedRevenue/120000+8*(StudyGroups-1);
         bestUniversityLevel=(int)Math.Clamp(1+previous/50,1,LevelMarks.Length);
         legacyExperienceCredit=Math.Max(0,LevelMarks[bestUniversityLevel-1]-Experience);
     }
@@ -195,7 +196,7 @@ public sealed partial class CampusFloors
 {
     const int LeagueRows=8;
     const int LeaguePages=(CampusLeagueRivals.LeagueSize+LeagueRows-1)/LeagueRows;
-    const float LeaguePanelHeight=525;
+    const float LeaguePanelHeight=540;
     int leaguePage=-1;
 
     void DrawLeague(float w)
@@ -266,7 +267,7 @@ public sealed partial class CampusFloors
 
     void DrawLeagueFactors(float w,float y,AcademicState.LeagueBreakdown points)
     {
-        Fill(new Rect(0,y,w,87),Mint,7);
+        Fill(new Rect(0,y,w,104),Mint,7);
         Label(new Rect(8,y+2,w-16,19),"Из чего складывается рейтинг",13,true);
         float column=(w-21)*.5f;
         void Value(int row,int side,string title,int score)=>
@@ -277,5 +278,6 @@ public sealed partial class CampusFloors
         Value(1,1,"Довольство",points.Satisfaction);
         Value(2,0,"Доходы",points.Sustainability);
         Value(2,1,"Среда кампуса",points.Campus);
+        Value(3,0,"Стипендии",points.StudentSupport);
     }
 }

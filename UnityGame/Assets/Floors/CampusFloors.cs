@@ -328,6 +328,11 @@ public sealed partial class CampusFloors : MonoBehaviour
     public void ToggleStaff() => Desk(desk==DeskTab.Staff?DeskTab.Closed:DeskTab.Staff);
     public void OpenHandbook() => Desk(DeskTab.Guide);
     public void OpenFinances() => Desk(DeskTab.Finance);
+    internal void OpenScholarships()
+    {
+        Desk(DeskTab.Finance);
+        if(desk==DeskTab.Finance)financeScholarships=true;
+    }
     public void OpenStaff() => Desk(DeskTab.Staff);
     public int YachtUpgradePrice => YachtPrice;
     public int YachtIncome => YachtFare;
@@ -337,7 +342,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void Desk(DeskTab next)
     {
         if(CampusOptions.Blocked)return;
-        desk=next;menu=Flyout.None;guidePage=0;facultyTab=0;reportBack=0;guideScroll=Vector2.zero;
+        desk=next;menu=Flyout.None;guidePage=0;facultyTab=0;reportBack=0;financeScholarships=false;guideScroll=Vector2.zero;
         if(next==DeskTab.Staff){
             var rooms=State.rooms.FindAll(r=>r.kind=="class");
             roomTarget=Mathf.Max(0,rooms.FindIndex(r=>r.id==chosen?.Key));
@@ -430,19 +435,19 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawDesk()
     {
         CampusPalette.ModalBackground(Width,Height);
-        float contentHeight=desk==DeskTab.Guide?300:desk==DeskTab.Staff?FacultyDeskHeight:desk==DeskTab.Finance?360:LeaguePanelHeight;
-        float w=Mathf.Min(470,Width-16),h=Mathf.Min(contentHeight+128,Height-16);
+        float contentHeight=desk==DeskTab.Guide?300:desk==DeskTab.Staff?FacultyDeskHeight:desk==DeskTab.Finance?FinanceContentHeight:LeaguePanelHeight;
+        float w=Mathf.Min(470,Width-16),h=Mathf.Min(desk==DeskTab.Finance?644:contentHeight+136,Height-16);
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
         var page=new Rect(0,0,w,h);Plate(page,Cream,12);
-        CampusPalette.Header(w,"Ректорат","Ур. "+State.Level+" · "+BudgetText,CampusIcon.College,CampusPalette.Sun);
+        CampusPalette.Header(w,desk==DeskTab.Finance?"Бухгалтерия":"Ректорат","Ур. "+State.Level+" · "+BudgetText,CampusIcon.College,CampusPalette.Sun);
         if(Button(new Rect(w-43,16,31,34),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
         float tw=(w-18)/4;
-        DeskSection(new Rect(9,72,tw-2,37),DeskTab.Staff,State.DepartmentMode?"Кафедры":"Кадры",CampusIcon.Staff,CampusPalette.Violet);
-        DeskSection(new Rect(9+tw,72,tw-2,37),DeskTab.Guide,"Справка",CampusIcon.Guide,CampusPalette.Mint);
-        DeskSection(new Rect(9+tw*2,72,tw-2,37),DeskTab.League,"Лига",CampusIcon.College,CampusPalette.Peach);
-        DeskSection(new Rect(9+tw*3,72,tw-2,37),DeskTab.Finance,"Касса",CampusIcon.Wallet,CampusPalette.Sun);
-        var view=new Rect(11,115,w-22,h-124);
+        DeskSection(new Rect(9,72,tw-2,43),DeskTab.Staff,State.DepartmentMode?"Кафедры":"Кадры",CampusIcon.Staff,CampusPalette.Violet);
+        DeskSection(new Rect(9+tw,72,tw-2,43),DeskTab.Guide,"Справка",CampusIcon.Guide,CampusPalette.Mint);
+        DeskSection(new Rect(9+tw*2,72,tw-2,43),DeskTab.League,"Лига",CampusIcon.College,CampusPalette.Peach);
+        DeskSection(new Rect(9+tw*3,72,tw-2,43),DeskTab.Finance,"Бухгалтерия",CampusIcon.Wallet,CampusPalette.Sun);
+        var view=new Rect(11,121,w-22,h-130);
         float ch=contentHeight;
         float cw=view.width-(ch>view.height?18:0);
         guideScroll=GUI.BeginScrollView(view,guideScroll,new Rect(0,0,cw,ch),false,false);
@@ -456,10 +461,11 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DeskSection(Rect r,DeskTab tab,string title,CampusIcon icon,Color accent)
     {
         bool active=desk==tab;
-        CampusPalette.Tile(r,active?accent:new Color32(57,59,91,255));
+        bool hover=r.Contains(Event.current.mousePosition);
+        Fill(r,active?accent:hover?new Color32(72,73,109,255):new Color32(57,59,91,255),7);
         Color ink=active?Navy:CampusPalette.Paper;
-        CampusPalette.Icon(new Rect(r.x+7,r.y+10,13,13),icon,active?Navy:accent);
-        Label(new Rect(r.x+23,r.y+1,r.width-25,r.height-4),title,r.width<77?11:13,true,false,ink);
+        CampusPalette.Icon(new Rect(r.center.x-6,r.y+4,12,12),icon,active?Navy:accent);
+        Label(new Rect(r.x+2,r.y+18,r.width-4,20),title,r.width<81?11:12,true,true,ink);
         if(!active && GUI.Button(r,GUIContent.none,GUIStyle.none))Desk(tab);
     }
 
@@ -487,7 +493,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             GuideItem(w,3,"Цикл","Уровень и время","Развивайте учебные комнаты и кампус. Ориентиры и условия роста смотрите в лиге.",true);
         }else if(guidePage==2){
             GuideItem(w,0,"Кадры","Рост квалификации","Курсы для преподавателей и развитие кафедр повышают выручку за пары.",true);
-            GuideItem(w,1,"Касса","Ведомость за семь дней","В конце суток бюджет оплачивает оклады. При нехватке денег долг покроют будущие доходы.",true);
+            GuideItem(w,1,"Бюджет","Бухгалтерия","Ведомости доходов и расходов. Стипендии настраиваются здесь же.",true);
             GuideItem(w,2,"Уход","Чистота и доход","Мусор после пар и обедов снижает тариф. Уборщиков нанимают в службе кампуса.",true);
             GuideItem(w,3,"Вход","Охрана и гардероб","Наймите охрану и оборудуйте вестибюль. Безопасность влияет на настроение и рейтинг.",true);
         }else if(guidePage==3){

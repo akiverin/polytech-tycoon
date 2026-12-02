@@ -30,6 +30,8 @@
   "mealPrice": [8500, 14400, 23600],
   "mealStockPrice": [80000, 124000, 168000],
   "mealServiceSupplement": 600,
+  "scholarshipRate": [0, 8000, 13000, 20000],
+  "scholarshipCoverage": [0, 4, 6, 8],
   "yachtFare": [0, 14000, 30000, 56000, 72000],
   "yachtTurnaroundSeconds": 140,
   "yachtDepartureOffset": 8

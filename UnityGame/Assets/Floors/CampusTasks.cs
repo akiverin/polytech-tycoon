@@ -56,6 +56,11 @@ internal sealed partial class AcademicState
         new(Services,"safe-campus","Открытые ворота","Постройте ограду через раздел «Охрана → Оснащение».",1,920000,s=>s.HasSecurity(SecurityUpgrade.Perimeter)?1:0,"watch-team"),
         new(Services,"lunch-service","Обед без толпы","Доведите скорость раздачи до максимума в карточке столовой.",2,225000,s=>s.Get("1-3-service")?.service??0,"food-menu"),
 
+        new(Services,"stipend-first","Первая ведомость","Выберите стипендию в «Бухгалтерии» и проведите первую реальную выплату.",1,36000,s=>s.scholarshipPaidMonths,"first-bell"),
+        new(Services,"stipend-steady","Стабильная поддержка","Выплачивайте стипендии три расчётных месяца подряд.",3,92000,s=>s.scholarshipBestStreak,"stipend-first"),
+        new(Services,"stipend-reach","Стипендия для потока","Включите в одну оплачиваемую ведомость не менее 24 студентов.",24,145000,s=>s.scholarshipWidestPayment,"stipend-first"),
+        new(Services,"stipend-refund","Годовая сверка","Получите первое годовое возмещение подтверждённых стипендий.",1,168000,s=>s.scholarshipReimbursedYears,"stipend-steady"),
+
         new(Grounds,"arrive","Доброе утро, кампус","Дождитесь первых студентов у входа в университет.",1,35000,s=>s.commuteArrivals),
         new(Grounds,"return","До завтра","Понаблюдайте, как вечером студенты отправляются домой.",1,45000,s=>s.commuteDepartures),
         new(Grounds,"transport-stops","Дорога к кампусу","Откройте остановки в разделе «Проекты → Транспорт».",1,170000,s=>s.TransitStage,"arrive"),

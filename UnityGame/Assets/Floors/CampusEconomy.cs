@@ -17,6 +17,6 @@ internal sealed class CampusEconomy
     public int mentoringTuition, practiceTuition;
     public int baseTeachingCost, teachingCostPerStudent, equipmentCost;
     public int payrollRecoveryPercent, milestoneGrantPercent;
-    public int[] mealPrice, mealStockPrice, yachtFare;
+    public int[] mealPrice, mealStockPrice, yachtFare, scholarshipRate, scholarshipCoverage;
     public int mealServiceSupplement, yachtTurnaroundSeconds, yachtDepartureOffset;
 }
