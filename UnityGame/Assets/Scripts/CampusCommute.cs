@@ -58,11 +58,11 @@ internal sealed class CampusCommute : MonoBehaviour
                 int sequence=morning?person%4:person/2;
                 bool publicRoute=UsesRoute(tier,line,person);
                 CampusRide gear=publicRoute?CampusRide.OnFoot:CampusTravelArt.RideFor(rider.Look,CampusClock.DayIndex);
-                int bell=state.timetableEnabled?AcademicState.GroupEndMinute(group):EveningWalk;
-                float leave=state.timetableEnabled?bell+4.4f+person*.53f:EveningWalk;
+                int bell=AcademicState.GroupEndMinute(group);
+                float leave=bell+4.4f+person*.53f;
                 if(!eveningPlanned[i] && minute>=bell){
                     eveningPlanned[i]=true;
-                    if(state.timetableEnabled && (person+group*3+day)%5==0)
+                    if((person+group*3+day)%5==0)
                         eveningPlans[i]=EveningVenue(person,group);
                 }
                 var venue=eveningPlans[i];

@@ -223,11 +223,12 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(lesson!=null && CampusClock.CampusMinutes>=State.manualEnd){
             var finished=lesson;lesson=null;State.manualRoom="";
             notice=State.Teach(finished);
-            if(journey!=null && journey.RoomId==finished.id)
-                journey.Dismiss(State.attended);
+            if(journey!=null && journey.RoomId==finished.id){
+                if(State.manualEnd%1440>=AcademicState.GroupEndMinute(0))journey.LeaveForStop();
+                else journey.Dismiss(State.attended);
+            }
             if(IsInside && journey!=null && journey.OnPlan(plan))CampusSound.Play("bell");
             noticeUntil=Time.unscaledTime+4.5f;
-            if(IsInside)Rebuild();
         }
         if(lesson!=null || journey==null)return;
         var active=State.Get(journey.RoomId);
@@ -290,9 +291,9 @@ public sealed partial class CampusFloors : MonoBehaviour
                 foreach(var group in teachingGroups)group.ArriveForDay();
             else if(lesson==null && journey?.Settled==true)journey.ArriveForDay();
         }
-        if(minute>=1169 && minute<1182 && commuteOutDay!=day){
+        if(minute>=AcademicState.GroupEndMinute(0) && commuteOutDay!=day && !State.timetableEnabled && lesson==null){
             commuteOutDay=day;
-            if(!State.timetableEnabled && lesson==null)journey?.LeaveForStop();
+            journey?.LeaveForStop();
         }
     }
 

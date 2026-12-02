@@ -141,6 +141,9 @@ internal sealed partial class CohortJourney
             students[i]=new Walker{actor=actor,arrivalIndex=arrival};
         }
         if(group>=0){Settle();return;}
+        if(CampusCommute.Minute>=AcademicState.GroupEndMinute(0) && string.IsNullOrEmpty(state.manualRoom) && state.diningMask==0 && state.legacyRestMask==0){
+            SetOffCampus();return;
+        }
         if((state.diningMask!=0 || state.legacyRestMask!=0) && BeginLunch(true))return;
         if(firstArrival)Entrance();
         else if(walkFromLift)WalkFromLift();

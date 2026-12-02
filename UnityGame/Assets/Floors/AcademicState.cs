@@ -412,13 +412,13 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     {
         if (Teacher(room.instructor)==null || diningMask!=0 || legacyRestMask!=0) return "";
         assigned = room.id;
-        soloNextBell=SlotForArrival(manualEnd);
+        soloNextBell=SoloBell(SlotForArrival(manualEnd));
         int count = SoloAttendance(room);
         int revenue = count * Tuition(room);
         int teachingCost = LessonOperatingCost(count,room.equipment);
         ReceiveTuition(revenue,teachingCost);
         RecordTeaching(room);
-        if(room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
+        if(manualEnd%1440<GroupEndMinute(0) && room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
             diningMask=SplitFirstBreak(count,attended);pendingMeals=diningMask;diningSession=lessons;
             diningRevenue=0;diningServed=0;diningRoom="1-3-service";
         }

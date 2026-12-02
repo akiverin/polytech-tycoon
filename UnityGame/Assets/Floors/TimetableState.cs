@@ -121,6 +121,12 @@ internal sealed partial class AcademicState
         return SlotForArrival(Math.Max(candidate,now-TimetableLessonMinutes+1));
     }
 
+    static int SoloBell(int candidate)
+    {
+        return candidate%1440<GroupEndMinute(0)?candidate:
+            (candidate/1440+1)*1440+TimetableStarts[0];
+    }
+
     int NextTeachingBell(int candidate)
     {
         int day=candidate/1440;
@@ -146,7 +152,7 @@ internal sealed partial class AcademicState
     internal void PrepareSoloBell()
     {
         if(soloNextBell!=0 || timetableEnabled || !string.IsNullOrEmpty(manualRoom) || string.IsNullOrEmpty(assigned))return;
-        soloNextBell=SlotForArrival(CampusMinute);
+        soloNextBell=SoloBell(SlotForArrival(CampusMinute));
         Save();
     }
 
@@ -155,10 +161,10 @@ internal sealed partial class AcademicState
         if(room==null || Teacher(room.instructor)==null || room.id!=assigned || timetableEnabled ||
             !string.IsNullOrEmpty(manualRoom) || diningMask!=0 || legacyRestMask!=0)return false;
         PrepareSoloBell();
-        soloNextBell=ReachableBell(soloNextBell,CampusMinute);
+        soloNextBell=SoloBell(ReachableBell(soloNextBell,CampusMinute));
         if(CampusMinute<soloNextBell)return false;
         manualRoom=room.id;manualStart=soloNextBell;manualEnd=manualStart+TimetableLessonMinutes;
-        soloNextBell=SlotForArrival(manualEnd);
+        soloNextBell=SoloBell(SlotForArrival(manualEnd));
         Save();return true;
     }
 
