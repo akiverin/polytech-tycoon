@@ -94,20 +94,21 @@ internal static class CampusStudentFeedback
         }
         if(person.IsEnrolled && AcademicState.StudentValuesScholarships(person.Profile) && state.StudentScholarshipAmount(person.Profile)<=0){
             var issue=state.ScholarshipFundingIssue;
-            if(issue!=ScholarshipIssue.None){
-                string quote=issue switch {
-                    ScholarshipIssue.Unfunded=>"Рассчитываю на стипендию в этом месяце. Поступления пока не было.",
-                    ScholarshipIssue.Pending=>"Стипендии обещали. Жду первой выплаты.",
-                    _=>seed%2==0?"Со стипендией было бы проще оплачивать проезд и обеды.":"Мне хотелось бы получать стипендию. Материалы для учёбы дорогие."
-                };
-                string advice=issue switch {
-                    ScholarshipIssue.Unfunded=>"Проверьте резерв на ближайшую выплату.",
-                    ScholarshipIssue.Pending=>"Дата перечисления указана в бухгалтерии.",
-                    _=>"Настройте программу выплат в бухгалтерии."
-                };
-                reports.Add(new StudentReport(StudentConcern.Scholarship,StudentFollowUp.Scholarships,
-                    "Стипендия",quote,advice,"Бухгалтерия",Vector3.zero));
-            }
+            bool broader=state.ScholarshipPlan>0 && state.ScholarshipCoverage(state.ScholarshipPlan)<AcademicState.GroupSize;
+            string quote=issue switch {
+                ScholarshipIssue.Unfunded=>"Рассчитываю на стипендию в этом месяце. Поступления пока не было.",
+                ScholarshipIssue.Pending=>"Стипендии обещали. Жду первой выплаты.",
+                ScholarshipIssue.None=>"В последней ведомости меня не было. Надеюсь получить стипендию в следующий раз.",
+                _=>seed%2==0?"Со стипендией было бы проще оплачивать проезд и обеды.":"Мне хотелось бы получать стипендию. Материалы для учёбы дорогие."
+            };
+            string advice=issue switch {
+                ScholarshipIssue.Unfunded=>"Проверьте резерв на ближайшую выплату.",
+                ScholarshipIssue.Pending=>"Дата перечисления указана в бухгалтерии.",
+                ScholarshipIssue.None=>broader?"Расширьте охват программы в бухгалтерии.":"Проверьте дату следующей ведомости.",
+                _=>"Настройте программу выплат в бухгалтерии."
+            };
+            reports.Add(new StudentReport(StudentConcern.Scholarship,StudentFollowUp.Scholarships,
+                "Стипендия",quote,advice,"Бухгалтерия",Vector3.zero));
         }
     }
 
