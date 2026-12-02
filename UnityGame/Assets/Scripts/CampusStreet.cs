@@ -11,13 +11,13 @@ internal static class CampusStreet
     static Vector3 Road(float z,float lane,float y)=>CampusTraffic.Road(z,lane,y);
 
     static void Surface(Transform parent,Material ink,string name,float from,float to,
-        float left,float right,float height,int texture,float tile)
+        float left,float right,float height,string texture,float tile)
     {
         var corners=new[]{Road(from,left,height),Road(to,left,height),Road(to,right,height),Road(from,right,height)};
         Pavers(parent,ink,name,corners,texture,tile);
     }
 
-    static void Pavers(Transform parent,Material ink,string name,Vector3[] corners,int texture,float tile)
+    static void Pavers(Transform parent,Material ink,string name,Vector3[] corners,string texture,float tile)
     {
         var mesh=new Mesh{name=name};
         mesh.vertices=corners;
@@ -27,17 +27,17 @@ internal static class CampusStreet
         var layer=new GameObject(name){layer=8};
         layer.transform.SetParent(parent,false);
         layer.AddComponent<MeshFilter>().sharedMesh=mesh;
-        layer.AddComponent<MeshRenderer>().sharedMaterial=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/surface"+texture)};
+        layer.AddComponent<MeshRenderer>().sharedMaterial=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/"+texture)};
     }
 
     internal static Signals Build(Transform parent,Material ink,float[] campus,Transform[] stops)
     {
-        Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,13,8.5f);
-        Surface(parent,ink,"Брусчатка трамвайного полотна",-End,End,-2.83f,2.83f,.115f,14,4f);
+        Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,"surface13",8.5f);
+        Surface(parent,ink,"Бетонные плиты трамвайных путей",-End,End,-2.83f,2.83f,.115f,"tram-concrete",3.9f);
         foreach(int side in new[]{-1,1}){
             float a=side*4.76f,b=side*6.28f;
             Surface(parent,ink,side>0?"Пешеходная дорожка вдоль пруда":"Парковый тротуар",
-                -End,End,Mathf.Min(a,b),Mathf.Max(a,b),.164f,14,4f);
+                -End,End,Mathf.Min(a,b),Mathf.Max(a,b),.164f,"surface14",4f);
         }
         var markings=new CampusPropMesh();
         var board=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/street-stop")};
@@ -54,12 +54,11 @@ internal static class CampusStreet
                 markings.Box(side*6.16f,2.58f,z,.113f,.13f,.106f,"798D85");
                 markings.Box(side*3.86f,2.27f,z,4.72f,.025f,.022f,"657477");
             }
-            markings.Box(track,.120f,0,1.30f,.019f,End*2,"827B73");
-            for(float z=-End;z<End;z+=.84f)
-                markings.Box(track,.136f,z,1.1f,.018f,.14f,"746455");
+            for(float z=-End+.6f;z<End;z+=2.75f)
+                markings.Box(side*1.41f,.117f,z,2.82f,.007f,.028f,"727D7F");
             foreach(float edge in new[]{-.43f,.43f}){
-                markings.Box(track+edge,.151f,0,.087f,.022f,End*2,"3D4A51");
-                markings.Box(track+edge,.164f,0,.033f,.014f,End*2,"B4BFB8");
+                markings.Box(track+edge,.123f,0,.10f,.014f,End*2,"444F54");
+                markings.Box(track+edge,.133f,0,.034f,.009f,End*2,"BBC2BF");
             }
             for(float z=-100;z<=100;z+=11f){
                 if(Mathf.Abs(z-CampusTraffic.Crosswalk)<5)continue;
@@ -87,7 +86,7 @@ internal static class CampusStreet
     {
         from.y=to.y=.172f;
         Vector3 flat=to-from,left=Vector3.Cross(Vector3.up,flat.normalized)*.76f;
-        Pavers(parent,ink,"Ответвление тротуара",new[]{from-left,to-left,to+left,from+left},14,4f);
+        Pavers(parent,ink,"Ответвление тротуара",new[]{from-left,to-left,to+left,from+left},"surface14",4f);
         if(!quay)return;
 
         float length=flat.magnitude;
@@ -216,7 +215,7 @@ internal static class CampusStreet
         var stop=new CampusPropMesh();
         float shoulder=side*(tram?2.36f:5.53f);
         var site=Road(z,shoulder,0f);
-        string accent=tram?"B2624C":"408286";
+        string accent=tram?"3467A0":"408286";
         stop.Box(0,.108f,0,tram?1.06f:1.55f,.176f,7.70f,"A99A86");
         stop.Box(0,.199f,0,tram?1.04f:1.52f,.028f,7.63f,"DBCCAF");
         int count=tram?18:20;
@@ -244,11 +243,18 @@ internal static class CampusStreet
         float flag=side*(tram?.19f:.44f), signZ=side*2.72f;
         stop.Box(flag,1.36f,signZ,.076f,2.28f,.086f,"52696B");
         stop.Box(flag,2.30f,signZ,.10f,.33f,tram?.50f:.83f,accent);
-        stop.Box(flag-side*.068f,2.32f,signZ,.057f,.208f,.24f,"F5DEAD");
-        stop.Box(flag-side*.1f,2.345f,signZ,.014f,.081f,.174f,accent);
-        stop.Box(flag-side*.1f,2.24f,signZ+.06f,.014f,.045f,.055f,"293F46");
-        stop.Box(flag-side*.1f,2.24f,signZ-.06f,.014f,.045f,.055f,"293F46");
-        stop.Box(flag,1.35f,signZ,.07f,.49f,.455f,"C9B89B");
+        stop.Box(flag-side*.068f,2.32f,signZ,.057f,.208f,tram?.34f:.24f,"E5E8DC");
+        stop.Box(flag-side*.1f,2.324f,signZ,.014f,.071f,tram?.207f:.174f,"324C61");
+        stop.Box(flag-side*.11f,2.258f,signZ+.064f,.014f,.034f,.044f,"293F46");
+        stop.Box(flag-side*.11f,2.258f,signZ-.064f,.014f,.034f,.044f,"293F46");
+        if(tram){
+            float face=flag-side*.108f;
+            Vector3 a=new(face,2.374f,signZ-.047f), b=new(face,2.422f,signZ), c=new(face,2.374f,signZ+.047f);
+            var stroke=Vector3.up*.015f;
+            stop.Face(new Color32(47,64,78,255),a,b,b+stroke,a+stroke);
+            stop.Face(new Color32(47,64,78,255),b,c,c+stroke,b+stroke);
+        }
+        stop.Box(flag,1.35f,signZ,.07f,.49f,.455f,tram?"DCDED3":"C9B89B");
         for(int row=0;row<4;row++)
             stop.Box(flag-side*.039f,1.49f-row*.092f,signZ,.01f,.021f,.285f,row==0?accent:"6A7D77");
         string title="Прянишникова · "+(tram?"трамвай":"автобус");

@@ -207,7 +207,7 @@ internal sealed class CampusCommute : MonoBehaviour
         return true;
     }
 
-    static readonly Vector3 ScooterApproach=new Vector3(.26f,.14f,-1.45f);
+    static readonly Vector3 ScooterApproach=CampusTravelArt.ScooterStand+new Vector3(1.46f,.07f,-.20f);
     static float WalkLeave(int person)=>EveningWalk+Mathf.Min(person,6)*.52f;
     static float WalkDuration(CampusRide gear)=>gear==CampusRide.Bicycle?48:gear==CampusRide.Scooter?56:76;
     static bool WalkWithoutRoute(int line,int person,float entry,CampusRide gear,float now,out Vector3 spot,out string activity)

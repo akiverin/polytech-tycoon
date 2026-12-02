@@ -1,0 +1,101 @@
+"""Repaint the campus façades and tram concrete at the game's native pixel scale."""
+from pathlib import Path
+from random import Random
+
+from PIL import Image, ImageColor, ImageDraw
+
+
+ART = Path(__file__).resolve().parents[1] / "Assets/Resources/CampusModel"
+
+def rgb(hex_color, shift=0):
+    return tuple(max(0, min(255, v + shift)) for v in ImageColor.getrgb("#" + hex_color))
+
+def facade(index, width, clay, side, reverse):
+    rng = Random(index + 330)
+    image = Image.new("RGB", (width, 284), rgb(clay))
+    d = ImageDraw.Draw(image)
+    margin = 4 if side else 2 if reverse else 7
+    end = width - (4 if side else 5 if reverse else 2)
+    # The lakeside wing has a broad blind end pier before the ribbon windows.
+    if not side and not reverse:
+        margin = 32
+    d.rectangle((0, 0, width - 1, 2), fill=rgb(clay, -31))
+    d.rectangle((0, 3, width - 1, 5), fill=rgb(clay, 10))
+    for _ in range(width * 3):
+        x, y = rng.randrange(width), rng.randrange(284)
+        d.line((x, y, min(width - 1, x + rng.randrange(1, 3)), y),
+               fill=rgb(clay, rng.choice((-8, -5, 4, 6, 8))))
+    d.rectangle((2, 13, width - 3, 17), fill="#41454a")
+    d.line((2, 18, width - 3, 18), fill=rgb(clay, 13))
+    for x in range(5, width - 4, 14):
+        d.line((x, 14, x, 16), fill="#62676a")
+
+    palette = ("567084", "5f798e", "6e899a", "698394", "7993a1",
+               "526c83", "71899b", "53697a", "8ba0aa")
+    for band in range(8):
+        y = 24 + band * 33
+        high = y + (22 if band < 7 else 17)
+        if band == 7:
+            d.rectangle((0, y - 5, width - 1, 283), fill="#9d9788")
+            d.rectangle((margin - 1, y - 4, end + 1, 280), fill="#c6c3b4")
+            for x in range(margin, end, 16):
+                d.line((x, high + 2, x, 280), fill="#b3b0a4")
+            d.line((0, 281, width - 1, 281), fill="#8e8b81")
+        d.rectangle((margin - 1, y, end + 1, high), fill="#374b55")
+        d.line((margin - 1, y - 1, end + 1, y - 1), fill=rgb(clay, -19))
+        cursor = margin + 1
+        while cursor < end - 2:
+            pane_end = min(end, cursor + rng.choice((7, 9, 10, 12, 14)))
+            paint = rng.choice(palette)
+            d.rectangle((cursor, y + 1, pane_end, high - 1), fill=rgb(paint))
+            d.rectangle((cursor, y + 3, pane_end, y + 7), fill=rgb(paint, 14))
+            d.rectangle((cursor, high - 5, pane_end, high - 1), fill=rgb(paint, -13))
+            if rng.randrange(6) < 3 and band < 7:
+                curtain = rng.randint(2, 4)
+                start = cursor if rng.randrange(2) else pane_end-curtain+1
+                end_curtain = min(pane_end, start + curtain - 1)
+                d.rectangle((start, y + 2, end_curtain, high - 2), fill=rgb(paint, 27))
+                d.line((end_curtain, y + 3, end_curtain, high - 4), fill=rgb(paint, 8))
+            if rng.randrange(5) == 1 and band < 7:
+                for step in range(3):
+                    x = cursor + step
+                    d.line((x, y + 4 + step * 2, min(pane_end, x + 3), y + 4 + step * 2),
+                           fill=rgb(paint, 33))
+            d.line((pane_end + 1, y + 1, pane_end + 1, high - 1), fill="#a0aaac")
+            cursor = pane_end + 2
+        d.line((margin - 1, high + 1, end + 1, high + 1), fill="#827b74")
+        for x in range(11 + band % 2, width - 2, 38):
+            if band < 7:
+                d.line((x, high + 3, x, high + 7), fill=rgb(clay, -13))
+    image.save(ART / f"surface{index}.png", optimize=True)
+
+def brick():
+    image = Image.new("RGB", (128, 128), "#8f6059")
+    d = ImageDraw.Draw(image)
+    rng = Random(213)
+    for row in range(16):
+        for x in range(-8 * (row % 2), 128, 16):
+            shade = rng.choice((-11, -7, -3, 0, 3, 5, 8))
+            y = row * 8
+            d.rectangle((x, y, x + 14, y + 6), fill=rgb("a6675a", shade))
+            d.line((x + 1, y + 1, x + 12, y + 1), fill=rgb("a6675a", shade+5))
+            d.line((x + 4, y + 4, x + 6, y + 4), fill=rgb("a6675a", shade-4))
+    image.save(ART / "campus-brick.png", optimize=True)
+
+def street():
+    image = Image.new("RGB", (128, 128), "#959795")
+    d = ImageDraw.Draw(image)
+    rng = Random(277)
+    for _ in range(950):
+        x,y = rng.randrange(128),rng.randrange(128)
+        d.line((x, y, x + rng.randrange(1, 3), y), fill=rgb("959795", rng.randrange(-8, 8)))
+    image.save(ART / "tram-concrete.png", optimize=True)
+
+if __name__ == "__main__":
+    for i, width, color, side, reverse in (
+        (0, 312, "c2907f", False, False), (1, 136, "b18374", True, False),
+        (3, 312, "b98374", False, True), (4, 136, "aa7f71", True, True),
+    ):
+        facade(i, width, color, side, reverse)
+    brick()
+    street()

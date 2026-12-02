@@ -28,10 +28,10 @@ Shader "Campus/Pixel Surface" {
       }
       else if(_CampusFacade>.5){
         float y=floor((1-i.uv.y)*_MainTex_TexelSize.w);
-        float pane=fmod(y+25,34);
+        float pane=fmod(y-24+330,33);
         float roomY=floor(i.world.y/1.15);
         half source=CampusWindowPower(i.world.x,roomY)*_CampusAtmosphere.y;
-        half glass=saturate((c.b-c.r+.065)*7)*step(1,pane)*step(pane,22);
+        half glass=saturate((c.b-c.r-.04)*9)*step(24,y)*step(1,pane)*step(pane,22);
         half3 hot=CampusWindowHue(i.world.x,roomY);
         half detail=.57+dot(c.rgb,half3(.24,.56,.20))*.46+(1-step(5,pane))*.11;
         // Keep the drawn mullions and shutters inside a bright room readable.
