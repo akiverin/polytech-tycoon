@@ -61,6 +61,7 @@ internal sealed partial class AcademicState
 
     internal string SecurityRequirement(SecurityUpgrade upgrade)
     {
+        if(unlimitedBudget)return null;
         if(Guards==0)return "Нужен охранник";
         return upgrade switch {
             SecurityUpgrade.DetectorGate when !HasSecurity(SecurityUpgrade.Turnstiles) => "Нужны турникеты",
@@ -71,7 +72,7 @@ internal sealed partial class AcademicState
 
     internal bool HireGuard()
     {
-        if(Get(FirstRoom)==null || Guards>=GuardNames.Length || !Spend(CashLine.Personnel,GuardHirePrice))return false;
+        if(!CampusPurchasesReady || Guards>=GuardNames.Length || !Spend(CashLine.Personnel,GuardHirePrice))return false;
         guardRoster??=new();
         guardRoster.Add(new GuardContract());
         Save();

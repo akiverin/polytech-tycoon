@@ -96,12 +96,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public bool Hire(int index)
     {
-        if(DepartmentMode || index<0 || index>=BaseFacultyCount || Level<HireLevel(index) || Teacher(index)!=null || !CanAfford(HirePrice(index)))return false;
+        if(DepartmentMode || index<0 || index>=BaseFacultyCount || !PurchaseLevel(HireLevel(index)) || Teacher(index)!=null || !CanAfford(HirePrice(index)))return false;
         Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});FillTeachingPosts();Save();return true;
     }
     public bool Train(int index)
     {
-        var t=Teacher(index);if(t==null || Level<StaffLevel)return false;
+        var t=Teacher(index);if(t==null || !PurchaseLevel(StaffLevel))return false;
         int cost=TrainPrice(t);if(!CanAfford(cost))return false;
         Spend(CashLine.Personnel,cost);t.grade++;if(t.grade==2)t.automatic=true;Save();return true;
     }
@@ -166,7 +166,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool UpgradeYacht()
     {
         int cost=YachtUpgradePrice;
-        if(Level<YachtUnlockLevel || !CanAfford(cost) || AnyYachtAtSea())return false;
+        if(!PurchaseLevel(YachtUnlockLevel) || !CanAfford(cost) || AnyYachtAtSea())return false;
         Spend(CashLine.Construction,cost);yachtLevel++;Save();return true;
     }
     public int CompleteSailing()
@@ -190,8 +190,9 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool FloorOpen(int building,int floor)=>building>=1 && building<=2 && floor>=1 && floor<=(building==1?8:4)
         && ((building==1 && floor<=3) || (ownedFloors&FloorBit(building,floor))!=0);
     public bool Available(FloorPlan plan)=>plan!=null && FloorOpen(plan.building,plan.level);
+    internal bool FloorCanExpand(int building,int floor)=>unlimitedBudget || lessons>=Threshold(building,floor);
     public bool BuyFloor(int building,int floor){
-        if(building<1 || building>2 || floor<1 || floor>(building==1?8:4) || FloorOpen(building,floor) || lessons<Threshold(building,floor))return false;
+        if(building<1 || building>2 || floor<1 || floor>(building==1?8:4) || FloorOpen(building,floor) || !FloorCanExpand(building,floor))return false;
         if(!Spend(CashLine.Construction,FloorPrice(building,floor)))return false;
         ownedFloors|=FloorBit(building,floor);Save();return true;
     }
@@ -288,7 +289,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if (!Available(plan) || !room.Accessible || room.kind == "lift" || Get(room.Key) != null) return -1;
         var balance=CampusEconomy.Data;
         if (room.Key == FirstRoom) return balance.firstRoomPrice;
-        if (Get(FirstRoom) == null) return -1;
+        if (!CampusPurchasesReady) return -1;
         if (room.Key == SecondRoom) return balance.secondRoomPrice;
         if (room.IsHall)
             return (room.hall=="conference"?balance.conferenceHallPrice:balance.lectureHallPrice)+ClassroomExpansionPremium(plan,classroomCount);

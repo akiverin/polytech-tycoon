@@ -15,6 +15,7 @@ internal sealed class CampusStudio
     }
     public bool Ready(AcademicState state)
     {
+        if(state.unlimitedBudget)return true;
         switch(Craft){
             case StudioCraft.Models: return state.lessons>=10;
             case StudioCraft.Print: return state.Get(CampusStudios.ModelRoom)!=null;

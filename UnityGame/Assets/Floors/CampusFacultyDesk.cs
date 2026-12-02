@@ -49,7 +49,7 @@ public sealed partial class CampusFloors
         Label(new Rect(11,259,w-22,21),"Оклад "+Price(AcademicState.DailySalary(i))+" / день",13,true);
         if(member==null){
             int cost=AcademicState.HirePrice(i);
-            bool level=State.Level>=AcademicState.HireLevel(i);
+            bool level=State.PurchaseLevel(AcademicState.HireLevel(i));
             if(Button(new Rect(0,310,w,37),level?"Нанять · "+Price(cost):"Найм с уровня "+AcademicState.HireLevel(i),true,level && State.CanAfford(cost))
                 && State.Hire(i))CampusSound.Play("buy");
         }else Label(new Rect(4,306,w-8,34),"Проведено пар · "+member.lessons,14,true);
@@ -65,7 +65,7 @@ public sealed partial class CampusFloors
         Label(new Rect(11,211,w-22,21),training<0?"Все курсы пройдены":
             "Следующий курс · +"+Price(CampusEconomy.Data.trainingTuition)+" за студента",12,true,false,Teal);
         if(Button(new Rect(0,254,w,35),training<0?"Квалификация максимальная":"Повысить квалификацию · "+Price(training),true,
-            State.CanAfford(training) && State.Level>=AcademicState.StaffLevel)
+            State.CanAfford(training) && State.PurchaseLevel(AcademicState.StaffLevel))
             && State.Train(id))CampusSound.Play("upgrade");
         if(teacher.grade==0){
             Label(new Rect(4,305,w-8,30),"Дополнительные занятия открываются после первого курса.",12,false,false,Slate,true);

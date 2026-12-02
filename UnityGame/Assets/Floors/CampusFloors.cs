@@ -600,7 +600,8 @@ public sealed partial class CampusFloors : MonoBehaviour
         }
         string status,detail;
         if(!allowed){
-            status="Для открытия нужно пар: "+AcademicState.Threshold(plan.building,plan.level);detail="В меню «Этажи» · "+Price(AcademicState.FloorPrice(plan.building,plan.level));
+            status=State.FloorCanExpand(plan.building,plan.level)?"Этаж доступен к покупке":"Для открытия нужно пар: "+AcademicState.Threshold(plan.building,plan.level);
+            detail="В меню «Этажи» · "+Price(AcademicState.FloorPrice(plan.building,plan.level));
         }else if(rec==null){
             status=r.kind=="wc"?"Требуется строительство":"Помещение закрыто";
             detail=cost<0?"Сначала откройте аудиторию 1301":canteen?"2 места и 16 порций входят в открытие":r.Key==AcademicState.FirstRoom?"Группа 01  ·  8 студентов  ·  Е. Волкова":"Бюджет   "+BudgetText;
@@ -616,11 +617,11 @@ public sealed partial class CampusFloors : MonoBehaviour
         Label(new Rect(x,y+56,w,17),detail,12,false,false,Slate);
         y=panel.y+79;
         if(rec==null){
-            if(cost>=0 && Button(new Rect(x,y,w,28),(r.kind=="wc"?"Построить":"Открыть")+"   ·   "+Price(cost),true,State.CanAfford(cost) && !InTransit))
+            if(cost>=0 && Button(new Rect(x,y,w,28),(r.kind=="wc"?"Построить":"Открыть")+"   ·   "+Price(cost),true,State.CanAfford(cost) && (!InTransit || State.unlimitedBudget)))
             {if(State.Open(plan,r)){CampusSound.Play("buy");Rebuild();Select(r);}}
             return;
         }
-        bool manage=allowed && lesson==null && (!InTransit || canteen && journey!=null && journey.DiningActive);
+        bool manage=allowed && (State.unlimitedBudget || lesson==null && (!InTransit || canteen && journey!=null && journey.DiningActive));
         if(canteen){
             string serviceTime=rec.ServeSeconds.ToString("0.##",Russian)+" с";
             if(rec.service<2)serviceTime="С "+serviceTime+" до "+(rec.service==0?"1,65":"0,85")+" с";
@@ -667,8 +668,9 @@ public sealed partial class CampusFloors : MonoBehaviour
                 string name=plan.building==1?AcademicState.FloorNames[f]:f==1?"Вестибюль":"Учебный блок";
                 bool open=State.FloorOpen(plan.building,f);
                 int price=AcademicState.FloorPrice(plan.building,f);
-                string title=open?f+"   "+name:f+" этаж · "+(State.lessons<threshold?threshold+" пар · ":"Открыть · ")+Price(price);
-                if(Button(new Rect(0,i*32,contentW-2,28),title,open && f==plan.level,open || (State.lessons>=threshold && State.CanAfford(price)))
+                bool ready=State.FloorCanExpand(plan.building,f);
+                string title=open?f+"   "+name:f+" этаж · "+(ready?"Открыть · ":threshold+" пар · ")+Price(price);
+                if(Button(new Rect(0,i*32,contentW-2,28),title,open && f==plan.level,open || (ready && State.CanAfford(price)))
                     && (open || State.BuyFloor(plan.building,f)))
                     dest=System.Array.Find(catalog.floors,p=>p.building==plan.building && p.level==f);
             }

@@ -92,7 +92,7 @@ internal sealed class CampusServices : MonoBehaviour
         string pace=CampusCaretakers.SweepSeconds(grade).ToString("0.#",CultureInfo.GetCultureInfo("ru-RU"));
         CampusUI.Label(new Rect(16,178,pw-30,21),Cash(AcademicState.CleanerSalary(grade))+" / день     ·     "+pace+" с на уборку",14,CampusPalette.Teal,true);
         int price=hired?AcademicState.CleanerTrainingPrice(grade):state.CleanerHirePrice;
-        bool max=hired && grade==2,locked=state.Get(AcademicState.FirstRoom)==null,can=!max && !locked && state.CanAfford(price);
+        bool max=hired && grade==2,locked=!state.CampusPurchasesReady,can=!max && !locked && state.CanAfford(price);
         string label=locked?"Сначала откройте 1301":max?"Высшая квалификация":(hired?"Обучить":"Нанять")+"  ·  "+Cash(price);
         if(CampusUI.Button(new Rect(14,215,pw-28,38),label,can?CampusPalette.Navy:CampusUI.Soft,can?CampusPalette.Paper:CampusPalette.Quiet,15) && can){
             if(hired?state.TrainCleaner(page):state.HireCleaner())CampusSound.Play("upgrade");
@@ -137,9 +137,9 @@ internal sealed class CampusServices : MonoBehaviour
             Close();floors.FindEmployee(employee);
         }
         int price=hired?AcademicState.GuardTrainingPrice(grade):state.GuardHirePrice;
-        string label=state.Get(AcademicState.FirstRoom)==null?"Сначала откройте 1301":price<0?"Высшая квалификация":
+        string label=!state.CampusPurchasesReady?"Сначала откройте 1301":price<0?"Высшая квалификация":
             (hired?"Обучить":"Нанять")+" · "+Cash(price);
-        bool enabled=state.CanAfford(price) && state.Get(AcademicState.FirstRoom)!=null;
+        bool enabled=state.CanAfford(price) && state.CampusPurchasesReady;
         if(ServiceAction(new Rect(10,242,w-23,36),label,enabled) && (hired?state.TrainGuard(guardPage):state.HireGuard())){
             CampusSound.Play(hired?"upgrade":"buy");
             floors.RefreshEntryService();

@@ -31,7 +31,7 @@ internal sealed partial class AcademicState
 
     internal bool VenueReady(CampusVenue venue)
     {
-        if(VenueTier(venue)>0)return true;
+        if(unlimitedBudget || VenueTier(venue)>0)return true;
         return venue==CampusVenue.Circuit?EngineeringReady:Level>=ParkUnlock;
     }
 

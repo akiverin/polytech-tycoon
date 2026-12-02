@@ -30,7 +30,7 @@ internal sealed partial class AcademicState
     }
 
     internal bool ImproveLounge(FloorPlan plan){
-        if(!HasLounge(plan) || !Available(plan) || Get(FirstRoom)==null)return false;
+        if(!HasLounge(plan) || !Available(plan) || !CampusPurchasesReady)return false;
         int cost=LoungePrice(plan);
         if(cost<0 || !Spend(CashLine.Construction,cost))return false;
         corridors??=new();

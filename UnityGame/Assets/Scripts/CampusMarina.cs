@@ -205,7 +205,7 @@ public sealed class CampusMarina : MonoBehaviour
             wait=System.Math.Min(wait,turnaround);
             if(next<0 && turnaround<=0)next=i;
         }
-        bool unlock=floors.UniversityLevel>=AcademicState.YachtUnlockLevel;
+        bool unlock=state.PurchaseLevel(AcademicState.YachtUnlockLevel);
         string status=CampusClock.Raining?"Дождь · плавание закрыто":count==0?
             (unlock?"Большой Садовый пруд":"Доступно с уровня 2"):
             "В рейсе  "+outAtSea+" / "+count+"    ·    "+Money(floors.YachtFare)+" за яхту";
@@ -226,7 +226,7 @@ public sealed class CampusMarina : MonoBehaviour
             }
         }
         int cost=floors.YachtPrice;
-        bool upgrade=unlock && cost>0 && floors.Treasury>=cost && outAtSea==0;
+        bool upgrade=unlock && cost>0 && state.CanAfford(cost) && outAtSea==0;
         float bw=count==0?width-18:(width-23)*.5f,y=height-49;
         string label=tier==0?"Открыть клуб":tier==3?"Автоматизация":"Улучшить клуб";
         Ticket(new Rect(9,y,bw,40),cost<0?"Максимальный уровень":label,cost,upgrade,()=>{
@@ -235,7 +235,7 @@ public sealed class CampusMarina : MonoBehaviour
         if(count>0){
             int hull=state.HullPrice;
             Ticket(new Rect(14+bw,y,bw,40),hull<0?"Флот укомплектован":"Купить ещё яхту",hull,
-                hull>0 && floors.Treasury>=hull,()=>{
+                hull>0 && state.CanAfford(hull),()=>{
                     if(state.BuyHull()){SyncFleet();notice="Новая яхта · "+HullNames[modelCount-1];CampusSound.Play("buy");}
                 });
         }

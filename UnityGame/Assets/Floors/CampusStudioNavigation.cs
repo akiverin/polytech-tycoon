@@ -105,7 +105,7 @@ public sealed partial class CampusFloors
         string detail=tier<3?"+2 рабочих места   ·   +"+(tier==2?3:2)+" к довольству":"Все рабочие места обустроены";
         Label(new Rect(x,y+34,w,20),detail,12,false,false,Slate);
         if(tier==3){Label(new Rect(x,y+63,w,31),"Максимальный уровень",14,true,true,Teal);return;}
-        bool permitted=State.Get(AcademicState.FirstRoom)!=null;
+        bool permitted=State.CampusPurchasesReady;
         string action=permitted?"Расширить · "+Price(cost):"Сначала откройте 1301";
         if(Button(new Rect(x,y+63,w,31),action,true,permitted && State.CanAfford(cost)) && State.ImproveLounge(plan)){
             Rebuild();FocusLoungeSeats();CampusSound.Play("upgrade");

@@ -140,7 +140,7 @@ public sealed class CampusOptions : MonoBehaviour
         switch(string.Join(" ",terms).ToLowerInvariant()){
             case "money infinite":
                 floors.GameState.SetUnlimitedBudget(true);
-                consoleMessage="Безлимитный бюджет включён.";
+                consoleMessage="Покупки доступны без ограничений прогресса.";
                 break;
             case "money normal":
                 floors.GameState.SetUnlimitedBudget(false);

@@ -50,7 +50,7 @@ internal sealed partial class AcademicState
     }
     public bool HireCleaner(){
         cleaners??=new();
-        if(Get(FirstRoom)==null || cleaners.Count>=3 || !ChargeOperations(CleanerHirePrice))return false;
+        if(!CampusPurchasesReady || cleaners.Count>=3 || !ChargeOperations(CleanerHirePrice))return false;
         cleaners.Add(new CleanerContract());Save();return true;
     }
     public bool TrainCleaner(int staff){

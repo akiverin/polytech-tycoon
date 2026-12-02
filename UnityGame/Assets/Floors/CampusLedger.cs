@@ -115,6 +115,9 @@ internal sealed partial class AcademicState
         money-=cost;return true;
     }
     internal bool CanAfford(int cost) => cost>=0 && (unlimitedBudget || money>=cost);
+    internal bool PurchaseLevel(int level)=>unlimitedBudget || Level>=level;
+    internal bool CampusPurchasesReady=>unlimitedBudget || Get(FirstRoom)!=null;
+
     internal void SetUnlimitedBudget(bool unlimited)
     {
         unlimitedBudget=unlimited;

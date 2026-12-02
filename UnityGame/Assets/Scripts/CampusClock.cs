@@ -27,15 +27,17 @@ public sealed class CampusClock : MonoBehaviour
     public static float Sunlight {get;private set;}
     public static Vector2 GroundShadow {get;private set;}
     double previous,nextSave;
+    internal const int TripleSpeedLevel=11;
+    const string SpeedKey="polytech.clock.speed";
     static int speed=1;
     int previousMinute=-1, settledDay;
     float dawnUntil;
-    bool restoringNight;
+    bool restoringNight,speedValidated;
     CampusWorld world;
     void Awake()
     {
         world=GetComponent<CampusWorld>();
-        speed=PlayerPrefs.GetInt("polytech.clock.speed",1)==2?2:1;
+        speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,3);
         Time.timeScale=speed;
         if(PlayerPrefs.HasKey(SaveKey))calendar=PlayerPrefs.GetFloat(SaveKey);
         else if(PlayerPrefs.HasKey("polytech.clock.openSeconds"))calendar=PlayerPrefs.GetFloat("polytech.clock.openSeconds")*600d/360d;
@@ -56,6 +58,10 @@ public sealed class CampusClock : MonoBehaviour
         calendar+=(now-previous)*speed;
         previous=now;
         if(!floors)floors=GetComponent<CampusFloors>();
+        if(floors && !speedValidated){
+            speedValidated=true;
+            if(speed==3 && floors.UniversityLevel<TripleSpeedLevel)ChangeSpeed(2);
+        }
         if(floors && settledDay!=DayIndex){
             if(settledDay>0 || restoringNight)dawnUntil=Time.unscaledTime+5;
             settledDay=DayIndex;floors.GameState.AdvanceFinancialDay(settledDay);
@@ -155,7 +161,8 @@ public sealed class CampusClock : MonoBehaviour
             }
             GUI.depth=depth;
         }
-        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && !CampusMarina.Opened && !CampusProjects.Blocked && !CampusTransitPanel.Blocked)Draw(width);
+        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && !CampusMarina.Opened && !CampusProjects.Blocked && !CampusTransitPanel.Blocked)
+            Draw(width,floors.UniversityLevel>=TripleSpeedLevel);
         if(dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
             float bw=Mathf.Min(width-24,302);var r=new Rect((width-bw)/2,101,bw,52);
@@ -174,7 +181,13 @@ public sealed class CampusClock : MonoBehaviour
         return ClockRect(Screen.width/s).Contains(new Vector2(screen.x/s,(Screen.height-screen.y)/s));
     }
 
-    static void Draw(float width)
+    static void ChangeSpeed(int value)
+    {
+        speed=value;Time.timeScale=value;
+        PlayerPrefs.SetInt(SpeedKey,value);Store();
+    }
+
+    static void Draw(float width,bool triple)
     {
         bool day=Sunlight>.30f;
         Rect r=ClockRect(width);
@@ -194,9 +207,9 @@ public sealed class CampusClock : MonoBehaviour
         CampusUI.Label(new Rect(r.x+79,r.y+1,60,13),Weather,10,CampusUI.Gold);
         CampusUI.Label(new Rect(r.x+79,r.y+13,60,14),"День "+DayIndex,11,CampusUI.Soft);
         if(CampusUI.Button(new Rect(r.xMax-44,r.y+1,42,26),"×"+speed,
-            speed==2?CampusPalette.Sun:CampusPalette.Teal,speed==2?CampusPalette.Navy:CampusUI.Cream,15)){
-            speed=3-speed;Time.timeScale=speed;
-            PlayerPrefs.SetInt("polytech.clock.speed",speed);Store();CampusSound.Play("tap");
+            speed>1?CampusPalette.Sun:CampusPalette.Teal,speed>1?CampusPalette.Navy:CampusUI.Cream,15)){
+            ChangeSpeed(speed<(triple?3:2)?speed+1:1);
+            CampusSound.Play("tap");
         }
     }
 }
