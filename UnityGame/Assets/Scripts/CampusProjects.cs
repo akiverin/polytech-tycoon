@@ -313,7 +313,7 @@ internal sealed class CampusProjects : MonoBehaviour
         CampusUI.Label(new Rect(13,titleY+48,width-26,20),info,width<330?11:12,CampusPalette.Teal,true);
         if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-80,width-18,32));
         else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0 && height>=245){
-            string status=CampusClock.Raining?"Дождь · клуб временно закрыт":
+            string status=CampusClock.Raining?"В дождь занятий нет":
                 LeisureOutside()?"Открыто для студентов":"Студенты придут на перемене";
             CampusUI.Label(new Rect(13,titleY+70,width-26,17),status,12,CampusPalette.Quiet);
         }

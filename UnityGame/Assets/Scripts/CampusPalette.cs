@@ -86,7 +86,7 @@ internal static class CampusPalette
         var tile=new Rect(r.x+1,r.y,r.width-2,r.height);
         Color baseColor=Color.Lerp(new Color32(40,52,89,255),accent,r.Contains(Event.current.mousePosition)?.42f:.20f);
         Tile(tile,active?accent:baseColor);
-        DockIcon(new Rect(mid-12,r.y+2,24,21),icon,accent);
+        DockIcon(new Rect(mid-12,r.y+2,24,21),icon,active?Navy:accent);
         CampusUI.Label(new Rect(r.x,r.y+20,r.width,16),label,12,active?Navy:Paper,true,TextAnchor.MiddleCenter);
         return clicked;
     }
