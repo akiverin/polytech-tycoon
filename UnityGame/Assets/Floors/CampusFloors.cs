@@ -201,8 +201,6 @@ public sealed partial class CampusFloors : MonoBehaviour
             if(journey!=null && journey.RoomId==finished.id)
                 journey.Dismiss(State.attended);
             if(IsInside && journey!=null && journey.OnPlan(plan))CampusSound.Play("bell");
-            if(plan!=null && plan.building==1 && plan.level==3 && State.Get("1-3-service")==null)
-                notice+="   ·   Откройте столовую к перемене";
             noticeUntil=Time.unscaledTime+4.5f;
             if(IsInside)Rebuild();
         }
@@ -392,7 +390,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             if(!string.IsNullOrEmpty(notice) && Time.unscaledTime<noticeUntil)
             {
                 float width=Mathf.Min(Width-24,308);
-                var toast=new Rect((Width-width)*.5f,57,width,26);Plate(toast,Teal,7);
+                var toast=new Rect((Width-width)*.5f,71,width,26);Plate(toast,Teal,7);
                 Label(toast,notice,11,false,true,Cream);
             }
             if(loungeCard && menu==Flyout.None)DrawLoungeCard();

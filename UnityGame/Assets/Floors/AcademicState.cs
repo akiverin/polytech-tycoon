@@ -403,7 +403,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         }
         attended = (attended + count) % GroupSize;
         Save();
-        return count + " студ. прошли пару   +" + Math.Max(0,revenue-teachingCost).ToString("N0") + " ₽";
+        return "Пара · " + count + " студ. · +" + Math.Max(0,revenue-teachingCost).ToString("N0") + " ₽";
     }
 
     const string SaveKey = "polytech.unity.academic.1";
