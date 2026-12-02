@@ -8,15 +8,28 @@ Shader "Campus/Pixel Surface" {
     #include "UnityCG.cginc"
     #include "CampusLight.cginc"
     struct A {float4 pos:POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
-    struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
-    sampler2D _MainTex; float _CampusFacade;
-    V vert(A v){V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;return o;}
+    struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;float3 world:TEXCOORD1;};
+    sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade;
+    V vert(A v){
+      V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;
+      o.world=mul(unity_ObjectToWorld,v.pos).xyz;return o;
+    }
     fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
       half3 shaded=CampusGrade(c.rgb,0);
-      float2 pane=floor(float2(i.uv.x*29,i.uv.y*8));
-      float lamps=step(.49,frac(sin(dot(pane,float2(22.7,64.9)))*1452.65));
-      float glass=saturate((c.b-c.r-.015)*15)*lamps*_CampusFacade;
-      shaded=lerp(shaded,half3(1,.76,.38)*(c.r*.47+.55),glass*_CampusNight*.9);
+      if(_CampusFacade>.5){
+        float y=floor((1-i.uv.y)*_MainTex_TexelSize.w);
+        float pane=fmod(y+25,34);
+        float roomY=floor(i.world.y/1.15);
+        half source=CampusWindowPower(i.world.x,roomY)*_CampusAtmosphere.y;
+        half glass=saturate((c.b-c.r+.065)*7)*step(1,pane)*step(pane,22);
+        half3 hot=CampusWindowHue(i.world.x,roomY);
+        half detail=.57+dot(c.rgb,half3(.24,.56,.20))*.46+(1-step(5,pane))*.11;
+        // Keep the drawn mullions and shutters inside a bright room readable.
+        shaded=lerp(shaded,saturate(hot*detail+half3(.09,.077,.05)),glass*source);
+        half bounced=step(23,pane)*step(pane,27)*(1-saturate((pane-23)*.2));
+        shaded+=hot*source*bounced*.17;
+        shaded+=half3(.14,.08,.02)*_CampusAtmosphere.x*glass*(1-step(5,pane));
+      }
       return fixed4(shaded,c.a);}
     ENDCG
    }

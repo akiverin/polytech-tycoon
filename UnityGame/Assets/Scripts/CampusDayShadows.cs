@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -5,8 +6,8 @@ using UnityEngine.Rendering;
 public sealed class CampusDayShadows : MonoBehaviour
 {
     Material material;
-    Mesh patch, lanterns;
-    Material glass;
+    Mesh patch, lanterns, windows;
+    Material glass, spill;
     static readonly int Cast = Shader.PropertyToID("_Cast");
 
     void Start()
@@ -31,7 +32,55 @@ public sealed class CampusDayShadows : MonoBehaviour
         renderer.receiveShadows = false;
         renderer.sharedMaterial = material;
         AddLanternGlass();
+        AddWindowSpill();
         LateUpdate();
+    }
+
+    void AddWindowSpill()
+    {
+        var shader=Resources.Load<Shader>("Shaders/CampusWindowSpill");
+        if(!shader)return;
+        spill=new Material(shader);
+        var vertices=new List<Vector3>();
+        var uv=new List<Vector2>();
+        var windowsAndFloor=new List<Vector3>();
+        var faces=new List<int>();
+        void Fan(Vector3 origin,Vector3 tip,Vector3 across,float mouth,float end,float kind,Vector3 window){
+            int first=vertices.Count;
+            vertices.Add(origin-across*mouth);vertices.Add(origin+across*mouth);
+            vertices.Add(tip-across*end);vertices.Add(tip+across*end);
+            uv.Add(new Vector2(-1,0));uv.Add(new Vector2(1,0));uv.Add(new Vector2(-1,1));uv.Add(new Vector2(1,1));
+            for(int i=0;i<4;i++)windowsAndFloor.Add(new Vector3(window.x,window.y,kind));
+            faces.Add(first);faces.Add(first+2);faces.Add(first+1);
+            faces.Add(first+1);faces.Add(first+2);faces.Add(first+3);
+        }
+
+        // Positions follow the original folded façade and its painted room grid.
+        foreach(int room in new[]{1,3,6,10,12,15}){
+            float x=(room+.50f)/.71f-12.65f;
+            float slope=x<-.65f?4.65f/11.85f:-.80f/11.95f;
+            float z=2.65f+(x+.65f)*slope;
+            Vector3 outward=new Vector3(slope,0,-1).normalized;
+            Vector3 across=new Vector3(1,0,slope).normalized;
+            var sill=new Vector3(x,.89f,z)+outward*.05f;
+            var path=new Vector3(x,.139f,z);
+            // A broad trapezoid on the ground and a thinner shaft above it.
+            float length=3.55f+room%4*.53f;
+            Fan(path+outward*.32f,path+outward*length,across,.30f,1.12f,0,sill);
+            Fan(sill,path+outward*(length-.3f),across,.29f,.92f,1,sill);
+            if(room==3 || room==10 || room==15){
+                var high=sill+Vector3.up*1.14f+across*.16f;
+                Fan(high,path+outward*(length+1.5f)+across*.16f,across,.23f,.84f,1,high);
+            }
+        }
+        windows=new Mesh{name="Свет из окон на площади"};
+        windows.SetVertices(vertices);windows.SetUVs(0,uv);windows.SetUVs(1,windowsAndFloor);windows.SetTriangles(faces,0);
+        windows.UploadMeshData(true);
+        var obj=new GameObject(windows.name){layer=gameObject.layer};
+        obj.transform.SetParent(transform,false);
+        obj.AddComponent<MeshFilter>().sharedMesh=windows;
+        var renderer=obj.AddComponent<MeshRenderer>();
+        renderer.shadowCastingMode=ShadowCastingMode.Off;renderer.receiveShadows=false;renderer.sharedMaterial=spill;
     }
 
     void AddLanternGlass()
@@ -75,13 +124,15 @@ public sealed class CampusDayShadows : MonoBehaviour
     {
         if (!material) return;
         Vector2 direction = CampusClock.GroundShadow;
-        material.SetVector(Cast, new Vector4(direction.x, direction.y, CampusClock.Sunlight, 0f));
+        material.SetVector(Cast, new Vector4(direction.x, direction.y, CampusClock.ShadowStrength, CampusClock.Sunlight));
     }
 
     void OnDestroy()
     {
         if (lanterns) Destroy(lanterns);
         if (glass) Destroy(glass);
+        if (windows) Destroy(windows);
+        if (spill) Destroy(spill);
         if (patch) Destroy(patch);
         if (material) Destroy(material);
     }

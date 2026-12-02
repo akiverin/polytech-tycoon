@@ -61,27 +61,45 @@ public sealed class CampusClock : MonoBehaviour
             settledDay=DayIndex;floors.GameState.AdvanceFinancialDay(settledDay);
             restoringNight=false;Store();
         }
-        float angle=(Hour-6)*Mathf.PI/12;
-        float elev=Mathf.Sin(angle);
-        Sunlight=Mathf.SmoothStep(0,1,Mathf.InverseLerp(-.18f,.42f,elev));
-        float amber=Sunlight*(1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.75f,elev)));
-        Color tint=Color.Lerp(new Color(.37f,.49f,.69f),Color.white,Sunlight);
-        tint=Color.Lerp(tint,new Color(1.13f,.84f,.67f),amber*.73f);
-        tint=Color.Lerp(tint,Raining?new Color(.72f,.81f,.94f):new Color(.90f,.93f,1f),Sky==0?0:Sky==1?.36f:.72f);
-        Shader.SetGlobalVector("_CampusTint",new Vector4(tint.r,tint.g,tint.b,1));
-        Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
-        GroundShadow=new Vector2(Mathf.Cos(angle)*(.43f+.54f*(1-Mathf.Max(0,elev))),-.28f-.12f*Mathf.Sin(angle));
-        if(world && world.Cam){
-            bool outside=(world.Cam.cullingMask & (1<<8))!=0;
-            world.Cam.backgroundColor=outside?Color.Lerp(new Color32(43,63,80,255),new Color32(175,186,148,255),Sunlight):
-                Color.Lerp(new Color32(112,119,124,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
-        }
+        PaintLight();
         int minute=(int)(Hour*60)%1440;
         if(minute!=previousMinute){
             previousMinute=minute;TimeLabel=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
         }
         if(now>nextSave){nextSave=now+10;Store();}
     }
+
+    void PaintLight()
+    {
+        float hour=Hour;
+        Sunlight=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(16.6f,19.65f,hour));
+        float morning=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,11,hour));
+        float sunset=Mathf.SmoothStep(0,1,Mathf.InverseLerp(14.5f,17.4f,hour))*
+            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(17.4f,19.4f,hour)));
+        float glow=Mathf.Max(morning*.73f,sunset);
+        float cloud=Sky==0?0:Sky==1?.42f:.8f;
+        float gold=glow*(1-cloud*.50f);
+        float blueHour=Mathf.SmoothStep(0,1,Mathf.InverseLerp(17.8f,19.1f,hour))*
+            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(19.2f,21.8f,hour)));
+        float windows=Mathf.SmoothStep(0,1,Mathf.InverseLerp(17.1f,19.2f,hour));
+
+        Color daylight=Color.Lerp(new Color(1.065f,1.005f,.91f),new Color(1.23f,.95f,.71f),gold);
+        daylight=Color.Lerp(daylight,new Color(.89f,.94f,1.025f),cloud*.40f);
+        Color night=Color.Lerp(new Color(.335f,.455f,.69f),new Color(.43f,.53f,.78f),blueHour);
+        Color tint=Color.Lerp(night,daylight,Sunlight);
+        Shader.SetGlobalVector("_CampusTint",new Vector4(tint.r,tint.g,tint.b,1));
+        Shader.SetGlobalVector("_CampusAtmosphere",new Vector4(gold,windows,Raining?1:0,blueHour));
+        Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
+        GroundShadow=new Vector2(Mathf.Lerp(-1.28f,1.25f,Mathf.InverseLerp(8,18,hour)),.36f+glow*.42f);
+        ShadowStrength=Sunlight*(1-cloud*.57f);
+        if(world && world.Cam){
+            bool outside=(world.Cam.cullingMask & (1<<8))!=0;
+            world.Cam.backgroundColor=outside?Color.Lerp(new Color32(32,44,74,255),new Color32(175,184,143,255),Sunlight):
+                Color.Lerp(new Color32(112,119,124,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
+        }
+    }
+
+    internal static float ShadowStrength {get;private set;}
     void OnApplicationPause(bool paused){if(paused)Store();}
     void OnApplicationQuit()=>Store();
     // Keep an academic transaction and its bell on the same saved clock.

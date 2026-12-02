@@ -7,6 +7,7 @@ Shader "Campus/Daylight on paving" {
    #pragma vertex vert
    #pragma fragment frag
    #include "UnityCG.cginc"
+   #include "CampusLight.cginc"
 
    struct V { float4 position:SV_POSITION; float2 ground:TEXCOORD0; };
    float4 _Cast;
@@ -40,16 +41,21 @@ Shader "Campus/Daylight on paving" {
            coverage=max(coverage,building(p,float2(-1.6,13.65),float2(2,4.3),0,4.7));
            coverage=max(coverage,building(p,float2(-1.6,8.65),float2(1.05,1.05),0,1.69));
        }
-       float shade=coverage*_Cast.z*.39;
+       float shade=coverage*_Cast.z*(.32+_CampusAtmosphere.x*.18);
        // The five promenade lanterns share one strip. The inner amber core is
        // smaller than the surrounding light, as with a warm bulb in frosted glass.
        float dx=min(min(abs(p.x+18),abs(p.x+10)),min(abs(p.x+3),min(abs(p.x-6),abs(p.x-14))));
        float r=length(float2(dx,p.y+5.8));
-       float warm=(1-smoothstep(.22,2.30,r))*(1-smoothstep(.15,.83,_Cast.z))*.42;
-       float alpha=warm+shade*(1-warm);
+       float lantern=1-smoothstep(0,2.65,r);
+       float core=1-smoothstep(.32,.89,r);
+       float warm=(lantern*.47+core*.13)*_CampusAtmosphere.y;
+       // Broad dappled sun along the riverside path; painted shapes stay sharp.
+       float mosaic=floor((sin(floor(p.x*7)/18+p.y*.92)+sin(p.x*.62-p.y*.27))*3)*.10+.56;
+       float daylight=(1-coverage)*saturate(mosaic)*(1-smoothstep(.4,6,abs(p.y+3)))*_CampusAtmosphere.x*.25;
+       float alpha=warm+daylight+shade*(1-warm);
        clip(alpha-.003);
        half3 amber=lerp(half3(.94,.53,.19),half3(1,.83,.48),1-smoothstep(.10,1.75,r));
-       half3 pixel=(half3(.12,.19,.24)*shade*(1-warm)+amber*warm)/max(alpha,.003);
+       half3 pixel=(half3(.18,.22,.35)*shade*(1-warm)+amber*warm+half3(1,.83,.47)*daylight)/max(alpha,.003);
        return fixed4(pixel,alpha);
    }
    ENDCG

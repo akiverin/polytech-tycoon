@@ -18,7 +18,14 @@ Shader "Campus/Pixel Canopy" {
    p+=right*(v.offset.x+sway)+up*v.offset.y;
    o.pos=mul(UNITY_MATRIX_VP,float4(p,1));o.uv=v.uv;o.color=v.color;return o;
  }
- fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;clip(c.a-.48);return fixed4(CampusGrade(c.rgb,0),c.a);}
+ fixed4 frag(V i):SV_Target {
+   fixed4 c=tex2D(_MainTex,i.uv)*i.color;clip(c.a-.48);
+   half3 foliage=CampusGrade(c.rgb,0);
+   // Edges of leaf clusters pick up the low, warm sun while trunks stay cool.
+   half crown=smoothstep(.31,.77,i.uv.y)*smoothstep(.29,.64,dot(c.rgb,half3(.30,.57,.13)));
+   foliage+=half3(.20,.115,.029)*crown*_CampusAtmosphere.x;
+   return fixed4(saturate(foliage),c.a);
+ }
  ENDCG
  }
  }
