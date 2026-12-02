@@ -245,8 +245,8 @@ public sealed class CampusLife : MonoBehaviour
         }
         visitor.blocked=0;
         Move(visitor,target,activity,camera,true);
-        if(visitor.distance>.04f && visitor.distance<limit-.04f)return;
-        if(Mathf.Abs(distance-visitor.distance)>.12f)return;
+        if(distance>0 && distance<limit)return;
+        if(Mathf.Abs(distance-visitor.distance)>.04f)return;
         if(onShore){visitor.direction=-visitor.direction;return;}
         if(visitor.path==stroll){visitor.distance=visitor.direction>0?0:limit;return;}
         if(visitor.direction>0){
