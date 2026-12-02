@@ -281,7 +281,9 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         pendingMeals=0;diningMask=0;legacyRestMask=0;diningRevenue=0;diningServed=0;diningRoom="";
     }
 
-    public int OpenPrice(FloorPlan plan, CampusRoom room)
+    public int OpenPrice(FloorPlan plan, CampusRoom room)=>OpenPrice(plan,room,ClassroomCount);
+
+    int OpenPrice(FloorPlan plan, CampusRoom room,int classroomCount)
     {
         if (!Available(plan) || !room.Accessible || room.kind == "lift" || Get(room.Key) != null) return -1;
         var balance=CampusEconomy.Data;
@@ -289,24 +291,24 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if (Get(FirstRoom) == null) return -1;
         if (room.Key == SecondRoom) return balance.secondRoomPrice;
         if (room.IsHall)
-            return (room.hall=="conference"?balance.conferenceHallPrice:balance.lectureHallPrice)+ClassroomExpansionPremium(plan);
+            return (room.hall=="conference"?balance.conferenceHallPrice:balance.lectureHallPrice)+ClassroomExpansionPremium(plan,classroomCount);
         var studio=CampusStudios.For(room.Key);
-        if(studio!=null)return studio.Ready(this)?studio.Price+ClassroomExpansionPremium(plan):-1;
+        if(studio!=null)return studio.Ready(this)?studio.Price+ClassroomExpansionPremium(plan,classroomCount):-1;
         switch (room.kind)
         {
             case "wc": return 650 * RubleScale;
-            case "class": return balance.classroomPrice+ClassroomExpansionPremium(plan);
+            case "class": return balance.classroomPrice+ClassroomExpansionPremium(plan,classroomCount);
             case "library": return 4200 * RubleScale;
             case "canteen": return 420000;
             default: return 1800 * RubleScale;
         }
     }
 
-    int ClassroomExpansionPremium(FloorPlan plan)
+    int ClassroomExpansionPremium(FloorPlan plan,int classroomCount)
     {
         var balance=CampusEconomy.Data;
         return Math.Max(0,plan.level-3)*balance.upperFloorPremium+
-            Math.Max(0,ClassroomCount-2)*balance.expansionPremium;
+            Math.Max(0,classroomCount-2)*balance.expansionPremium;
     }
 
     public bool Open(FloorPlan plan, CampusRoom room)
@@ -314,11 +316,15 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         int cost = OpenPrice(plan, room);
         if (!CanAfford(cost)) return false;
         Spend(CashLine.Construction,cost);
-        rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0, lectureHall=room.IsHall});
+        AddRoom(room);
         FillTeachingPosts();
         Save();
         return true;
     }
+
+    void AddRoom(CampusRoom room)=>rooms.Add(new RoomProgress {
+        id=room.Key,kind=room.kind,food=room.kind=="canteen"?16:0,lectureHall=room.IsHall
+    });
 
     public static int Tier(RoomProgress r,RoomUpgrade upgrade)
     {
@@ -356,6 +362,12 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         int cost=UpgradePrice(r,upgrade);
         if(!CanAfford(cost))return false;
         Spend(CashLine.Construction,cost);
+        RaiseRoomTier(r,upgrade);
+        Save();return true;
+    }
+
+    static void RaiseRoomTier(RoomProgress r,RoomUpgrade upgrade)
+    {
         switch(upgrade){
             case RoomUpgrade.Seats:r.capacity++;break;
             case RoomUpgrade.Interior:r.interior++;break;
@@ -368,7 +380,6 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                 if(r.menu==1)r.mains+=samples;else r.sweets+=samples;
                 break;
         }
-        Save();return true;
     }
 
     public static bool ScheduledRoom(RoomProgress room)=>room?.kind=="class";

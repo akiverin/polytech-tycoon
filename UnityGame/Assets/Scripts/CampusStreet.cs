@@ -72,7 +72,7 @@ internal static class CampusStreet
         pavement.localRotation=Along;
 
         Link(parent,ink,CampusTraffic.PathPoint(CampusTraffic.Crosswalk),CampusTraffic.WalkPoint(true,0));
-        Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.20f),true);
+        Link(parent,ink,CampusTraffic.PathPoint(-10f),new Vector3(-15.55f,.17f,-9.20f));
         Link(parent,ink,CampusTraffic.PathPoint(31.7f),new Vector3(-14.3f,.17f,29.3f));
 
         for(int i=0;i<4;i++){
@@ -82,24 +82,11 @@ internal static class CampusStreet
         return BuildSignals(parent,ink);
     }
 
-    static void Link(Transform parent,Material ink,Vector3 from,Vector3 to,bool quay=false)
+    static void Link(Transform parent,Material ink,Vector3 from,Vector3 to)
     {
         from.y=to.y=.172f;
         Vector3 flat=to-from,left=Vector3.Cross(Vector3.up,flat.normalized)*.76f;
         Pavers(parent,ink,"Ответвление тротуара",new[]{from-left,to-left,to+left,from+left},"surface14",4f);
-        if(!quay)return;
-
-        float length=flat.magnitude;
-        var bridge=new CampusPropMesh();
-        bridge.Box(0,-.116f,0,1.52f,.22f,length,"A19179");
-        for(int side=-1;side<=1;side+=2){
-            bridge.Box(side*.70f,.42f,0,.082f,.081f,length-.34f,"705D4C");
-            bridge.Box(side*.70f,.18f,0,.055f,.054f,length-.39f,"8F765D");
-            for(int i=-1;i<=1;i++)
-                bridge.Box(side*.70f,.03f,i*(length-.54f)*.5f,.087f,1.06f,.085f,"695C4E");
-        }
-        var link=bridge.Build(parent,"Мостик набережной",ink,(from+to)*.5f);
-        link.localRotation=Quaternion.LookRotation(flat);
     }
 
     static void Crossing(CampusPropMesh street,float z)

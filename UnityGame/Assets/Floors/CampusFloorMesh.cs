@@ -57,13 +57,15 @@ internal sealed partial class CampusFloorMesh
         indices.Add(n); indices.Add(n+2); indices.Add(n+1); indices.Add(n); indices.Add(n+3); indices.Add(n+2);
     }
 
-    void Box(float x,float y,float z,float w,float h,float d,string tint)
+    void Box(float x,float y,float z,float w,float h,float d,string tint,float yaw=0)
     {
         if (w<=0 || d<=0 || h<=0) return;
         Color col=Ink(tint);
         var p=section.Local(x,y-h*.5f,z);
-        var right=section.Rotation*Vector3.right*(w*.5f);
-        var fwd=section.Rotation*Vector3.forward*(d*.5f);
+        Quaternion orientation=section.Rotation;
+        if(yaw!=0)orientation*=Quaternion.Euler(0,yaw,0);
+        var right=orientation*Vector3.right*(w*.5f);
+        var fwd=orientation*Vector3.forward*(d*.5f);
         var up=Vector3.up*h;
         var a=p-right-fwd; var b=p+right-fwd; var c=p+right+fwd; var e=p-right+fwd;
         Quad(a+up,b+up,c+up,e+up,col*tone[0],w,d);
@@ -1116,21 +1118,24 @@ internal sealed partial class CampusFloorMesh
         }
     }
 
-    public Mesh Build(FloorPlan plan,AcademicState state,CampusRoom selected)
+    internal Mesh BuildRoomMarker(CampusRoom room)
+    {
+        section=room;
+        ClassroomEntrance(room);
+        return Bake("Маркер выбранной аудитории");
+    }
+
+    public Mesh Build(FloorPlan plan,AcademicState state)
     {
         if(plan.building==1)BuildJoinedSlab(plan.slabs[0],plan.slabs[1]);
-        else foreach (var s in plan.slabs){
-            section=s;
-            Box(0,-.25f,0,s.width,.44f,s.depth,"A77560");
-            Box(0,-.015f,0,s.width-.04f,.09f,s.depth-.04f,"DBC8A3");
-        }
+        else BuildStemSlab(plan.slabs[0],plan.slabs[1]);
         for(int i=0;i<plan.rooms.Length;i++){
             var r=plan.rooms[i];
             section=r;
             if(r.kind=="lobby"){Lobby(r);continue;}
             var rec=state.Get(r.Key);
             bool opened=rec!=null || r.kind=="lift" || r.kind=="security";
-            string edge=r==selected?"D99842":"AC997F";
+            const string edge="AC997F";
             Box(0,.082f,0,r.width,.091f,r.depth,edge);
             if(r.bend!=0)BendBand(new BendExtension(r),.128f,edge);
             Flooring(r,opened,rec==null?0:rec.interior,plan.level);
@@ -1139,11 +1144,15 @@ internal sealed partial class CampusFloorMesh
             wallIndex=0;
             if(r.kind=="security")SecurityOffice(r,state);
             else Fixtures(r,rec,plan.level);
-            if(r==selected && r.kind=="class")ClassroomEntrance(r);
         }
         if(plan.building==1 && plan.level==1)Checkpoint(state);
         if(state.Available(plan) && AcademicState.HasLounge(plan))Lounge(plan,state);
-        var mesh=new Mesh {name="План "+plan.building+" / "+plan.level};
+        return Bake("План "+plan.building+" / "+plan.level);
+    }
+
+    Mesh Bake(string name)
+    {
+        var mesh=new Mesh {name=name};
         if(vertices.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,architectural);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();
         return mesh;

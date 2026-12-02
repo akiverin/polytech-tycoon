@@ -9,7 +9,7 @@ public sealed class CampusWorld : MonoBehaviour
     CampusMarina marina;
     CampusProjects projects;
     CampusCommute commute;
-    Transform exterior;
+    Transform exterior,fence;
     Vector3 focus;
     float yaw,pitch;
     float lastAspect;
@@ -45,12 +45,20 @@ public sealed class CampusWorld : MonoBehaviour
         HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,14.57f),new Vector3(4,4.7f,6.76f),0);
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
+        RefreshFence();
         gameObject.AddComponent<CampusTasks>();gameObject.AddComponent<CampusServices>();
         gameObject.AddComponent<CampusTransitPanel>().Init(this,floors.GameState);
         projects=exterior.gameObject.AddComponent<CampusProjects>();projects.Init(this,floors.GameState);
         commute=exterior.gameObject.AddComponent<CampusCommute>();commute.Init(this,floors.GameState);
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
         ShowExterior(true);
+    }
+
+    internal void RefreshFence()
+    {
+        bool installed=floors.GameState.HasSecurity(SecurityUpgrade.Perimeter);
+        if(installed && !fence)fence=CampusFence.Build(exterior);
+        if(fence && fence.gameObject.activeSelf!=installed)fence.gameObject.SetActive(installed);
     }
     void HitBuilding(string id,Vector3 position,Vector3 size,float rotation)
     {

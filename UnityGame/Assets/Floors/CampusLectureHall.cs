@@ -4,17 +4,39 @@ internal sealed partial class CampusFloorMesh
 {
     static float HallRowSpacing(CampusRoom room)=>.53f+(room.depth-3)*.29f;
 
+    static float HallSeatYaw(CampusRoom room,Vector3 seat)
+    {
+        float focalDepth=room.depth*.5f-.20f-seat.z;
+        return Mathf.Clamp(Mathf.Atan2(-seat.x,focalDepth)*Mathf.Rad2Deg,-57f,57f);
+    }
+
+    internal static Vector3 SeatFacing(CampusRoom room,int index)
+    {
+        Vector3 forward=room.IsHall
+            ? Quaternion.Euler(0,HallSeatYaw(room,HallSeat(room,index)),0)*Vector3.forward
+            : Vector3.forward;
+        return room.Rotation*forward;
+    }
+
     internal static Vector3 HallSeat(CampusRoom room,int index)
     {
         int row=index/4,column=index%4;
         float side=column<2?-1:1;
         float distance=column==0 || column==3
-            ?Mathf.Min(4.44f,room.width*.345f)
-            :Mathf.Min(1.34f,room.width*.118f);
-        return new Vector3(side*distance,HallRowRise(row),-room.depth*.5f+.41f+row*HallRowSpacing(room));
+            ?Mathf.Min(3.90f,room.width*.315f)
+            :Mathf.Min(1.33f,room.width*.118f);
+        distance*=1-row*.064f;
+        float curve=HallArc(room,distance);
+        return new Vector3(side*distance,HallRowRise(row),-room.depth*.5f+.40f+row*HallRowSpacing(room)+curve);
     }
 
     static float HallRowRise(int row)=>(3-row)*.11f;
+    static float HallArc(CampusRoom room,float x)
+    {
+        float outer=Mathf.Min(3.90f,room.width*.315f);
+        float sweep=Mathf.Clamp01(Mathf.Abs(x)/outer);
+        return .32f*sweep*sweep;
+    }
 
     void LectureHall(CampusRoom room,RoomProgress progress)
     {
@@ -26,48 +48,22 @@ internal sealed partial class CampusFloorMesh
         string casework="5B4B50",brass="DDBC81";
         string aisle=conference?"4E716E":"73505C";
         float spacing=HallRowSpacing(room),tierWidth=conference?w-3.54f:w-.19f;
-        float outer=HallSeat(room,3).x,inner=HallSeat(room,2).x;
-        float deskWidth=outer-inner+.78f;
         for(int row=0;row<4;row++){
-            float z=HallSeat(room,row*4).z-.011f,rise=HallRowRise(row);
-            Box(0,.154f+rise*.5f,z+.035f,tierWidth,rise,spacing,"817869");
-            Box(0,.157f+rise,z+.035f,tierWidth-.06f,.010f,spacing-.021f,oak);
-            Box(0,.165f+rise,z+.035f,1.07f,.017f,spacing-.025f,aisle);
-            Box(0,.158f+rise,z+.028f+spacing*.5f,tierWidth-.016f,.020f,.017f,"B28F68");
+            float z=-back+.411f+row*spacing,rise=HallRowRise(row);
+            HallTier(room,tierWidth,z,rise,spacing,oak);
+            Box(0,.166f+rise,z+.015f,1.02f,.017f,spacing-.035f,aisle);
             for(int step=-1;step<=1;step+=2){
-                Box(step*.49f,.177f+rise,z+spacing*.5f,.07f,.018f,.035f,brass);
-                Box(step*(tierWidth*.5f-.25f),.168f+rise,z+.029f,.024f,.010f,spacing-.04f,"E0BC84");
+                float x=step*(tierWidth*.5f-.25f);
+                Box(step*.46f,.177f+rise,z+spacing*.48f,.07f,.016f,.035f,brass);
+                Box(x,.168f+rise,z+HallArc(room,x)+.018f,.025f,.010f,spacing-.07f,"E0BC84");
             }
-            for(int bank=-1;bank<=1;bank+=2){
-                float desk=bank*(outer+inner)*.5f,deskZ=z+spacing*.45f;
-                Box(desk,.56f+rise,deskZ,deskWidth,.075f,.223f,casework);
-                Box(desk,.609f+rise,deskZ,deskWidth+.03f,.022f,.228f,deskOak);
-                Box(desk,.618f+rise,deskZ-.110f,deskWidth-.04f,.021f,.017f,brass);
-                for(int side=-1;side<=1;side+=2)
-                    Box(desk+side*(deskWidth*.5f-.11f),.355f+rise,deskZ,.075f,.35f,.073f,casework);
-                Box(desk,.466f+rise,deskZ+.11f,deskWidth-.16f,.11f,.028f,wool);
-            }
-            for(int col=0;col<4;col++){
-                var chair=HallSeat(room,row*4+col);
-                float x=chair.x;
-                Box(x,.225f+rise,z,.28f,.13f,.24f,casework);
-                Box(x,.345f+rise,z,.380f,.082f,.266f,wool);
-                Box(x,.426f+rise,z-.131f,.39f,.29f,.078f,casework);
-                Box(x,.492f+rise,z-.177f,.327f,.137f,.018f,wool);
-                Box(x,.579f+rise,z-.137f,.365f,.031f,.081f,oak);
-                for(int side=-1;side<=1;side+=2)
-                    Box(x+side*.191f,.392f+rise,z,.045f,.055f,.24f,brass);
-                if((row+col)%3!=1){
-                    float paper=z+spacing*.46f;
-                    Box(x,.629f+rise,paper,.198f,.019f,.093f,col%2==0?"EADCB9":"80A3A0");
-                    Box(x+.071f,.642f+rise,paper+.013f,.091f,.009f,.014f,"9F765A");
-                }
-            }
+            for(int col=0;col<4;col++)
+                LectureSeat(room,row*4+col,wool,deskOak,casework,brass);
         }
 
-        float stage=back-.37f;
-        Box(0,.197f,stage,tierWidth-.09f,.088f,.67f,oak);
-        Box(0,.217f,stage-.331f,tierWidth-.18f,.039f,.022f,brass);
+        float stage=back-.305f;
+        Box(0,.197f,stage,tierWidth-.09f,.088f,.60f,oak);
+        Box(0,.217f,stage-.294f,tierWidth-.18f,.039f,.022f,brass);
         HallStageLight(room,stage,oak);
         float screenWidth=conference?4.8f:Mathf.Min(3.2f,w*.34f);
         wallIndex=roomIndex;
@@ -114,6 +110,55 @@ internal sealed partial class CampusFloorMesh
             Microphone(lectern,stage,.80f);
             PresentationStand(w*.30f,stage,brass);
         }
+    }
+
+    void HallTier(CampusRoom room,float width,float center,float rise,float spacing,string oak)
+    {
+        const int Facets=12;
+        float y=.159f+rise;
+        for(int i=0;i<Facets;i++){
+            float a=width*(i/(float)Facets-.5f),b=a+width/Facets;
+            float low=center-spacing*.5f,high=center+spacing*.5f;
+            float za=HallArc(room,a),zb=HallArc(room,b);
+            var frontA=room.Local(a,y,high+za);
+            var frontB=room.Local(b,y,high+zb);
+            Quad(room.Local(a,y,low+za),room.Local(b,y,low+zb),frontB,frontA,Ink(oak),b-a,spacing);
+            if(rise>.01f){
+                var drop=Vector3.down*rise;
+                Quad(frontA,frontB,frontB+drop,frontA+drop,Ink("977B60"),b-a,rise);
+            }
+            var edge=Vector3.forward*.032f;
+            edge=room.Rotation*edge;
+            var lift=Vector3.up*.003f;
+            Quad(frontA-edge+lift,frontB-edge+lift,frontB+lift,frontA+lift,Ink("B68F65"),b-a,.032f);
+        }
+    }
+
+    void LectureSeat(CampusRoom room,int index,string wool,string wood,string casework,string brass)
+    {
+        Vector3 seat=HallSeat(room,index);
+        float yaw=HallSeatYaw(room,seat);
+        var rotation=Quaternion.Euler(0,yaw,0);
+        void Part(float x,float y,float z,float width,float height,float depth,string tint)
+        {
+            var offset=rotation*new Vector3(x,y,z);
+            Box(seat.x+offset.x,seat.y+offset.y,seat.z+offset.z,width,height,depth,tint,yaw);
+        }
+        Part(0,.225f,0,.26f,.13f,.21f,casework);
+        Part(0,.340f,0,.348f,.082f,.241f,wool);
+        Part(0,.433f,-.118f,.36f,.279f,.065f,casework);
+        Part(0,.482f,-.155f,.307f,.132f,.023f,wool);
+        Part(0,.578f,-.12f,.346f,.029f,.069f,wood);
+        for(int side=-1;side<=1;side+=2){
+            Part(side*.174f,.395f,0,.043f,.052f,.204f,brass);
+            Part(side*.276f,.350f,.23f,.058f,.34f,.074f,casework);
+        }
+        Part(0,.555f,.245f,.659f,.065f,.201f,casework);
+        Part(0,.594f,.245f,.682f,.023f,.219f,wood);
+        Part(0,.608f,.145f,.638f,.014f,.017f,brass);
+        if(index%3==1)return;
+        Part(-.044f,.613f,.235f,.173f,.017f,.096f,index%2==0?"EADCB9":"80A3A0");
+        Part(.08f,.617f,.253f,.071f,.010f,.012f,casework);
     }
 
     void PresentationStand(float x,float z,string brass)

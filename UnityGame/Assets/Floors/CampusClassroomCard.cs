@@ -14,19 +14,28 @@ public sealed partial class CampusFloors
     {
         bool opened=State.Get(chosen.Key)!=null;
         float height=opened?(CompactClassroomCard?211:246):129;
+        return DockRoomCard(height);
+    }
+
+    Rect DockRoomCard(float height)
+    {
         float width=ClassroomSideDock?Mathf.Min(336,Width*.45f):Mathf.Min(465,Width-16);
         return new Rect(ClassroomSideDock?Width-width-8:(Width-width)*.5f,Height-49-height,width,height);
+    }
+
+    Rect RoomCardClearArea(Rect panel)
+    {
+        const float safeTop=91;
+        var clear=ClassroomSideDock?new Rect(12,safeTop,panel.x-24,Height-safeTop-53):
+            new Rect(10,safeTop,Width-20,panel.y-safeTop-8);
+        if(clear.height<68){float end=clear.yMax;clear.y=62;clear.height=Mathf.Max(22,end-clear.y);}
+        return clear;
     }
 
     void FrameClassroomCard()
     {
         scale=FloorGuiScale;
-        var panel=ClassroomCardRect();
-        // Keep the doorway and benches in the part of the map left free by the card and the HUD.
-        const float safeTop=91;
-        var clear=ClassroomSideDock?new Rect(12,safeTop,panel.x-24,Height-safeTop-53):
-            new Rect(10,safeTop,Width-20,panel.y-safeTop-8);
-        if(clear.height<68){float end=clear.yMax;clear.y=62;clear.height=Mathf.Max(22,end-clear.y);}
+        var clear=RoomCardClearArea(ClassroomCardRect());
         bool workshop=plan.building==2;
         float yaw=workshop?-19:0,pitch=workshop?49:53;
         var rotation=Quaternion.Euler(pitch,yaw,0);
@@ -42,13 +51,19 @@ public sealed partial class CampusFloors
             minX=Mathf.Min(minX,px);maxX=Mathf.Max(maxX,px);
             minY=Mathf.Min(minY,py);maxY=Mathf.Max(maxY,py);
         }
+        FrameClearArea(clear,focus,right,up,minX,maxX,minY,maxY,yaw,pitch);
+        cardScale=scale;cardScreenWidth=Screen.width;cardScreenHeight=Screen.height;
+    }
+
+    void FrameClearArea(Rect clear,Vector3 focus,Vector3 right,Vector3 up,
+        float minX,float maxX,float minY,float maxY,float yaw,float pitch)
+    {
         float pixelsPerUnit=Mathf.Min(clear.width/(maxX-minX),clear.height/(maxY-minY))*.93f;
         float size=Mathf.Max(2.3f,Height/(2*pixelsPerUnit));
         float guiPerUnit=Height/(2*size);
         focus+=right*((minX+maxX)*.5f-(clear.center.x-Width*.5f)/guiPerUnit)
              +up*((minY+maxY)*.5f+(clear.center.y-Height*.5f)/guiPerUnit);
         world.Frame(focus,size,yaw,pitch);
-        cardScale=scale;cardScreenWidth=Screen.width;cardScreenHeight=Screen.height;
     }
 
     void CloseRoomCard()
@@ -56,7 +71,7 @@ public sealed partial class CampusFloors
         chosen=null;
         loungeCard=false;
         possibleTap=false;
-        Rebuild();
+        RefreshRoomMarker();
     }
 
     string ClassroomStatus(RoomProgress room)
@@ -85,7 +100,10 @@ public sealed partial class CampusFloors
         CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),accent);
         CampusPalette.Icon(new Rect(panel.x+12,panel.y+10,15,15),CampusIcon.College,CampusPalette.Navy);
         string title=studio==null?room.name:room.code+" · "+studio.Name;
-        Label(new Rect(panel.x+39,panel.y+4,panel.width-83,29),title,17,true,false,CampusPalette.Paper);
+        bool batch=plan.building==2 && panel.width>=234 && State.Available(plan);
+        float right=batch?134:83;
+        Label(new Rect(panel.x+39,panel.y+4,panel.width-right,29),title,batch?15:17,true,false,CampusPalette.Paper);
+        if(batch && Button(new Rect(panel.xMax-91,panel.y+4,51,31),"Рядом") && SelectRoomBlock())return;
         if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){CloseRoomCard();return;}
         float x=panel.x+8,w=panel.width-16,y=panel.y+39;
         if(progress==null){
@@ -97,7 +115,7 @@ public sealed partial class CampusFloors
             string action=price>=0?"Открыть · "+Price(price):floorOpen?"Условия открытия":"Перейти к этажам";
             if(Button(new Rect(x,panel.yMax-41,w,35),action,true,!floorOpen || State.CanAfford(price))){
                 if(!floorOpen){Toggle(Flyout.Floors);return;}
-                if(State.Open(plan,room)){CampusSound.Play("buy");Select(room);}
+                if(State.Open(plan,room)){CampusSound.Play("buy");Rebuild();Select(room);}
             }
             return;
         }

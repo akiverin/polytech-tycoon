@@ -393,10 +393,14 @@ internal sealed partial class CampusFloorMesh
                     Laptop(side*.345f,.682f,.49f,1);
                 }
                 Box(0,.724f,.543f,.12f,.077f,.052f,"687768");
-                if(index==3){
+                if(index>=3){
                     DeskLamp(-.672f,.68f,.50f);
                     Box(.653f,.712f,.51f,.11f,.058f,.12f,"B68158");
                     Octagon(.65f,.783f,.51f,.06f,.085f,"779469");
+                }
+                if(index==4){
+                    Box(0,.334f,.51f,.085f,.32f,.11f,"426867");
+                    Box(0,.431f,.441f,.065f,.025f,.054f,"C6CA9D");
                 }
             }
         }

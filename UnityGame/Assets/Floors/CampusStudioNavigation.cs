@@ -9,17 +9,25 @@ public sealed partial class CampusFloors
     {
         if(!HasCorridor)return;
         chosen=null;menu=Flyout.None;possibleTap=false;loungeCard=true;
+        RefreshRoomMarker();
         FocusLoungeSeats();
         CampusSound.Play("tap");
     }
 
     void FocusLoungeSeats()
     {
+        scale=FloorGuiScale;
         int seats=State.LoungeSeats(plan);
         var bounds=CampusStudios.LoungeBounds(plan,seats);
-        float half=bounds.extents.x+.97f;
-        world.Frame(bounds.center+new Vector3(0,.27f,-.2f),
-            Mathf.Max(3.35f,half/world.Cam.aspect),-13,46);
+        const float yaw=-9,pitch=51;
+        var rotation=Quaternion.Euler(pitch,yaw,0);
+        var right=rotation*Vector3.right;var up=rotation*Vector3.up;
+        float side=bounds.extents.x+.93f;
+        var focus=bounds.center+new Vector3(0,.33f,.1f);
+        float halfWidth=Mathf.Abs(right.x)*side+Mathf.Abs(right.z)*.62f;
+        float halfHeight=Mathf.Abs(up.x)*side+Mathf.Abs(up.z)*.62f+Mathf.Abs(up.y)*.65f;
+        FrameClearArea(RoomCardClearArea(LoungeCardRect()),focus,right,up,-halfWidth,halfWidth,-halfHeight,halfHeight,yaw,pitch);
+        cardScale=scale;cardScreenWidth=Screen.width;cardScreenHeight=Screen.height;
     }
 
     readonly float[] loungeWalls=new float[64];
@@ -53,43 +61,47 @@ public sealed partial class CampusFloors
     {
         if(menu!=Flyout.None || !HasCorridor || loungeCard)return;
         if(world.Cam.orthographicSize*world.Cam.aspect<4.2f)return;
-        var center=CampusStudios.LoungeBounds(plan,State.LoungeSeats(plan)).center+Vector3.up*.89f;
+        var center=CampusStudios.LoungeBounds(plan,Mathf.Min(4,State.LoungeSeats(plan))).center+Vector3.up*.84f;
         Vector3 p=world.Cam.WorldToScreenPoint(center);
         float x=p.x/scale,y=(Screen.height-p.y)/scale;
         if(p.z<=0 || x<2 || x>Width-2 || y<74 || y>Height-64)return;
-        Rect chip=new Rect(Mathf.Clamp(x-39,5,Width-83),y-10,78,20);
+        Rect chip=new Rect(Mathf.Clamp(x-36,5,Width-76),y-7,71,14);
         for(int step=1;step<=5 && occupied.Exists(tag=>tag.Overlaps(chip));step++){
-            chip.y=y-10-19*step;
+            chip.y=y-7-15*step;
             if(chip.y<75)return;
         }
-        if(chosen!=null && chip.x<panelWidth+12 && chip.yMax>panelTop)return;
-        Fill(chip,Navy,5);
-        Fill(new Rect(chip.x+5,chip.y+5,2,10),Gold,1);
-        Label(new Rect(chip.x+7,chip.y,chip.width-9,chip.height),"Коворкинг",11,true,true,Cream);
+        if(chosen?.kind=="class" && ClassroomCardRect().Overlaps(chip))return;
+        if(chosen!=null && chosen.kind!="class" && chip.x<panelWidth+12 && chip.yMax>panelTop)return;
+        Fill(chip,new Color32(250,247,237,222),4);
+        Label(chip,"Коворкинг",10,true,true,Navy);
         var hit=new Rect(chip.x,chip.y-4,chip.width,chip.height+8);
         if(GUI.Button(hit,GUIContent.none,GUIStyle.none) && ((Vector2)Input.mousePosition-press).sqrMagnitude<=100*scale*scale)SelectLounge();
     }
 
+    Rect LoungeCardRect()=>DockRoomCard(147);
+
     void DrawLoungeCard()
     {
         if(!HasCorridor){loungeCard=false;return;}
+        if(cardScreenWidth!=Screen.width || cardScreenHeight!=Screen.height || !Mathf.Approximately(cardScale,scale))
+            FocusLoungeSeats();
         int tier=State.LoungeTier(plan),seats=State.LoungeSeats(plan),cost=State.LoungePrice(plan);
-        panelWidth=Mathf.Min(304,Width-18);panelTop=Height-201;
-        var panel=new Rect(9,panelTop,panelWidth,153);Plate(panel,Cream,10);
-        float x=panel.x+12,y=panel.y+6,w=panel.width-24;
-        Label(new Rect(x,y,w-34,14),"КОРИДОР   /   ЭТАЖ "+plan.level,10,true,false,Slate);
-        Label(new Rect(x,y+14,w-34,25),"Коворкинг",20,true);
-        if(Button(new Rect(panel.xMax-37,panel.y+8,26,25),"×")){loungeCard=false;return;}
-        int laptops=Mathf.Max(0,seats-4);
-        Label(new Rect(x,y+42,w,18),"Мест для отдыха  "+seats+" / 8     ·     Ноутбуков  "+laptops,13,true);
-        for(int i=0;i<4;i++)Fill(new Rect(x+i*(w+3)*.25f,y+65,(w-9)*.25f,4),i<=tier?Teal:Trim,2);
-        string detail=tier==0?"Ещё один диван на двоих  ·  +2 к довольству":
-            tier==1?"Два места с ноутбуками  ·  +2 к довольству":tier==2?"Стол с лампой и 2 ноутбука  ·  +3 к довольству":"Все места для этой перемены обустроены.";
-        Label(new Rect(x,y+74,w,23),detail,12,false,false,Slate);
-        if(tier==3){Label(new Rect(x,y+104,w,29),"Максимальный уровень",14,true,true,Teal);return;}
+        var panel=LoungeCardRect();
+        Plate(panel,CampusPalette.Paper);
+        CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,38),CampusPalette.Navy);
+        CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),CampusPalette.Mint);
+        CampusPalette.Icon(new Rect(panel.x+12,panel.y+10,15,15),CampusIcon.Seats,CampusPalette.Navy);
+        Label(new Rect(panel.x+39,panel.y+4,panel.width-83,29),"Коворкинг · этаж "+plan.level,17,true,false,CampusPalette.Paper);
+        if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){CloseRoomCard();return;}
+        float x=panel.x+10,y=panel.y+42,w=panel.width-20;
+        Label(new Rect(x,y,w,19),"Мест: "+seats+" / "+AcademicState.MaxLoungeSeats+"   ·   С ноутбуками: "+(seats-4),13,true);
+        for(int i=0;i<4;i++)Fill(new Rect(x+i*(w+4)*.25f,y+23,(w-12)*.25f,5),i<=tier?Teal:Trim,2);
+        string detail=tier<3?"+2 рабочих места   ·   +"+(tier==2?3:2)+" к довольству":"Все рабочие места обустроены";
+        Label(new Rect(x,y+34,w,20),detail,12,false,false,Slate);
+        if(tier==3){Label(new Rect(x,y+63,w,31),"Максимальный уровень",14,true,true,Teal);return;}
         bool permitted=State.Get(AcademicState.FirstRoom)!=null;
-        string action=permitted?"Обустроить   ·   "+Price(cost):"Сначала откройте 1301";
-        if(Button(new Rect(x,y+104,w,31),action,true,permitted && State.CanAfford(cost)) && State.ImproveLounge(plan)){
+        string action=permitted?"Расширить · "+Price(cost):"Сначала откройте 1301";
+        if(Button(new Rect(x,y+63,w,31),action,true,permitted && State.CanAfford(cost)) && State.ImproveLounge(plan)){
             Rebuild();FocusLoungeSeats();CampusSound.Play("upgrade");
         }
     }

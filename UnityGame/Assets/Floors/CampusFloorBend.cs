@@ -93,6 +93,27 @@ internal sealed partial class CampusFloorMesh
         Runner(.413f,.43f,.046f,"E5D2A9");
     }
 
+    void BuildStemSlab(FloorFootprint head,FloorFootprint stem)
+    {
+        float left=head.x-head.width*.5f,right=head.x+head.width*.5f;
+        float leftStem=stem.x-stem.width*.5f,rightStem=stem.x+stem.width*.5f;
+        float join=head.z-head.depth*.5f,front=head.z+head.depth*.5f,end=stem.z-stem.depth*.5f;
+        var rim=new[]{
+            new Vector3(left,.03f,join),new Vector3(leftStem,.03f,join),new Vector3(leftStem,.03f,end),
+            new Vector3(rightStem,.03f,end),new Vector3(rightStem,.03f,join),new Vector3(right,.03f,join),
+            new Vector3(right,.03f,front),new Vector3(left,.03f,front)
+        };
+        Vector3 trim=Vector3.down*.087f,bottom=Vector3.down*.48f;
+        for(int i=0;i<rim.Length;i++){
+            Vector3 a=rim[i],b=rim[(i+1)%rim.Length];
+            float span=Vector3.Distance(a,b);
+            Quad(a+bottom,b+bottom,b+trim,a+trim,Ink("A77560")*tone[1+i%3],span,.393f);
+            Quad(a+trim,b+trim,b,a,Ink("BDA988")*tone[2],span,.087f);
+        }
+        Quad(rim[2],rim[3],rim[4],rim[1],Ink("DBC8A3"),stem.width,join-end);
+        Quad(rim[0],rim[5],rim[6],rim[7],Ink("DBC8A3"),head.width,head.depth);
+    }
+
     void BendBand(BendExtension bend,float y,string color,float inset=0)
     {
         int side=bend.Room.bend;

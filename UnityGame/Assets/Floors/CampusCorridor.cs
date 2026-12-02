@@ -15,7 +15,8 @@ internal sealed partial class AcademicState
     internal static bool HasLounge(FloorPlan plan)=>plan!=null && (plan.building==2 || plan.level==3);
     CorridorFitout Corridor(FloorPlan plan)=>corridors?.Find(item=>item.building==plan.building && item.floor==plan.level);
     internal int LoungeTier(FloorPlan plan)=>Math.Clamp(Corridor(plan)?.tier??0,0,3);
-    internal int LoungeSeats(FloorPlan plan)=>2+LoungeTier(plan)*2;
+    internal const int MaxLoungeSeats=10;
+    internal int LoungeSeats(FloorPlan plan)=>4+LoungeTier(plan)*2;
     internal int LoungePrice(FloorPlan plan){
         int tier=LoungeTier(plan);
         return tier<corridorPrices.Length?corridorPrices[tier]:-1;

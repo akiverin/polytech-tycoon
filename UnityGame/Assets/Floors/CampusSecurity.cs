@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-internal enum SecurityUpgrade { Turnstiles, HandheldDetectors, DetectorGate, Sirens, FireSafety, Cameras }
+internal enum SecurityUpgrade { Turnstiles, HandheldDetectors, DetectorGate, Sirens, FireSafety, Cameras, Perimeter }
 
 [Serializable] internal sealed class GuardContract
 {
@@ -15,8 +15,8 @@ internal sealed partial class AcademicState
     internal static readonly string[] GuardNames={"А. Савельев","И. Миронова","С. Руднев"};
     internal static readonly SecurityUpgrade[] SecurityUpgrades=(SecurityUpgrade[])Enum.GetValues(typeof(SecurityUpgrade));
     static readonly int[] SecurityPrices={390000,290000,870000,720000,1600000,1180000};
-    static readonly int[] SecurityGains={7,5,9,5,12,4};
-    internal static readonly string[] SecurityNames={"Турникеты","Ручные металлодетекторы","Рамка металлодетектора","Сирены оповещения","Пожарная безопасность","Камеры в вестибюле"};
+    static readonly int[] SecurityGains={7,5,9,5,12,4,16};
+    internal static readonly string[] SecurityNames={"Турникеты","Ручные металлодетекторы","Рамка металлодетектора","Сирены оповещения","Пожарная безопасность","Камеры в вестибюле","Ограда кампуса"};
 
     public List<GuardContract> guardRoster=new();
     public int securityEquipment;
@@ -55,7 +55,8 @@ internal sealed partial class AcademicState
     internal static int CloakroomComfort(RoomProgress room)=>room==null?0:3+2*room.interior+room.equipment;
     internal static int CoatCapacity(int equipmentTier)=>18+12*equipmentTier;
     internal bool HasSecurity(SecurityUpgrade upgrade)=>(securityEquipment & (1<<(int)upgrade))!=0;
-    internal static int SecurityPrice(SecurityUpgrade upgrade)=>SecurityPrices[(int)upgrade];
+    internal static int SecurityPrice(SecurityUpgrade upgrade)=>upgrade==SecurityUpgrade.Perimeter ?
+        CampusEconomy.Data.perimeterPrice:SecurityPrices[(int)upgrade];
     internal static int SecurityGain(SecurityUpgrade upgrade)=>SecurityGains[(int)upgrade];
 
     internal string SecurityRequirement(SecurityUpgrade upgrade)

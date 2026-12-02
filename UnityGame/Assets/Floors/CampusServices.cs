@@ -45,7 +45,7 @@ internal sealed class CampusServices : MonoBehaviour
     void OnGUI(){
         if(!opened || CampusOptions.Blocked)return;
         float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        float pw=Mathf.Min(456,w-18),content=securityTab?(securityView==0?308:430):266;
+        float pw=Mathf.Min(456,w-18),content=securityTab?(securityView==0?308:126+51*AcademicState.SecurityUpgrades.Length):266;
         float ph=Mathf.Min(118+content,h-12);
         var m=GUI.matrix;int depth=GUI.depth;
         GUI.depth=-72;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -162,6 +162,7 @@ internal sealed class CampusServices : MonoBehaviour
                 SecurityUpgrade.DetectorGate=>CampusIcon.Room,
                 SecurityUpgrade.Sirens=>CampusIcon.Sun,
                 SecurityUpgrade.FireSafety=>CampusIcon.College,
+                SecurityUpgrade.Perimeter=>CampusIcon.Floors,
                 _=>CampusIcon.Lab
             };
             CampusPalette.Icon(new Rect(19,y+15,16,16),icon,CampusPalette.Navy);
@@ -172,7 +173,8 @@ internal sealed class CampusServices : MonoBehaviour
             if(ServiceAction(new Rect(w-ticket-12,y+7,ticket,33),installed?"Готово":Cash(price),
                 !installed && requirement==null && state.CanAfford(price)) && state.InstallSecurity(upgrade)){
                 CampusSound.Play("upgrade");
-                floors.RefreshEntryService();
+                if(upgrade==SecurityUpgrade.Perimeter)world.RefreshFence();
+                else floors.RefreshEntryService();
             }
         }
     }

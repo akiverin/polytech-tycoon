@@ -22,6 +22,7 @@ public sealed partial class CampusFloors
     {
         public CampusActor actor;
         public RoomProgress assignment;
+        public CampusRoom classroom;
         public bool hasCanteen, initialized;
         public readonly List<StaffStop> stops=new();
         public string teaching, preparing;
@@ -48,6 +49,13 @@ public sealed partial class CampusFloors
     static Vector3 Feet(float x,float z)=>new Vector3(x,.17f,z);
     static StaffPoint Exterior(float x,float z)=>new StaffPoint(0,0,new Vector3(x,.11f,z));
     static StaffPoint FloorPoint(FloorPlan floor,Vector3 p)=>new StaffPoint(floor.building,floor.level,p);
+    static Vector3 TeachingPoint(CampusRoom room,float shift=0)
+    {
+        float edge=room.width*.5f,back=room.depth*.5f;
+        return room.IsHall?room.Local(shift,.244f,back-.60f):
+            room.Local(-edge*.68f+shift,.17f,back-.40f);
+    }
+
     static StaffPoint Lift(FloorPlan floor,int id){
         var cabin=System.Array.Find(floor.rooms,r=>r.id.EndsWith((id&1)==0?"-lift":"-lift2"));
         if(cabin==null)cabin=System.Array.Find(floor.rooms,r=>r.kind=="lift");
@@ -62,8 +70,14 @@ public sealed partial class CampusFloors
         void Point(Vector3 p)=>route.Add(FloorPoint(floor,p));
         if(room!=null){
             float side=CampusFloorMesh.DoorSide(room);
-            Point(room.Local(-room.width*.34f,.17f,room.depth*.35f));
-            if(CampusFloorMesh.SideDoor(room)){
+            Point(TeachingPoint(room));
+            if(room.IsHall){
+                for(int row=3;row>=0;row--){
+                    Vector3 seat=CampusFloorMesh.Seat(room,row*4+1);
+                    Point(room.Local(0,.17f+seat.y,seat.z-.13f));
+                }
+                Point(room.Local(0,.17f,-room.depth*.5f-.38f));
+            }else if(CampusFloorMesh.SideDoor(room)){
                 Point(room.Local(room.width*side*.4f,.17f,room.depth*.35f));
                 Point(room.Local(room.width*side*.4f,.17f,0));
                 Point(room.Local(side*(room.width*.5f+.18f),.17f,0));
@@ -89,6 +103,7 @@ public sealed partial class CampusFloors
         }
         var teachingFloor=System.Array.Find(catalog.floors,p=>p.building==1 && p.level==3);
         floor??=teachingFloor;
+        walk.classroom=room;
         string code=room?.code;
         walk.teaching="Ведёт пару в "+code;
         walk.preparing=room!=null?"Готовит материалы в "+code:"Работает в коридоре";
@@ -192,9 +207,16 @@ public sealed partial class CampusFloors
         actor.transform.position=crossing?current.feet:Vector3.Lerp(a.point.feet,b.point.feet,t);
         actor.transform.localScale=Vector3.one*(current.building==0?1.54f:1.10f);
         actor.Activity=crossing?"Едет в лифте":a.activity;
-        if(walk.assignment!=null && a.activity==walk.preparing){
-            bool active=State.IsRoomTeaching(walk.assignment.id);
-            if(active)actor.Activity=walk.teaching;
+        if(walk.classroom!=null && a.activity==walk.preparing && State.IsRoomTeaching(walk.assignment.id)){
+            actor.Activity=walk.teaching;
+            // A short trip to the centre of the board and back during an otherwise stationary lecture.
+            float phase=Mathf.Repeat(minute+walk.actor.EmployeeId*4.7f,AcademicState.TimetableLessonMinutes);
+            float stride=Mathf.Min(walk.classroom.width*.27f,walk.classroom.IsHall?1.64f:.83f);
+            float shift=phase<39?0:phase<46?stride*Mathf.InverseLerp(39,46,phase):
+                phase<62?stride:stride*(1-Mathf.InverseLerp(62,69,phase));
+            actor.transform.position=TeachingPoint(walk.classroom,shift);
+            if(phase is >=39 and <46 or >=62 and <69)
+                direction=walk.classroom.Rotation*Vector3.right*(phase<46?1:-1);
         }
         if(!visible)return;
         float x=Vector3.Dot(world.Cam.transform.right,direction),z=Vector3.Dot(world.Cam.transform.forward,direction);

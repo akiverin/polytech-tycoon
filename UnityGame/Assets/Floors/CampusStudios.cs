@@ -42,26 +42,22 @@ internal static class CampusStudios
         return null;
     }
 
-    // Place four pairs against the northern classroom wall. Door positions vary on every floor.
+    // Fit each bay between doorways and keep an open lane along the lift lobby.
     static readonly System.Collections.Generic.Dictionary<FloorPlan,float[]> loungeBays=new();
     internal static float LoungeBay(FloorPlan plan,int index)
     {
         if(!loungeBays.TryGetValue(plan,out var bays)){
-            var xs=new System.Collections.Generic.List<float>(4);
+            int count=AcademicState.MaxLoungeSeats/2;
+            var xs=new System.Collections.Generic.List<float>(count);
             float limit=plan.building==1?13.19f:16.14f;
-            for(float x=1.38f;x<=limit && xs.Count<4;x+=.13f){
-                bool clear=true;
-                foreach(var room in plan.rooms){
-                    if(room.z<=0 || room.kind=="blank" || Mathf.Abs(room.x-x)>=1.37f)continue;
-                    clear=false;break;
+            for(int direction=1;direction>=-1 && xs.Count<count;direction-=2){
+                if(direction<0 && plan.building==1)break;
+                for(float step=1.58f;step<=limit && xs.Count<count;step+=.10f){
+                    float x=direction*step;
+                    if(System.Array.Exists(plan.rooms,r=>r.kind!="blank" && r.z>.3f &&
+                        Mathf.Abs(r.x-x)<(r.IsHall?1.55f:1.04f)))continue;
+                    xs.Add(x);step+=1.61f;
                 }
-                if(!clear)continue;
-                xs.Add(x);x+=1.70f;
-            }
-            // The T-shaped floors also have room west of the lift if their east wing has many narrow doors.
-            for(float x=-2.5f;x>=-16 && xs.Count<4;x-=.13f){
-                if(System.Array.Exists(plan.rooms,r=>r.z>0 && r.kind!="blank" && Mathf.Abs(r.x-x)<1.37f))continue;
-                xs.Add(x);x-=1.70f;
             }
             bays=xs.ToArray();loungeBays.Add(plan,bays);
         }
@@ -70,11 +66,12 @@ internal static class CampusStudios
     public static Vector3 LoungeEntry(FloorPlan plan)=>new Vector3(.3f,.17f,-.21f);
     public static Vector3 LoungePlace(FloorPlan plan,int index)
     {
-        int spot=Mathf.Clamp(index,0,7);
+        int spot=Mathf.Clamp(index,0,AcademicState.MaxLoungeSeats-1);
         float x=LoungeBay(plan,spot/2)+(spot%2==0?-.345f:.345f);
         // The sprites face into the aisle. Their projected knees sit just ahead of the deep sofa cushion.
         return new Vector3(x,spot<4?.20f:.17f,spot<4?.045f:.19f);
     }
+    internal static Vector3 LoungeFacing(FloorPlan plan,int index)=>index<4?Vector3.back:Vector3.forward;
     public static Vector3 LoungeTurn(FloorPlan plan,int index){
         var point=LoungePlace(plan,index);point.z=-.21f;return point;
     }
