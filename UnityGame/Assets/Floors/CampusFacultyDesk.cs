@@ -12,6 +12,9 @@ public sealed partial class CampusFloors
 
     void DrawStaff(float w)
     {
+        if(Button(new Rect(0,301,w,30),"Служба уборки")){
+            Desk(DeskTab.Closed);CampusServices.Show();return;
+        }
         int i=staffPage;
         var member=State.Teacher(i);
         CampusPalette.Tile(new Rect(0,7,48,55),CampusPalette.Mint);

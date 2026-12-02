@@ -382,7 +382,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawDesk()
     {
         Fill(new Rect(0,0,Width,Height),new Color32(10,30,34,168));
-        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?304:desk==DeskTab.Finance?339:337;
+        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?335:desk==DeskTab.Finance?339:337;
         float w=Mathf.Min(412,Width-18),h=Mathf.Min(contentHeight+114,Height-20);
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
