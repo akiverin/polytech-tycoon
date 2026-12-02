@@ -104,7 +104,7 @@ public sealed class CampusClock : MonoBehaviour
             }
             GUI.depth=depth;
         }
-        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && !CampusMarina.Opened)Draw(width);
+        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && !CampusMarina.Opened && !CampusProjects.Blocked)Draw(width);
         if(dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
             float bw=Mathf.Min(width-24,302);var r=new Rect((width-bw)/2,101,bw,52);

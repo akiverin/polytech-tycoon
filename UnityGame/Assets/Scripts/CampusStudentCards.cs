@@ -128,7 +128,7 @@ public sealed class CampusStudentCards : MonoBehaviour
         var matrix=GUI.matrix;var depth=GUI.depth;
         GUI.depth=-75;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         var person=selected;
-        int look=person.Look,number=person.transform.GetSiblingIndex();
+        int look=person.Look,number=person.Profile>=0?person.Profile:person.transform.GetSiblingIndex();
         string title,name,experience;
         switch(person.Job){
             case CampusJob.Faculty:

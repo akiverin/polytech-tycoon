@@ -78,6 +78,7 @@ public sealed class CampusMarina : MonoBehaviour
     }
     void SyncFleet(){
         modelTier=floors.YachtLevel;modelCount=floors.GameState.FleetSize;
+        pier.gameObject.SetActive(modelTier>0);
         for(int i=0;i<extensions.Length;i++)extensions[i].gameObject.SetActive(modelTier>i);
         for(int i=0;i<modelCount;i++){
             if(fleet[i]==null)fleet[i]=BuildYacht(i);

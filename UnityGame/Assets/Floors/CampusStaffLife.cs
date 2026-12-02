@@ -96,10 +96,7 @@ public sealed partial class CampusFloors
         promenade.Add(Exterior(-.72f,.24f));promenade.Add(Exterior(-.72f,-4.95f));
         var tree=Exterior(-3.9f-id*.87f,-5.24f+(id%2)*.48f);
         promenade.Add(tree);
-        var benchWalk=Exterior(-10.2f-id*.37f,-5.02f+(id%2)*.41f);
-        walk.Stop(480,benchWalk,"На набережной");
-        walk.Walk(487+id,509+id,new List<StaffPoint>{benchWalk,tree},false,"Гуляет перед занятиями");
-        walk.Walk(510+id,536,promenade,true,"Идёт в университет");
+        walk.Walk(525,537,corridor,true,"Идёт к аудитории");
 
         var nearDoor=corridor.GetRange(0,Mathf.Min(corridor.Count,room==null?2:4));
         var lunch=new List<StaffPoint>();
@@ -128,9 +125,7 @@ public sealed partial class CampusFloors
                 walk.Walk(end-18,end,promenade,true,"Возвращается в корпус");
             }else walk.Stop(start,desk,walk.preparing);
             if(i==starts.Length-1){
-                walk.Walk(end,end+25+id,promenade,false,"Возвращается на набережную");
-                walk.Walk(end+35+id,end+75+id,new List<StaffPoint>{tree,benchWalk},false,"Гуляет после работы");
-                walk.Stop(1320,benchWalk,"На набережной");
+                walk.Walk(end,1182,corridor,false,"Идёт к выходу");
                 break;
             }
             int next=starts[i+1];
@@ -166,7 +161,9 @@ public sealed partial class CampusFloors
             foreach(var r in State.rooms)if(r.kind=="class" && r.instructor==id){owner=r;break;}
             if(!walk.initialized || owner!=walk.assignment || hasKitchen!=walk.hasCanteen)
                 BuildFacultyDay(walk,id,owner,hasKitchen);
-            SampleFaculty(walk,minute);
+            if(CampusCommute.Staff(walk.actor,2+id%2,id/2,world.Cam,out bool aboard)){
+                walk.actor.gameObject.SetActive(!aboard && !IsInside);
+            }else SampleFaculty(walk,minute);
         }
     }
 

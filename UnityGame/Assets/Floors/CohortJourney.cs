@@ -97,8 +97,12 @@ internal sealed partial class CohortJourney
         doorSide=CampusFloorMesh.DoorSide(room);
         stem=plan.building==2 && room.z < -4;
         root=new GameObject(GroupName+" · "+room.code).transform;
-        for(int i=0;i<students.Length;i++)
-            students[i]=new Walker{actor=CampusSprites.Student(root,group<0?i:group*8+(i+4*(state.timetableRound&1))%8,Vector3.zero,1.08f)};
+        for(int i=0;i<students.Length;i++){
+            int person=group<0?i:group*8+(i+4*(state.timetableRound&1))%8;
+            var actor=CampusSprites.Student(root,person,Vector3.zero,1.08f);
+            actor.Profile=person;
+            students[i]=new Walker{actor=actor};
+        }
         if(group>=0){Settle();return;}
         if((state.diningMask!=0 || state.legacyRestMask!=0) && BeginLunch(true))return;
         if(firstArrival)Entrance();
@@ -113,7 +117,7 @@ internal sealed partial class CohortJourney
     }
     public void Show(bool value)
     {
-        root.gameObject.SetActive(value);
+        root.gameObject.SetActive(value && CampusCommute.StudentsOnCampus);
     }
     public void Dispose()
     {

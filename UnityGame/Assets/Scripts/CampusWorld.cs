@@ -7,9 +7,12 @@ public sealed class CampusWorld : MonoBehaviour
     public static Camera ActiveCamera { get; private set; }
     CampusFloors floors;
     CampusMarina marina;
+    CampusProjects projects;
+    CampusCommute commute;
     Transform exterior;
     Vector3 focus;
     float yaw,pitch;
+    float lastAspect;
     Vector2 press,previous;
     bool dragging,rotating,multi,allowPick,multiOnHud;
     int previousTouches, firstFinger, secondFinger;
@@ -42,6 +45,8 @@ public sealed class CampusWorld : MonoBehaviour
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
         gameObject.AddComponent<CampusTasks>();gameObject.AddComponent<CampusServices>();
+        projects=exterior.gameObject.AddComponent<CampusProjects>();projects.Init(this,floors.GameState);
+        commute=exterior.gameObject.AddComponent<CampusCommute>();commute.Init(this,floors.GameState);
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
         ShowExterior(true);
     }
@@ -61,11 +66,31 @@ public sealed class CampusWorld : MonoBehaviour
     void Home()=>Frame(new Vector3(-1,1.8f,4.2f),Mathf.Max(17.5f,22f/Cam.aspect),25,42);
     void Waterfront()=>Frame(new Vector3(-5.3f,1,-4.9f),Mathf.Max(5.8f,7.3f/Cam.aspect),21,31);
     public void Frame(Vector3 target,float orthoSize,float angle,float elevation){
-        focus=target;yaw=angle;pitch=elevation;Cam.orthographicSize=orthoSize;ApplyCamera();
+        focus=target;yaw=angle;pitch=elevation;Cam.orthographicSize=orthoSize;ConstrainCamera();
     }
     void ApplyCamera(){
         var rotation=Quaternion.Euler(pitch,yaw,0);
         Cam.transform.SetPositionAndRotation(focus-rotation*Vector3.forward*130,rotation);
+    }
+    void ConstrainCamera()
+    {
+        lastAspect=Cam.aspect;
+        if((Cam.cullingMask & (1<<8))==0){ApplyCamera();return;}
+        var rotation=Quaternion.Euler(pitch,yaw,0);
+        Vector3 Flat(Vector3 axis){
+            var forward=rotation*Vector3.forward;
+            return axis-forward*(axis.y/forward.y);
+        }
+        var u=Flat(rotation*Vector3.right)*Cam.aspect;
+        var v=Flat(rotation*Vector3.up);
+        float sx=Mathf.Abs(u.x)+Mathf.Abs(v.x),sz=Mathf.Abs(u.z)+Mathf.Abs(v.z);
+        const float west=-48,east=55,south=-54,north=59;
+        Cam.orthographicSize=Mathf.Min(Cam.orthographicSize,(east-west)*.5f/sx,(north-south)*.5f/sz);
+        var ground=Flat(focus);
+        float rx=sx*Cam.orthographicSize,rz=sz*Cam.orthographicSize;
+        focus.x+=Mathf.Clamp(ground.x,west+rx,east-rx)-ground.x;
+        focus.z+=Mathf.Clamp(ground.z,south+rz,north-rz)-ground.z;
+        ApplyCamera();
     }
     Vector3 Ground(Vector2 screen){
         var ray=Cam.ScreenPointToRay(screen);
@@ -74,7 +99,8 @@ public sealed class CampusWorld : MonoBehaviour
     void Anchor(Vector2 before,Vector2 after,float zoom,float turn){
         var at=Ground(before);Cam.orthographicSize=Mathf.Clamp(Cam.orthographicSize*zoom,2.3f,Mathf.Max(67,48/Cam.aspect));
         if(CampusOptions.Rotate)yaw+=turn*CampusOptions.Sensitivity;ApplyCamera();focus+=at-Ground(after);
-        focus.x=Mathf.Clamp(focus.x,-55,55);focus.z=Mathf.Clamp(focus.z,-50,60);ApplyCamera();
+        if(floors.IsInside){focus.x=Mathf.Clamp(focus.x,-55,55);focus.z=Mathf.Clamp(focus.z,-50,60);}
+        ConstrainCamera();
     }
     bool Hud(Vector2 p){
         float s=CampusOptions.InterfaceScale;
@@ -93,8 +119,9 @@ public sealed class CampusWorld : MonoBehaviour
             floors.Enter(hit.collider.name=="2"?2:1);
     }
     void Update(){
+        if(!Mathf.Approximately(lastAspect,Cam.aspect))ConstrainCamera();
         int n=Input.touchCount;
-        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
+        if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
         if(n>=2){
             var a=Input.GetTouch(0);var b=Input.GetTouch(1);
             if(a.fingerId>b.fingerId){var temp=a;a=b;b=temp;}
@@ -139,7 +166,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void OnGUI()
     {
-        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened)return;
+        if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked)return;
         float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
         var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float brand=Mathf.Min(192,w-188);
@@ -159,13 +186,14 @@ public sealed class CampusWorld : MonoBehaviour
         float bw=Mathf.Min(508,w-16),bx=(w-bw)/2,by=h-58;
         CampusUI.Fill(new Rect(bx+1,by+3,bw,48),new Color(.06f,.10f,.15f,.24f),11);
         CampusUI.Fill(new Rect(bx,by,bw,48),CampusPalette.Navy,11);
-        float step=(bw-8)/4;
+        float step=(bw-8)/5;
         Rect Cell(int i)=>new Rect(bx+4+step*i,by+4,step,40);
         if(GUI.Button(new Rect(11,11,brand,46),GUIContent.none,GUIStyle.none))floors.ToggleRanking();
         if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,true)){Home();CampusSound.Play("tap");}
         if(CampusPalette.Nav(Cell(1),CampusIcon.Sail,w<430?"Пруд":"Яхт-клуб",CampusPalette.Peach))marina.Open();
-        if(CampusPalette.Nav(Cell(2),CampusIcon.Staff,"Кадры",CampusPalette.Violet))floors.ToggleStaff();
-        if(CampusPalette.Nav(Cell(3),CampusIcon.Guide,w<430?"Справка":"Справочник",CampusPalette.Mint))floors.ToggleGuide();
+        if(CampusPalette.Nav(Cell(2),CampusIcon.Lab,"Проекты",CampusPalette.Sun))projects.Open();
+        if(CampusPalette.Nav(Cell(3),CampusIcon.Staff,"Кадры",CampusPalette.Violet))floors.ToggleStaff();
+        if(CampusPalette.Nav(Cell(4),CampusIcon.Guide,w<430?"Справка":"Справочник",CampusPalette.Mint))floors.ToggleGuide();
         GUI.matrix=previousMatrix;
     }
 }

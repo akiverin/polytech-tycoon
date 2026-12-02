@@ -52,7 +52,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         CampusUI.Label(body,balance,balance.Length>12?11:13,CampusUI.Ink,true,TextAnchor.MiddleCenter);
         if(!recent)return;
         string source=State.receiptSource switch {
-            CashLine.Tuition=>"пары",CashLine.Meals=>"обед",CashLine.Marina=>"рейс",_=>"грант"
+            CashLine.Tuition=>"пары",CashLine.Meals=>"обед",CashLine.Marina=>"рейс",CashLine.Engineering=>"заезд",_=>"грант"
         };
         var receipt=new Rect(funds.x+5,body.yMax-1,funds.width-9,funds.yMax-body.yMax-1);
         CampusUI.Label(receipt,"+"+Money(State.receiptSum)+" ₽ · "+source,10,CampusUI.Ink,true,TextAnchor.MiddleRight);
@@ -213,6 +213,8 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         TickAcademicDay();
         TickFaculty();
+        if(State.timetableEnabled)ShowScheduledGroups();
+        else if(journey!=null)journey.Show(journey.OnPlan(plan));
         if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
         if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked){possibleTap=false;return;}
         if(RankingVisible){

@@ -78,6 +78,7 @@ public sealed class CampusActor : MonoBehaviour
     public int Look => look;
     internal CampusJob Job;
     internal int EmployeeId, Building, Floor;
+    internal int Profile=-1;
     internal Sprite Portrait => Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
         Job==CampusJob.Cook?CampusSprites.Frame(look,0,0):CampusSprites.Portrait(look);
     public bool IsStudent {get;set;} = true;

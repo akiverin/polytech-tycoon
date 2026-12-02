@@ -61,7 +61,7 @@ public static class CampusGround
             if(!texture)continue;
             var anchors=new List<Vector3>();var offsets=new List<Vector2>();var uvs=new List<Vector2>();var colors=new List<Color32>();var tris=new List<int>();
             foreach(var p in plants){
-                if(p.k!=kind)continue;
+                if(p.k!=kind || !CampusProjects.KeepTree(p.x,p.y,p.k))continue;
                 int first=anchors.Count;float w=p.h*texture.width/texture.height;
                 float floor=p.y< -42?-.40f:-.075f;var foot=new Vector3(p.x,floor,p.y);
                 byte tone=(byte)(242+Mathf.Abs(p.x*3.1f+p.y)%14);

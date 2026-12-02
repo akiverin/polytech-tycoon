@@ -112,6 +112,19 @@ internal sealed class CampusCaretakers
         while(workers.Count<count)AddWorker(s.cleaners[workers.Count],workers.Count);
         for(int i=0;i<workers.Count;i++){
             var w=workers[i];var c=w.contract;bool brushing=false;
+            Vector3 prior=w.figure.position;
+            if(CampusCommute.Staff(w.actor,1+i%3,3+i%2,cam,out bool aboard)){
+                bool visible=!aboard && cam.cullingMask==(1<<8);
+                w.figure.gameObject.SetActive(visible);
+                if(visible){
+                    w.figure.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
+                    w.figure.localScale=new Vector3(1.47f,1.47f/Mathf.Max(.53f,cam.transform.up.y),1.47f);
+                    w.art.flipX=Vector3.Dot(cam.transform.right,w.figure.position-prior)<0;
+                    w.art.sprite=frames[i,0,((w.figure.position-prior).sqrMagnitude>.00001f?(int)(Time.time*7):0)&3];
+                }
+                continue;
+            }
+            w.figure.gameObject.layer=0;
             if(w.job==null)PickJob(w,s);
             if(w.job!=null){
                 if(w.transit>0){
