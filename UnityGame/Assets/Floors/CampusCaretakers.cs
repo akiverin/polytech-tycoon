@@ -7,6 +7,7 @@ internal sealed class CampusCaretakers
         public CleanerContract contract;
         public Transform figure;
         public SpriteRenderer art;
+        public CampusActor actor;
         public Vector3 feet;
         public float work, transit;
         public int slot=-1;
@@ -67,9 +68,12 @@ internal sealed class CampusCaretakers
             frames[i,row,col]=Sprite.Create(tex,new Rect(col*width,(1-row)*height,width,height),new Vector2(.5f,0),height,0,SpriteMeshType.FullRect);
         var obj=new GameObject(AcademicState.CleanerNames[i]);obj.transform.SetParent(scene,false);
         var art=obj.AddComponent<SpriteRenderer>();art.sharedMaterial=ink;art.spriteSortPoint=SpriteSortPoint.Pivot;
-        workers.Add(new Worker{contract=c,figure=obj.transform,art=art,feet=Point(c.building,1.3f+i*.55f,-.17f)});
+        art.sprite=frames[i,0,0];
+        var actor=obj.AddComponent<CampusActor>();actor.IsStudent=false;actor.Job=CampusJob.Cleaner;actor.EmployeeId=i;
+        workers.Add(new Worker{contract=c,figure=obj.transform,art=art,actor=actor,feet=Point(c.building,1.3f+i*.55f,-.17f)});
     }
 
+    public CampusActor Employee(int index)=>index>=0 && index<workers.Count?workers[index].actor:null;
     void PickJob(Worker w,AcademicState s){
         CleaningZone best=null;int bestSlot=-1;float score=-1;
         if(s.serviceZones==null)return;
@@ -111,6 +115,7 @@ internal sealed class CampusCaretakers
             if(w.job==null)PickJob(w,s);
             if(w.job!=null){
                 if(w.transit>0){
+                    w.feet=Vector3.MoveTowards(w.feet,Point(c.building,1.45f,-.21f),dt*2.35f);
                     w.transit-=dt;
                     if(w.transit<=0){c.building=w.job.building;c.floor=w.job.floor;w.feet=Point(c.building,1.45f,0);}
                 }else{
@@ -128,10 +133,13 @@ internal sealed class CampusCaretakers
                     }
                 }
             }
-            bool show=plan!=null && plan.building==c.building && plan.level==c.floor && w.transit<=0 && cam.cullingMask==1;
+            bool show=plan!=null && plan.building==c.building && plan.level==c.floor && cam.cullingMask==1;
+            w.actor.Building=c.building;w.actor.Floor=c.floor;
+            w.actor.Activity=w.transit>0?"Переходит на другой этаж":brushing?"Убирает мусор":w.job!=null?"Идёт к мусору":"Дежурит в коридоре";
+            w.figure.position=w.feet;
             w.figure.gameObject.SetActive(show);
             if(show){
-                w.figure.position=w.feet;w.figure.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
+                w.figure.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
                 w.figure.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,cam.transform.up.y),1.11f);
                 w.art.flipX=w.west;int frame=w.job==null?0:(int)(Time.time*(brushing?5:7))&3;
                 w.art.sprite=frames[i,brushing?1:0,frame];

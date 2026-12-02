@@ -12,21 +12,18 @@ public sealed partial class CampusFloors
 
     void DrawStaff(float w)
     {
-        if(State.Level<AcademicState.StaffLevel){
-            Label(new Rect(3,8,w-6,47),"Отдел кадров открывается на уровне 2",17,true,false,Navy,true);
-            Label(new Rect(3,59,w-6,36),"Осталось "+(50-State.Reputation)+" баллов. Пары и развитие помещений повышают уровень.",13,false,false,Slate,true);
-            return;
-        }
         int i=staffPage;
         var member=State.Teacher(i);
-        Label(new Rect(2,0,w-90,16),"ПЕДАГОГИ    "+State.Teachers+" / "+AcademicState.Faculty.Length,11,true,false,Slate);
-        Label(new Rect(2,15,w-85,30),AcademicState.Faculty[i],22,true);
-        Label(new Rect(2,43,w-85,20),AcademicState.Disciplines[i],14,false,false,Slate);
+        CampusPalette.Tile(new Rect(0,7,48,55),CampusPalette.Mint);
+        CampusStudentCards.DrawPortrait(new Rect(1,9,46,51),CampusSprites.Portrait(FacultyLook(i)));
+        Label(new Rect(56,0,w-140,16),"ПЕДАГОГИ    "+State.Teachers+" / "+AcademicState.Faculty.Length,11,true,false,Slate);
+        Label(new Rect(55,16,w-136,26),AcademicState.Faculty[i],19,true);
+        Label(new Rect(55,43,w-60,20),AcademicState.Disciplines[i],13,false,false,Slate);
         if(StepButton(new Rect(w-77,16,34,32),"‹")){staffPage=(i+AcademicState.Faculty.Length-1)%AcademicState.Faculty.Length;facultyTab=0;}
         if(StepButton(new Rect(w-36,16,34,32),"›")){staffPage=(i+1)%AcademicState.Faculty.Length;facultyTab=0;}
         string[] tabs={"Досье","Нагрузка","Курсы"};
         for(int j=0;j<tabs.Length;j++)
-            if(Button(new Rect(j*w/3,70,w/3-2,27),tabs[j],facultyTab==j,j==0 || member!=null))facultyTab=j;
+            if(Button(new Rect(j*w/3,70,w/3-2,27),tabs[j],facultyTab==j,j==0 || member!=null && State.Level>=AcademicState.StaffLevel))facultyTab=j;
         if(facultyTab==1 && member!=null){DrawTeachingLoad(w,i,member);return;}
         if(facultyTab==2 && member!=null){DrawCourses(w,i,member);return;}
         Stars(3,108,AcademicState.Stars(i));
@@ -44,7 +41,10 @@ public sealed partial class CampusFloors
             bool level=State.Level>=AcademicState.HireLevel(i);
             if(Button(new Rect(0,256,w,32),level?"Нанять за "+Price(cost):"Найм с уровня "+AcademicState.HireLevel(i),true,level && State.money>=cost))
                 if(State.Hire(i))CampusSound.Play("buy");
-        }else Label(new Rect(2,255,w-4,33),"Стаж в Политехе   ·   "+member.lessons+" пар",13,true);
+        }else{
+            Label(new Rect(2,255,w-116,33),"Стаж · "+member.lessons+" пар",13,true);
+            if(Button(new Rect(w-114,254,114,34),"На карте",true))FindEmployee(facultyWalks[i]?.actor);
+        }
     }
     void DrawTeachingLoad(float w,int id,TeacherProgress teacher)
     {

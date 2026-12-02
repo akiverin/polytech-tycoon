@@ -48,7 +48,6 @@ internal sealed class CampusFloorLife : MonoBehaviour
     }
     void Update()
     {
-        if(CampusStudentCards.Opened)return;
         foreach(var w in walkers){
             if(w.pause>0)w.pause-=Time.deltaTime;
             else{

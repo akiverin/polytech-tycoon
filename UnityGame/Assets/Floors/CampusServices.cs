@@ -40,7 +40,11 @@ internal sealed class CampusServices : MonoBehaviour
             if(CampusUI.Button(new Rect(14+step*i,150,step-4,31),i<count?"Смена 0"+(i+1):"+ Нанять",page==i?CampusPalette.Teal:CampusUI.Soft,page==i?CampusPalette.Paper:CampusPalette.Navy,13))page=i;
         }
         bool hired=page<count;var c=hired?state.cleaners[page]:null;int grade=c?.grade??0;
-        CampusUI.Label(new Rect(16,190,pw-30,25),AcademicState.CleanerNames[page],18,CampusPalette.Navy,true);
+        CampusUI.Label(new Rect(16,190,pw-(hired?124:30),25),AcademicState.CleanerNames[page],18,CampusPalette.Navy,true);
+        if(hired && CampusUI.Button(new Rect(pw-105,184,90,34),"На карте",CampusPalette.Mint,CampusPalette.Navy,13)){
+            var employee=team.Employee(page);
+            if(employee){Close();floors.FindEmployee(employee);}
+        }
         CampusUI.Label(new Rect(16,219,pw-26,21),hired?"Квалификация "+(grade+1)+"/3   ·   Убрано "+c.collected:"Вакансия   ·   Уборка коридоров",13,CampusPalette.Quiet);
         string pace=CampusCaretakers.SweepSeconds(grade).ToString("0.#",CultureInfo.GetCultureInfo("ru-RU"));
         CampusUI.Label(new Rect(16,245,pw-30,21),Cash(AcademicState.CleanerSalary(grade))+" / день     ·     "+pace+" с на уборку",14,CampusPalette.Teal,true);

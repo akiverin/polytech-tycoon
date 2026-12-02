@@ -8,6 +8,19 @@ public static class CampusSprites
     public static CampusActor Student(Transform parent,int look,Vector3 position,float height)
     {
         look=Mathf.Abs(look)%LookCount;
+        EnsureFrames(look);
+        var obj=new GameObject("Студент "+(look+1));obj.transform.SetParent(parent,false);obj.layer=parent.gameObject.layer;obj.transform.position=position;
+        obj.transform.localScale=Vector3.one*height;
+        var actor=obj.AddComponent<CampusActor>();actor.Init(look);
+        return actor;
+    }
+    internal static Sprite Portrait(int look)
+    {
+        EnsureFrames(look);
+        return frames[look,4,0];
+    }
+    static void EnsureFrames(int look)
+    {
         if(!frames[look,0,0]){
             var sheet=Resources.Load<Texture2D>("CampusArt/student-"+look);
             if(!sheet)throw new System.InvalidOperationException("Missing student sheet "+look);
@@ -17,10 +30,6 @@ public static class CampusSprites
                 frames[look,row,col]=Sprite.Create(sheet,rect,new Vector2(.5f,0),h,0,SpriteMeshType.FullRect);
             }
         }
-        var obj=new GameObject("Студент "+(look+1));obj.transform.SetParent(parent,false);obj.layer=parent.gameObject.layer;obj.transform.position=position;
-        obj.transform.localScale=Vector3.one*height;
-        var actor=obj.AddComponent<CampusActor>();actor.Init(look);
-        return actor;
     }
     static readonly Sprite[,,,] seated=new Sprite[LookCount,2,3,4];
     static Texture2D seatedSheet;
@@ -51,10 +60,12 @@ public static class CampusSprites
         var obj=new GameObject("Повар на раздаче") { layer=parent.gameObject.layer };
         obj.transform.SetParent(parent,false);obj.transform.position=position;
         obj.transform.localScale=Vector3.one*1.03f;
-        var actor=obj.AddComponent<CampusActor>();actor.IsStudent=false;actor.Init(LookCount);
+        var actor=obj.AddComponent<CampusActor>();actor.IsStudent=false;actor.Job=CampusJob.Cook;actor.Activity="Готовит обеды для кампуса";actor.Init(LookCount);
     }
     public static Sprite Frame(int look,int row,int frame)=>look==LookCount?cookFrames[frame&3]:frames[look,Mathf.Clamp(row,0,PoseCount-1),frame&3];
 }
+
+internal enum CampusJob { Student, Faculty, Cleaner, Cook }
 
 [RequireComponent(typeof(SpriteRenderer))]
 public sealed class CampusActor : MonoBehaviour
@@ -65,6 +76,10 @@ public sealed class CampusActor : MonoBehaviour
     bool sitting,eating;
     Vector3 seatForward;
     public int Look => look;
+    internal CampusJob Job;
+    internal int EmployeeId, Building, Floor;
+    internal Sprite Portrait => Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
+        Job==CampusJob.Cook?CampusSprites.Frame(look,0,0):CampusSprites.Portrait(look);
     public bool IsStudent {get;set;} = true;
     public string Activity {get;set;}
     internal void Init(int style){
@@ -88,6 +103,7 @@ public sealed class CampusActor : MonoBehaviour
         sitting=true;eating=meal;chairFrame=frame;seatForward=toward;
     }
     void LateUpdate(){
+        if(Job==CampusJob.Cleaner)return;
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;
         if(!cam)return;

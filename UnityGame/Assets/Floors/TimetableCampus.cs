@@ -4,7 +4,6 @@ public sealed partial class CampusFloors
 {
     CohortJourney[] teachingGroups;
     FloorPlan teachingPlan;
-    readonly System.Collections.Generic.List<CampusActor> instructors=new();
     public string ScheduleCaption=>State.TimetableSummary;
     internal FloorPlan ViewedFloor=>plan;
     public bool CanPauseTimetable=>State.timetableEnabled && State.timetableStage!=1 && State.diningMask==0;

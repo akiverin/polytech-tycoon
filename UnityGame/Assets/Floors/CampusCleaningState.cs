@@ -32,6 +32,9 @@ internal sealed partial class AcademicState
     public int LitterCount{
         get{int total=0;if(serviceZones!=null)foreach(var zone in serviceZones)total+=zone.Count;return total;}
     }
+    public int SanitationComfort{
+        get{int bonus=0;foreach(var room in rooms)if(room.kind=="wc")bonus+=3+room.interior;return System.Math.Min(12,bonus);}
+    }
     public int Cleanliness=>Mathf.Clamp(100-3*LitterCount,40,100);
     public CleaningZone ZoneAt(int building,int floor)=>serviceZones?.Find(z=>z.building==building && z.floor==floor);
     // The calling meal or lesson operation saves its finances and its footprint together.

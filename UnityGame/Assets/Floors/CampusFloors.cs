@@ -7,7 +7,6 @@ public sealed partial class CampusFloors : MonoBehaviour
     enum Flyout { None, Floors, Rooms }
     readonly List<Rect> occupied = new List<Rect>();
     CohortJourney journey;
-    CampusActor instructor;
     AcademicState state;
     CampusPlans catalog;
     FloorPlan plan;
@@ -86,7 +85,6 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(stage) { stage.SetActive(false);Destroy(stage); }
         if(geometry && geometry.sharedMesh)Destroy(geometry.sharedMesh);
-        instructor=null;instructors.Clear();
     }
 
     void Rebuild()
@@ -99,18 +97,6 @@ public sealed partial class CampusFloors : MonoBehaviour
         stage.AddComponent<CampusFloorLife>().Populate(plan,State);
         var classroom=System.Array.Find(plan.rooms,r=>r.Key==State.assigned && r.kind=="class");
         if(journey!=null)journey.Show(journey.OnPlan(plan));
-        foreach(var room in plan.rooms)
-        {
-            if(room.kind!="class")continue;
-            var record=State.Get(room.Key);
-            if(record==null || record.instructor<0)continue;
-            var teacher=CampusSprites.Student(stage.transform,record.instructor+6,
-                room.Local(-room.width*.34f,.17f,room.depth*.35f),1.08f);
-            teacher.IsStudent=false;
-            teacher.name=AcademicState.Faculty[record.instructor];instructors.Add(teacher);
-            teacher.SetPose(4,0);
-            if(room==classroom)instructor=teacher;
-        }
         if(State.timetableEnabled){
             SetUpTimetable();ShowScheduledGroups();
             if(teachingGroups!=null)for(int i=0;i<teachingGroups.Length;i++)teachingGroups[i].UpdateScheduledSeats(State.TimetableClass(i).Seats);
@@ -142,6 +128,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void LateUpdate()
     {
+        if(IsInside && CampusStudentCards.Observed && StaffSightlines(CampusStudentCards.Observed))return;
         if(IsInside && loungeCard)ShowLoungeSightlines();
         else if(IsTeachingFloor && teachingGroups!=null)teachingGroups[0].ShowSightlines(world.Cam,teachingGroups[1]);
         else if(journey!=null && journey.OnPlan(plan))journey.ShowSightlines(world.Cam);
@@ -213,6 +200,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void Update()
     {
         TickAcademicDay();
+        TickFaculty();
         if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
         if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked){possibleTap=false;return;}
         if(RankingVisible){
@@ -221,7 +209,6 @@ public sealed partial class CampusFloors : MonoBehaviour
             return;
         }
         if(!IsInside)return;
-        for(int i=0;i<instructors.Count;i++)instructors[i].SetPose(4,(int)(Time.time*1.65f)+i);
         if(Input.GetKeyDown(KeyCode.Escape))
         {
             if(menu!=Flyout.None)menu=Flyout.None;
