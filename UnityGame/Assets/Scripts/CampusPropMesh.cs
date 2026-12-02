@@ -6,6 +6,7 @@ internal sealed class CampusPropMesh
     readonly List<Vector3> pos=new();readonly List<int> tris=new();readonly List<Color32> colors=new();
     Matrix4x4 placement=Matrix4x4.identity;
     internal void Place(Vector3 origin,Quaternion rotation)=>placement=Matrix4x4.TRS(origin,rotation,Vector3.one);
+    internal void Place(Matrix4x4 transform)=>placement=transform;
     public void Face(Color color,params Vector3[] points){
         int first=pos.Count;foreach(var p in points){pos.Add(placement.MultiplyPoint3x4(p));colors.Add(color);}
         for(int i=1;i<points.Length-1;i++){tris.Add(first);tris.Add(first+i);tris.Add(first+i+1);}

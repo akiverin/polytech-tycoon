@@ -89,7 +89,7 @@ public sealed partial class CampusFloors
         if(tier==3){Label(new Rect(x,y+104,w,29),"Максимальный уровень",14,true,true,Teal);return;}
         bool permitted=State.Get(AcademicState.FirstRoom)!=null;
         string action=permitted?"Обустроить   ·   "+Price(cost):"Сначала откройте 1301";
-        if(Button(new Rect(x,y+104,w,31),action,true,permitted && State.money>=cost) && State.ImproveLounge(plan)){
+        if(Button(new Rect(x,y+104,w,31),action,true,permitted && State.CanAfford(cost)) && State.ImproveLounge(plan)){
             Rebuild();FocusLoungeSeats();CampusSound.Play("upgrade");
         }
     }

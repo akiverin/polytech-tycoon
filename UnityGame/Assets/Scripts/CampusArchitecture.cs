@@ -3,6 +3,9 @@ using UnityEngine;
 
 internal static class CampusArchitecture
 {
+    internal const float MainElevation=.96f;
+    internal const float MainRoof=9.6f+MainElevation;
+    const float Landing=.504f;
     const string BlueFrame="23507C", BlueEdge="41688C", Glass="4B718B";
     const string Orange="BF6149", Stone="C2C0B2", Iron="526469";
 
@@ -11,9 +14,53 @@ internal static class CampusArchitecture
         var opaque=new Material(shader);
         var glazing=new Material(shader);
         glazing.SetFloat("_CampusFacade",2);
+        BuildPlinth(parent,opaque);
         BuildEntrance(parent,opaque,glazing);
         BuildAirConditioners(parent,opaque);
         BuildBrickWing(parent,opaque,glazing);
+    }
+
+    internal static void RaiseMainBuilding(int surface,Vector3[] vertices)
+    {
+        // The baked façade, roof, signs and stairwell glazing each have their own surface.
+        // The solid layer also holds site furniture, so only move the roof fixtures and rear core.
+        bool shell=surface>=0 && surface<=5 || surface==10 || surface==15;
+        if(!shell && surface!=7)return;
+        for(int i=0;i<vertices.Length;i++){
+            Vector3 p=vertices[i];
+            if(shell || p.y>=9.3f || (p.x> -1.55f && p.x<.28f && p.z>=7f && p.z<8.53f && p.y>=.005f))
+                vertices[i].y+=MainElevation;
+        }
+    }
+
+    static void BuildPlinth(Transform parent,Material opaque)
+    {
+        var baseMesh=new CampusPropMesh();
+        var corners=new[]{
+            new Vector3(-2.66f,0,1.861f),new Vector3(-12.5f,0,-2),new Vector3(-12.5f,0,3),
+            new Vector3(-.65f,0,7.65f),new Vector3(11.3f,0,6.85f),
+            new Vector3(11.3f,0,1.85f),new Vector3(1.54f,0,2.503f)
+        };
+        for(int i=1;i<corners.Length;i++){
+            Vector3 a=corners[i-1],b=corners[i],edge=b-a;
+            Vector3 outward=Vector3.Cross(edge,Vector3.up).normalized;
+            Color concrete=i==2 || i==5 ? new Color32(143,140,130,255) : new Color32(174,167,151,255);
+            void Band(Vector3 left,Vector3 right,float from,float to,float relief,Color tone)
+            {
+                Vector3 lip=outward*relief,low=Vector3.up*from,high=Vector3.up*to;
+                baseMesh.Face(tone,left+low+lip,left+high+lip,right+high+lip,right+low+lip);
+            }
+            Band(a,b,-.12f,MainElevation,0,concrete);
+            Band(a,b,.065f,Landing,.006f,concrete*.88f);
+            Band(a,b,Landing-.024f,Landing+.005f,.011f,concrete*1.07f);
+            int panels=Mathf.CeilToInt(edge.magnitude/1.26f);
+            for(int j=1;j<panels;j++){
+                Vector3 joint=Vector3.Lerp(a,b,j/(float)panels);
+                Band(joint,joint+edge.normalized*.018f,.08f,Landing-.028f,.009f,concrete*.76f);
+            }
+        }
+        baseMesh.Box(-.65f,MainElevation*.5f,7.69f,1.50f,MainElevation,1.27f,"999A8D");
+        baseMesh.Build(parent,"Цоколь первого корпуса",opaque,Vector3.zero);
     }
 
     static void BuildEntrance(Transform parent,Material opaque,Material glazing)
@@ -30,8 +77,8 @@ internal static class CampusArchitecture
             entry.Box(-3.9f+(i%3)*1.13f,.076f,z+.31f,.52f,.008f,.075f,"92958C");
         }
         for(int i=0;i<4;i++){
-            float top=.126f*(i+1),z=-.35f+i*.31f;
-            float depth=1.54f-z;
+            float top=Landing*(i+1)/4,z=-.35f+i*.31f;
+            float depth=(i==3?2.66f:1.54f)-z;
             entry.Box(center,top*.5f,z+depth*.5f,4.26f,top,depth,Stone);
             entry.Box(center,top-.012f,z+.055f,4.25f,.022f,.068f,BlueEdge);
         }
@@ -149,7 +196,7 @@ internal static class CampusArchitecture
                     if((row+bay+wing+1)%3==0)continue;
                     float x=Mathf.Lerp(left,right,(bay+.53f+(row%2)*.15f)/5f);
                     float z=2.65f+(x+.65f)*slope;
-                    vents.Place(new Vector3(x,sill-.067f,z),rotation);
+                    vents.Place(new Vector3(x,sill-.067f+MainElevation,z),rotation);
                     vents.Box(0,0,.117f,.483f,.257f,.211f,"B9BBB5");
                     vents.Box(0,.134f,.119f,.495f,.032f,.218f,"CED2C9");
                     vents.Box(-.053f,-.005f,.228f,.282f,.205f,.022f,"676F70");

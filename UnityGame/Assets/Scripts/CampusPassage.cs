@@ -10,13 +10,16 @@ internal static class CampusPassage
     {
         var link=new GameObject("Переход между корпусами · 3 этаж").transform;
         link.SetParent(parent,false);
-        // The lakeside and workshop façades have different storey heights.
-        // The slab slopes from the third-floor landing of one to the other.
-        link.localPosition=new Vector3(CenterX,2.4f,7.11f);
-        link.localRotation=Quaternion.Euler(Mathf.Atan2(.16f,Length)*Mathf.Rad2Deg,0,0);
+        // Keep both ends embedded in their respective third-floor landings.
+        // Shear the section so the slopes do not reduce the horizontal span.
+        link.localPosition=new Vector3(CenterX,2.4f+CampusArchitecture.MainElevation,7.11f);
+        var slope=Matrix4x4.identity;
+        slope.m12=-(.16f+CampusArchitecture.MainElevation)/Length;
 
         var frame=new CampusPropMesh();
         var glass=new CampusPropMesh();
+        frame.Place(slope);
+        glass.Place(slope);
         const string metal="3A524D", trim="A09678", roof="A69173";
         frame.Box(0,-.116f,Length*.5f,2.11f,.232f,Length,trim);
         frame.Box(0,-.24f,Length*.5f,1.81f,.088f,Length,"695C4E");

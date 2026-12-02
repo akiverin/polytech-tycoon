@@ -90,13 +90,13 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public bool Hire(int index)
     {
-        if(DepartmentMode || index<0 || index>=BaseFacultyCount || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
+        if(DepartmentMode || index<0 || index>=BaseFacultyCount || Level<HireLevel(index) || Teacher(index)!=null || !CanAfford(HirePrice(index)))return false;
         Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});FillTeachingPosts();Save();return true;
     }
     public bool Train(int index)
     {
         var t=Teacher(index);if(t==null || Level<StaffLevel)return false;
-        int cost=TrainPrice(t);if(cost<0 || money<cost)return false;
+        int cost=TrainPrice(t);if(!CanAfford(cost))return false;
         Spend(CashLine.Personnel,cost);t.grade++;if(t.grade==2)t.automatic=true;Save();return true;
     }
     public void SetAuto(int index,bool on)
@@ -160,7 +160,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool UpgradeYacht()
     {
         int cost=YachtUpgradePrice;
-        if(Level<YachtUnlockLevel || cost<0 || money<cost || AnyYachtAtSea())return false;
+        if(Level<YachtUnlockLevel || !CanAfford(cost) || AnyYachtAtSea())return false;
         Spend(CashLine.Construction,cost);yachtLevel++;Save();return true;
     }
     public int CompleteSailing()
@@ -236,7 +236,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool Restock(RoomProgress room,int recipe)
     {
         if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;
-        int cost=RoomProgress.SupplyPrice(recipe);if(money<cost)return false;
+        int cost=RoomProgress.SupplyPrice(recipe);if(!CanAfford(cost))return false;
         Spend(CashLine.Food,cost);room.food+=16;
         if(recipe==1)room.mains+=16;
         if(recipe==2)room.sweets+=16;
@@ -304,7 +304,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool Open(FloorPlan plan, CampusRoom room)
     {
         int cost = OpenPrice(plan, room);
-        if (cost < 0 || money < cost) return false;
+        if (!CanAfford(cost)) return false;
         Spend(CashLine.Construction,cost);
         rooms.Add(new RoomProgress {id = room.Key, kind = room.kind, food = room.kind=="canteen"?16:0});
         FillTeachingPosts();
@@ -345,7 +345,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool Upgrade(RoomProgress r,RoomUpgrade upgrade)
     {
         int cost=UpgradePrice(r,upgrade);
-        if(cost<0 || money<cost)return false;
+        if(!CanAfford(cost))return false;
         Spend(CashLine.Construction,cost);
         switch(upgrade){
             case RoomUpgrade.Seats:r.capacity++;break;
@@ -413,7 +413,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         RecordUniversityProgress();
         CampusClock.WriteTime();
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(this));
-        PlayerPrefs.Save();
+        CampusPreferences.Save();
     }
 
 #if UNITY_WEBGL && !UNITY_EDITOR

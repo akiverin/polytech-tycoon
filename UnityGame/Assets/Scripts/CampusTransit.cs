@@ -29,7 +29,7 @@ internal sealed partial class AcademicState
     internal bool BuyTransit()
     {
         int price=TransitPrice;
-        if(price<=0 || money<price)return false;
+        if(price<=0 || !CanAfford(price))return false;
         int schedule=TransitToday;
         if(!Spend(CashLine.Construction,price))return false;
         transitScheduleLevel=schedule;
@@ -121,7 +121,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         CampusUI.Label(new Rect(12,148,width-24,18),details,width<320?11:12,CampusPalette.Quiet);
         string benefit=price>0?AcademicState.TransitBenefits[stage]:"Без утренних опозданий из-за дороги.";
         CampusUI.Label(new Rect(12,169,width-24,18),benefit,width<320?10:12,CampusPalette.Quiet);
-        bool canBuy=price>0 && state.money>=price;
+        bool canBuy=price>0 && state.CanAfford(price);
         string action=price==0?"Транспортная сеть открыта":"Открыть · "+CampusProjects.Cash(price);
         if(CampusUI.Button(new Rect(9,196,width-18,37),action,canBuy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
             canBuy && state.BuyTransit())CampusSound.Play("upgrade");

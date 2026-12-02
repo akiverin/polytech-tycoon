@@ -16,6 +16,7 @@ internal sealed partial class AcademicState
 {
     public List<CampusDay> ledger = new List<CampusDay>();
     public long unpaidPayroll;
+    public bool unlimitedBudget;
     [NonSerialized] internal int receiptFrame=-1;
     [NonSerialized] internal long receiptSum;
     [NonSerialized] internal CashLine receiptSource;
@@ -61,12 +62,13 @@ internal sealed partial class AcademicState
 
     void AccruePayroll(long wages)
     {
+        if(unlimitedBudget)return;
         unpaidPayroll+=Math.Min(wages,long.MaxValue-unpaidPayroll);
         PayOwedWages(wages);
     }
     long PayOwedWages(long limit)
     {
-        if(unpaidPayroll<=0 || money<=0 || limit<=0)return 0;
+        if(unlimitedBudget || unpaidPayroll<=0 || money<=0 || limit<=0)return 0;
         long payment=Math.Min(limit,Math.Min(unpaidPayroll,money));
         CurrentDay.wages+=payment;money-=payment;unpaidPayroll-=payment;
         return payment;
@@ -100,7 +102,8 @@ internal sealed partial class AcademicState
     }
     bool Spend(CashLine line,int cost)
     {
-        if(cost<0 || money<cost)return false;
+        if(!CanAfford(cost))return false;
+        if(unlimitedBudget)return true;
         var book=CurrentDay;
         switch(line){
             case CashLine.Food:book.food+=cost;break;
@@ -111,5 +114,12 @@ internal sealed partial class AcademicState
         }
         money-=cost;return true;
     }
+    internal bool CanAfford(int cost) => cost>=0 && (unlimitedBudget || money>=cost);
+    internal void SetUnlimitedBudget(bool unlimited)
+    {
+        unlimitedBudget=unlimited;
+        Save();
+    }
+
     public bool ChargeOperations(int cost) => Spend(CashLine.Operations,cost);
 }

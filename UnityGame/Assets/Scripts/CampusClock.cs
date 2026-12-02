@@ -104,7 +104,7 @@ public sealed class CampusClock : MonoBehaviour
     void OnApplicationQuit()=>Store();
     // Keep an academic transaction and its bell on the same saved clock.
     internal static void WriteTime(){if(initialized)PlayerPrefs.SetFloat(SaveKey,(float)calendar);}
-    static void Store(){WriteTime();PlayerPrefs.Save();}
+    static void Store(){WriteTime();CampusPreferences.Save();}
 
     CampusFloors floors;
     void OnGUI()

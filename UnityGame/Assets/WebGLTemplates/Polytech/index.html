@@ -46,6 +46,7 @@
       <noscript>Для запуска игры включите JavaScript.</noscript>
     </div>
   </main>
+  <script src="itch-save.js"></script>
   <script>
     const canvas = document.getElementById('campus');
     const loading = document.getElementById('loading');
@@ -58,7 +59,7 @@
       dataUrl:'Build/{{{ DATA_FILENAME }}}', frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',
       codeUrl:'Build/{{{ CODE_FILENAME }}}', streamingAssetsUrl:'StreamingAssets',
       companyName:'Polytech Tycoon', productName:'Polytech Tycoon', productVersion:'1.0',
-      devicePixelRatio:Math.min(window.devicePixelRatio || 1,2),
+      devicePixelRatio:Math.min(window.devicePixelRatio || 1,2), autoSyncPersistentDataPath:true,
       showBanner(message,type){ if(type==='error') failed(message); else console.warn(message); }
     };
     function failed(error) {
@@ -67,7 +68,9 @@
       tip.textContent = 'Обновите страницу. Для игры нужен браузер с WebGL 2.';
       retry.hidden = false;
     }
-    function start() {
+    async function start() {
+      if (typeof prepareItchSave === 'function')
+        config.campusSaveDirectory = await prepareItchSave();
       createUnityInstance(canvas,config,p=>{
         const value = Math.min(99,Math.floor(p*100));
         meter.value = value;

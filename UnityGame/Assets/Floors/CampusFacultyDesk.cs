@@ -50,7 +50,7 @@ public sealed partial class CampusFloors
         if(member==null){
             int cost=AcademicState.HirePrice(i);
             bool level=State.Level>=AcademicState.HireLevel(i);
-            if(Button(new Rect(0,310,w,37),level?"Нанять · "+Price(cost):"Найм с уровня "+AcademicState.HireLevel(i),true,level && State.money>=cost)
+            if(Button(new Rect(0,310,w,37),level?"Нанять · "+Price(cost):"Найм с уровня "+AcademicState.HireLevel(i),true,level && State.CanAfford(cost))
                 && State.Hire(i))CampusSound.Play("buy");
         }else Label(new Rect(4,306,w-8,34),"Проведено пар · "+member.lessons,14,true);
         Label(new Rect(4,347,w-8,34),"После открытия 8 аудиторий преподаватели объединятся в кафедры.",12,false,false,Slate,true);
@@ -65,7 +65,7 @@ public sealed partial class CampusFloors
         Label(new Rect(11,211,w-22,21),training<0?"Все курсы пройдены":
             "Следующий курс · +"+Price(CampusEconomy.Data.trainingTuition)+" за студента",12,true,false,Teal);
         if(Button(new Rect(0,254,w,35),training<0?"Квалификация максимальная":"Повысить квалификацию · "+Price(training),true,
-            training>=0 && State.money>=training && State.Level>=AcademicState.StaffLevel)
+            State.CanAfford(training) && State.Level>=AcademicState.StaffLevel)
             && State.Train(id))CampusSound.Play("upgrade");
         if(teacher.grade==0){
             Label(new Rect(4,305,w-8,30),"Дополнительные занятия открываются после первого курса.",12,false,false,Slate,true);
@@ -79,9 +79,9 @@ public sealed partial class CampusFloors
         }
         Label(new Rect(4,301,w-8,21),"Дополнительный курс · "+Price(AcademicState.ElectivePrice),12,true);
         float half=w*.5f;
-        if(Button(new Rect(0,328,half-2,34),"Наставничество",false,State.money>=AcademicState.ElectivePrice)
+        if(Button(new Rect(0,328,half-2,34),"Наставничество",false,State.CanAfford(AcademicState.ElectivePrice))
             && State.TakeElective(id,1))CampusSound.Play("upgrade");
-        if(Button(new Rect(half+2,328,half-2,34),"Практикум",false,State.money>=AcademicState.ElectivePrice)
+        if(Button(new Rect(half+2,328,half-2,34),"Практикум",false,State.CanAfford(AcademicState.ElectivePrice))
             && State.TakeElective(id,2))CampusSound.Play("upgrade");
     }
     void Amount(float w,float y,string title,long rubles,bool strong=false)

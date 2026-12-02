@@ -46,7 +46,7 @@ public sealed partial class CampusFloors
         int bonus=AcademicState.DepartmentBonus(dept);
         Label(new Rect(13,122,w-117,17),bonus>0?"+"+Price(bonus)+" / студент":"Без надбавки",11,true,false,CampusPalette.Mint);
         for(int i=0;i<3;i++)Fill(new Rect(w-103+i*30,129,24,5),i<=dept.grade?Gold:new Color32(96,90,132,255));
-        bool can=cost>=0 && State.money>=cost;
+        bool can=State.CanAfford(cost);
         string improve=cost<0?"Кафедра полностью развита":"Улучшить · "+Price(cost);
         if(Button(new Rect(0,158,w,38),improve,true,can) && State.UpgradeDepartment(dept))CampusSound.Play("upgrade");
         if(cost>=0)Label(new Rect(3,200,w-6,17),"Далее: +4 000 ₽ к базовому тарифу за студента",11,true,false,Teal);
@@ -68,7 +68,7 @@ public sealed partial class CampusFloors
         Label(new Rect(3,301,w-117,25),room+" · курс "+(teacher.grade+1)+"/3",13,true);
         if(Button(new Rect(w-109,299,109,33),"На карте",true))FocusFaculty(teacher.faculty);
         int training=AcademicState.TrainPrice(teacher);
-        bool ready=training>=0 && State.money>=training;
+        bool ready=State.CanAfford(training);
         if(Button(new Rect(0,341,w,37),training<0?"Квалификация максимальная":"Повысить квалификацию · "+Price(training),false,ready)
             && State.Train(teacher.faculty))CampusSound.Play("upgrade");
         Label(new Rect(3,383,w-6,20),training<0?teacher.lessons+" проведённых пар":

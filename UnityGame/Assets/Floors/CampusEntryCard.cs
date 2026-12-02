@@ -32,7 +32,7 @@ public sealed partial class CampusFloors
         if(record==null){
             int cost=State.OpenPrice(plan,room);
             Label(new Rect(x,y,w,16),cost<0?"Сначала откройте аудиторию 1301":"18 мест для одежды  ·  +3 к довольству",12,true);
-            if(Button(new Rect(x,y+24,w,30),cost<0?"Гардероб закрыт":"Открыть · "+Price(cost),true,cost>=0 && State.money>=cost)
+            if(Button(new Rect(x,y+24,w,30),cost<0?"Гардероб закрыт":"Открыть · "+Price(cost),true,State.CanAfford(cost))
                 && State.Open(plan,room)){
                 CampusSound.Play("buy");
                 Rebuild();

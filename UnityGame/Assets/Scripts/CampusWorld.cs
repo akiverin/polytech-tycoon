@@ -38,8 +38,9 @@ public sealed class CampusWorld : MonoBehaviour
         exterior.gameObject.AddComponent<CampusLife>();
         exterior.gameObject.AddComponent<CampusTraffic>();
         exterior.gameObject.AddComponent<CampusDayShadows>();
-        HitBuilding("1",new Vector3(-6.5f,4.7f,2.7f),new Vector3(12.7f,9.55f,4.8f),-21);
-        HitBuilding("1",new Vector3(5.3f,4.7f,4.7f),new Vector3(11.9f,9.55f,4.9f),4);
+        float rise=CampusArchitecture.MainElevation;
+        HitBuilding("1",new Vector3(-6.5f,4.7f+rise*.5f,2.7f),new Vector3(12.7f,9.55f+rise,4.8f),-21);
+        HitBuilding("1",new Vector3(5.3f,4.7f+rise*.5f,4.7f),new Vector3(11.9f,9.55f+rise,4.9f),4);
         HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,20),new Vector3(21,4.7f,4.2f),0);
         HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,14.57f),new Vector3(4,4.7f,6.76f),0);
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
@@ -181,7 +182,7 @@ public sealed class CampusWorld : MonoBehaviour
         if(GUI.Button(funds,GUIContent.none,GUIStyle.none))floors.OpenFinances();
         floors.DrawTreasuryAmount(funds);
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
-            Pin(new Vector3(-.6f,9.85f,4),"I  ·  Корпус",1,88,s);
+            Pin(new Vector3(-.6f,CampusArchitecture.MainRoof+.25f,4),"I  ·  Корпус",1,88,s);
             Pin(new Vector3(CampusPassage.CenterX,5.1f,20),"II  ·  Корпус",2,92,s);
         }
         float bw=Mathf.Min(508,w-16),bx=(w-bw)/2,by=h-58;

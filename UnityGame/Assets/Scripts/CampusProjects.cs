@@ -324,7 +324,7 @@ internal sealed class CampusProjects : MonoBehaviour
             CampusUI.Label(new Rect(13,titleY+70,width-26,17),status,12,CampusPalette.Quiet);
         }
         int cost=state.VenueCost(selection);
-        bool buy=unlocked && cost>0 && state.money>=cost && (selection!=CampusVenue.Circuit || state.trialReturn<=0);
+        bool buy=unlocked && cost>0 && state.CanAfford(cost) && (selection!=CampusVenue.Circuit || state.trialReturn<=0);
         string action=cost<0?"Максимальный уровень":(tier==0?"Открыть · ":"Улучшить · ")+Cash(cost);
         if(CampusUI.Button(new Rect(9,height-43,width-18,35),action,buy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
             buy && state.BuildProject(selection)){
@@ -345,7 +345,7 @@ internal sealed class CampusProjects : MonoBehaviour
         string run=state.trialReturn>0?"Идёт заезд  ·  "+Mathf.CeilToInt((float)(state.trialReturn-CampusClock.OpenSeconds))+" с":
             state.TodayTrials>=state.TrialLimit?"Лимит на сегодня исчерпан":
             !state.CanRunTrial?"Заезды с 08:36 до 21:00":"Заезд −45 000 ₽  ·  Контракт +"+Cash(state.TrialAward);
-        bool ready=state.CanRunTrial && state.money>=45000;
+        bool ready=state.CanRunTrial && state.CanAfford(45000);
         if(CampusUI.Button(rect,run,ready?CampusPalette.Teal:CampusUI.Soft,
             ready?CampusPalette.Paper:CampusPalette.Quiet,12)&&ready&&state.StartTrial())CampusSound.Play("bell");
     }

@@ -94,7 +94,7 @@ public sealed partial class CampusFloors
                 "Новая группа и преподаватель · 4 места";
             Label(new Rect(x,y,w,42),requirement,13,true,false,CampusPalette.Quiet,true);
             string action=price>=0?"Открыть · "+Price(price):floorOpen?"Условия открытия":"Перейти к этажам";
-            if(Button(new Rect(x,panel.yMax-41,w,35),action,true,!floorOpen || price>=0 && State.money>=price)){
+            if(Button(new Rect(x,panel.yMax-41,w,35),action,true,!floorOpen || State.CanAfford(price))){
                 if(!floorOpen){Toggle(Flyout.Floors);return;}
                 if(State.Open(plan,room)){CampusSound.Play("buy");Select(room);}
             }
@@ -135,7 +135,7 @@ public sealed partial class CampusFloors
     {
         int tier=AcademicState.Tier(room,upgrade),cost=AcademicState.UpgradePrice(room,upgrade);
         var gain=State.ClassroomUpgradeGain(room,upgrade);
-        bool affordable=enabled && cost>=0 && State.money>=cost;
+        bool affordable=enabled && State.CanAfford(cost);
         var body=new Color32(237,229,212,255);
         CampusUI.Fill(new Rect(r.x,r.y,r.width,r.height-2),body,3);
         var badge=new Rect(r.x+3,r.y+4,26,r.height-9);

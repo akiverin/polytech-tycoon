@@ -15,6 +15,7 @@ public sealed class CampusDayShadows : MonoBehaviour
         Shader shader = Resources.Load<Shader>("Shaders/CampusGroundLight");
         if (!shader) return;
         material = new Material(shader);
+        material.SetFloat("_MainRoof",CampusArchitecture.MainRoof);
         patch = new Mesh { name = "Освещение площади" };
         const float y = .09f;
         patch.vertices = new[] {
@@ -62,7 +63,7 @@ public sealed class CampusDayShadows : MonoBehaviour
             float z=2.65f+(x+.65f)*slope;
             Vector3 outward=new Vector3(slope,0,-1).normalized;
             Vector3 across=new Vector3(1,0,slope).normalized;
-            var sill=new Vector3(x,.89f,z)+outward*.05f;
+            var sill=new Vector3(x,.89f+CampusArchitecture.MainElevation,z)+outward*.05f;
             var path=new Vector3(x,.139f,z);
             // A broad trapezoid on the ground and a thinner shaft above it.
             float length=3.55f+room%4*.53f;
