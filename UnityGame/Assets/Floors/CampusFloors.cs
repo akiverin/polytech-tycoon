@@ -249,8 +249,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         foreach(var room in plan.rooms)
         {
             if(!room.Accessible)continue;
-            var local=Quaternion.Inverse(room.Rotation)*(hit-room.Position);
-            if(Mathf.Abs(local.x)<=room.width*.5f && Mathf.Abs(local.z)<=room.depth*.5f)
+            if(CampusFloorMesh.Contains(room,hit))
             {Select(room);return;}
         }
         CampusStudentCards.TryPick(world.Cam,cursor);

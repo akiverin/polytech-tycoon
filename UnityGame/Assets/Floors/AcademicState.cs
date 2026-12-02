@@ -14,6 +14,7 @@ using UnityEngine;
 [Serializable] internal sealed class CampusRoom : FloorFootprint
 {
     public string id, shared, code, name, kind;
+    public int bend;
     public string Key => string.IsNullOrEmpty(shared) ? id : shared;
     public bool Accessible => kind != "blank";
     public string Label => kind == "class" ? code : kind == "wc" ? "WC" : name;

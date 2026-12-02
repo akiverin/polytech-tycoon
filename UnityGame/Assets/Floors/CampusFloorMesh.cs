@@ -970,12 +970,13 @@ internal sealed partial class CampusFloorMesh
         var studio=CampusStudios.For(r.Key);
         string accent=studio!=null?WorkshopPaint[(int)studio.Craft]:r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
         bool sideDoor=SideDoor(r);
+        bool libraryDoor=r.bend!=0 && r.kind=="library";
         float span=sideDoor?d:w;
         float gap=Mathf.Min(.91f,span*.49f),wing=(span-gap)*.5f;
-        if(sideDoor || doorSide<0) Box(0,.83f,d*.5f,w,1.36f,.082f,plaster);
-        if(sideDoor || doorSide>0) Box(0,.235f,-d*.5f,w,.17f,.08f,plaster);
+        if(sideDoor || doorSide<0 || libraryDoor) Box(0,.83f,d*.5f,w,1.36f,.082f,plaster);
+        if(sideDoor || doorSide>0 || libraryDoor) Box(0,.235f,-d*.5f,w,.17f,.08f,plaster);
         for(int s=-1;s<=1;s+=2){
-            if(!sideDoor || s!=doorSide) {
+            if(s!=r.bend && (!sideDoor || s!=doorSide)) {
                 Box(s*w*.5f,.40f,0,.079f,.50f,d,plaster);
                 Box(s*w*.5f,.655f,0,.09f,.035f,d,"EDE2CB");
             }
@@ -985,7 +986,7 @@ internal sealed partial class CampusFloorMesh
                 Box(dx,.40f,along,.079f,.50f,wing,plaster);
                 Box(dx,.655f,along,.09f,.035f,wing,"EDE2CB");
                 Box(dx,.39f,s*gap*.5f,.13f,.48f,.085f,opened?"AB835B":"A5977F");
-            } else {
+            } else if(!libraryDoor) {
                 float dz=doorSide*d*.5f;
                 float height=doorSide>0?1.35f:.22f;
                 Box(along,.15f+height*.5f,dz,wing,height,.08f,plaster);
@@ -1004,7 +1005,8 @@ internal sealed partial class CampusFloorMesh
             if(!opened || studio==null || (studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
                 for(int side=-1;side<=1;side+=2)Window(side*dx,rear,pane);
         }
-        if(r.Accessible){
+        if(r.bend!=0)BendWalls(r,plaster,opened,doorSide);
+        if(r.Accessible && !libraryDoor){
             NumberPlate(r,doorSide,span,gap,sideDoor,opened?"345A53":"686F65");
             float sign=Mathf.Min(span*.42f,gap*.5f+.20f);
             if(sideDoor){
@@ -1086,6 +1088,7 @@ internal sealed partial class CampusFloorMesh
             tile=studio.Craft==StudioCraft.Print || studio.Craft==StudioCraft.Robotics;
         }
         Box(0,.139f,0,w-.12f,.03f,d-.12f,surface);
+        if(r.bend!=0)BendFloor(r,surface,seam,opened);
         if(opened && r.kind=="class" && (studio==null || studio.Craft!=StudioCraft.Cinema && studio.Craft!=StudioCraft.Sound))
             WindowLight(r,surface);
         for (float z=-d*.5f+.64f;z<d*.5f-.15f;z+=.67f)
@@ -1102,7 +1105,8 @@ internal sealed partial class CampusFloorMesh
 
     public Mesh Build(FloorPlan plan,AcademicState state,CampusRoom selected)
     {
-        foreach (var s in plan.slabs){
+        if(plan.building==1)BuildJoinedSlab(plan.slabs[0],plan.slabs[1]);
+        else foreach (var s in plan.slabs){
             section=s;
             Box(0,-.25f,0,s.width,.44f,s.depth,"A77560");
             Box(0,-.015f,0,s.width-.04f,.09f,s.depth-.04f,"DBC8A3");
@@ -1112,7 +1116,9 @@ internal sealed partial class CampusFloorMesh
             section=r;
             var rec=state.Get(r.Key);
             bool opened=rec!=null || r.kind=="lift" || r.kind=="security";
-            Box(0,.082f,0,r.width,.091f,r.depth,r==selected?"D99842":"AC997F");
+            string edge=r==selected?"D99842":"AC997F";
+            Box(0,.082f,0,r.width,.091f,r.depth,edge);
+            if(r.bend!=0)BendBand(new BendExtension(r),.128f,edge);
             Flooring(r,opened,rec==null?0:rec.interior,plan.level);
             roomIndex=wallIndex=i+1;
             Walls(r,opened,plan.level);
