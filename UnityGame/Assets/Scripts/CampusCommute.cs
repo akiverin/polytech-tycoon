@@ -151,7 +151,9 @@ internal sealed class CampusCommute : MonoBehaviour
             // The after-class walk connects to the same live platform timetable as the vehicles.
             leave=morning?morningArrival+1.42f+shift:departure+shift*.70f;
             reachCrossing=morning?leave+BoardMinutes+approachMinutes:leave+16.4f;
-            enterCrossing=across<1?reachCrossing:CampusTraffic.PedestrianRelease(reachCrossing,crossingMinutes);
+            float mergeDelay=Mathf.Clamp(person,0,6)*.55f+(cohort%2)*.24f;
+            enterCrossing=across<1?reachCrossing:
+                CampusTraffic.PedestrianRelease(reachCrossing,crossingMinutes+mergeDelay+.22f)+mergeDelay;
             exitCrossing=enterCrossing+crossingMinutes;
             platform=morning?leave+BoardMinutes:exitCrossing+approachMinutes;
             float ready=platform+.32f+shift*.58f;
@@ -174,7 +176,9 @@ internal sealed class CampusCommute : MonoBehaviour
         if(!morning && now<walk.leave)return false;
         CampusTraffic.TryRide(morning,cohort,out var door,out var openness,walk.pickup);
         Vector3 inside=CampusTraffic.InteriorPoint(morning,cohort);
-        Vector3 lineOffset=new Vector3(CampusTraffic.Slope,0,1)*((person%7-3)*.51f);
+        Vector3 alongRoad=new Vector3(CampusTraffic.Slope,0,1).normalized;
+        Vector3 lineOffset=alongRoad*(cohort%2==0?-.41f:.41f);
+        Vector3 queueOffset=alongRoad*((Mathf.Clamp(person,0,6)+1)*.52f*(cohort%2==0?-1:1));
         string vehicleName=(cohort%2==0)?"автобус":"трамвай";
         if(morning){
             if(now<walk.doorTime){
@@ -183,10 +187,11 @@ internal sealed class CampusCommute : MonoBehaviour
                 sample=ThroughDoor((now-walk.doorTime)/BoardMinutes,inside,door,walk.curb);
                 activity="Выходит на остановке";
             }else if(now<walk.reachCrossing){
-                sample=Between(now,walk.platform,walk.reachCrossing,walk.curb,walk.island+lineOffset);
+                sample=Between(now,walk.platform,walk.reachCrossing,walk.curb,walk.island+queueOffset);
                 activity="Идёт к переходу";
             }else if(now<walk.enterCrossing){
-                sample=walk.island+lineOffset;waiting=true;activity="Ждёт зелёного сигнала";
+                sample=CrossingQueue(now,walk.enterCrossing,walk.island,queueOffset,lineOffset);
+                waiting=now<walk.enterCrossing-.55f;activity="Ждёт зелёного сигнала";
             }else if(now<walk.exitCrossing){
                 sample=Between(now,walk.enterCrossing,walk.exitCrossing,walk.island+lineOffset,walk.sidewalk+lineOffset);
                 activity="Переходит улицу";
@@ -201,25 +206,26 @@ internal sealed class CampusCommute : MonoBehaviour
 
         if(now<walk.reachCrossing){
             float t=Mathf.InverseLerp(walk.leave,walk.reachCrossing,now);
-            sample=Route(t,Threshold,Entrance,Promenade,WestGate,walk.approach,walk.sidewalk+lineOffset);
+            sample=Route(t,Threshold,Entrance,Promenade,WestGate,walk.approach,walk.sidewalk+queueOffset);
             sample.x+=Mathf.Sin(t*Mathf.PI)*(person%5-2)*.21f;
             waiting=now<walk.leave;activity="Идёт к остановке";
         }else if(now<walk.enterCrossing){
-            sample=walk.sidewalk+lineOffset;waiting=true;activity="Ждёт зелёного сигнала";
+            sample=CrossingQueue(now,walk.enterCrossing,walk.sidewalk,queueOffset,lineOffset);
+            waiting=now<walk.enterCrossing-.55f;activity="Ждёт зелёного сигнала";
         }else if(now<walk.exitCrossing){
             sample=Between(now,walk.enterCrossing,walk.exitCrossing,walk.sidewalk+lineOffset,walk.island+lineOffset);
             activity="Переходит улицу";
         }else if(now<walk.platform){
-            sample=Between(now,walk.exitCrossing,walk.platform,walk.island+lineOffset,walk.curb+lineOffset);
+            sample=Between(now,walk.exitCrossing,walk.platform,walk.island+lineOffset,walk.curb+queueOffset);
             activity="Идёт на платформу";
         }else if(now<walk.doorTime){
-            sample=walk.curb+lineOffset;waiting=true;activity="Ждёт на остановке";
+            sample=walk.curb+queueOffset;waiting=true;activity="Ждёт на остановке";
         }else if(now<walk.doorTime+BoardMinutes){
             if(openness>.02f){
-                sample=ThroughDoor((now-walk.doorTime)/BoardMinutes,walk.curb+lineOffset,door,inside);
+                sample=ThroughDoor((now-walk.doorTime)/BoardMinutes,walk.curb+queueOffset,door,inside);
                 activity="Садится в "+vehicleName;
             }else{
-                sample=walk.curb+lineOffset;waiting=true;activity="Ждёт на остановке";
+                sample=walk.curb+queueOffset;waiting=true;activity="Ждёт на остановке";
             }
         }else{
             aboard=true;sample=CampusTraffic.CarriedPoint(false,cohort,person,walk.pickup);activity="Уезжает из университета";
@@ -296,6 +302,9 @@ internal sealed class CampusCommute : MonoBehaviour
         CampusVenue.Court=>"Остался поиграть после пары",
         _=>"Гуляет в парке после пары"
     };
+
+    static Vector3 CrossingQueue(float minute,float entrance,Vector3 pavement,Vector3 rank,Vector3 crossing)
+        =>pavement+Vector3.Lerp(rank,crossing,Mathf.InverseLerp(entrance-.55f,entrance,minute));
 
     static Vector3 Between(float now,float start,float end,Vector3 from,Vector3 to)
         =>Vector3.Lerp(from,to,Mathf.InverseLerp(start,end,now));
