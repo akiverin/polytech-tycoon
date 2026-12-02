@@ -30,13 +30,13 @@ internal sealed partial class AcademicState
     static readonly string[] Preferred={"Семинарная аудитория","Компьютерный класс","Студия дизайна","Инженерная лаборатория","Мастерская печати","Медиастудия","Студия дизайна","Инженерная лаборатория"};
     static readonly int[] ProfileRates={4500,6500,6000,9500,6500,7500,8500,11000};
     static Dictionary<string,string> profiles;
-    public static string Degree(int id)=>Bios[id].degreeText;
-    public static string Position(int id)=>Bios[id].position;
-    public static string AcademicTitle(int id)=>Bios[id].title==TitleRank.Professor?"Профессор":Bios[id].title==TitleRank.Docent?"Доцент":"Без учёного звания";
-    public static int DailySalary(int id)=>Salaries[id];
-    public static string PreferredRoom(int id)=>Preferred[id];
-    public static int ProfilePremium(int id)=>ProfileRates[id];
-    public static int Stars(int faculty)=>1+(int)Bios[faculty].degree+(int)Bios[faculty].title;
+    public static string Degree(int id)=>Bios[ProfileId(id)].degreeText;
+    public static string Position(int id)=>Bios[ProfileId(id)].position;
+    public static string AcademicTitle(int id)=>Bios[ProfileId(id)].title==TitleRank.Professor?"Профессор":Bios[ProfileId(id)].title==TitleRank.Docent?"Доцент":"Без учёного звания";
+    public static int DailySalary(int id)=>Salaries[ProfileId(id)];
+    public static string PreferredRoom(int id)=>Preferred[ProfileId(id)];
+    public static int ProfilePremium(int id)=>ProfileRates[ProfileId(id)];
+    public static int Stars(int faculty)=>1+(int)Bios[ProfileId(faculty)].degree+(int)Bios[ProfileId(faculty)].title;
     public static int PracticeBonus(TeacherProgress t)=>t==null?0:(t.lessons>=18?3500:t.lessons>=6?1500:0);
 
     public static string RoomProfile(string id)
@@ -60,6 +60,7 @@ internal sealed partial class AcademicState
 
     public static bool Fits(int faculty,string room)
     {
+        faculty=ProfileId(faculty);
         var studio=CampusStudios.For(room);
         if(studio==null)return RoomProfile(room)==PreferredRoom(faculty);
         switch(studio.Craft){
@@ -73,7 +74,7 @@ internal sealed partial class AcademicState
     int TuitionFor(RoomProgress room,int instructor,int interior,int equipment)
     {
         var t=Teacher(instructor);
-        int rate=30000+5000*interior+8500*equipment+(CampusStudios.For(room.id)?.Premium??0);
+        int rate=30000+5000*interior+8500*equipment+(CampusStudios.For(room.id)?.Premium??0)+DepartmentTuition(room.id);
         if(t!=null){
             bool match=Fits(instructor,room.id);
             rate+=6500*t.grade+PracticeBonus(t)+(match?ProfilePremium(instructor):0);

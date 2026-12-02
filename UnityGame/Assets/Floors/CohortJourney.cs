@@ -99,7 +99,8 @@ internal sealed partial class CohortJourney
         root=new GameObject(GroupName+" · "+room.code).transform;
         for(int i=0;i<students.Length;i++){
             int person=group<0?i:group*8+(i+4*(state.timetableRound&1))%8;
-            var actor=CampusSprites.Student(root,person,Vector3.zero,1.08f);
+            int look=person%CampusSprites.LookCount;
+            var actor=CampusSprites.Student(root,look,Vector3.zero,1.08f);
             actor.Profile=person;
             students[i]=new Walker{actor=actor};
         }
@@ -117,7 +118,8 @@ internal sealed partial class CohortJourney
     }
     public void Show(bool value)
     {
-        root.gameObject.SetActive(value && CampusCommute.StudentsOnCampus);
+        bool show=value && CampusCommute.StudentsOnCampus;
+        if(root.gameObject.activeSelf!=show)root.gameObject.SetActive(show);
     }
 
     internal void ArriveForDay()
@@ -316,7 +318,7 @@ internal sealed partial class CohortJourney
 
     // One threshold per room keeps the whole obstructing wall and its trim together.
     readonly float[] wallHeights=new float[64];
-    public void ShowSightlines(Camera camera,CohortJourney second=null)
+    public void ShowSightlines(Camera camera,IReadOnlyList<CohortJourney> peers=null)
     {
         Vector3 towardCamera=-camera.transform.forward;
         for(int i=0;i<plan.rooms.Length && i<wallHeights.Length;i++){
@@ -325,7 +327,11 @@ internal sealed partial class CohortJourney
             var ray=inverse*towardCamera;
             bool blocked=false;
             if(Mathf.Abs(ray.z)>.02f){
-                blocked=BlocksWall(r,inverse,ray) || second!=null && second.BlocksWall(r,inverse,ray);
+                blocked=BlocksWall(r,inverse,ray);
+                if(peers!=null)foreach(var other in peers){
+                    if(blocked)break;
+                    if(other!=this && other.OnPlan(plan))blocked=other.BlocksWall(r,inverse,ray);
+                }
             }
             if(wallHeights[i]==0)wallHeights[i]=1.7f;
             wallHeights[i]=Mathf.MoveTowards(wallHeights[i],blocked?.38f:1.7f,Time.unscaledDeltaTime*8);

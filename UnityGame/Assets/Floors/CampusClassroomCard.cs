@@ -63,7 +63,8 @@ public sealed partial class CampusFloors
         if(State.Teacher(room.instructor)==null)return "Нет преподавателя";
         if(State.timetableEnabled){
             if(!AcademicState.ScheduledRoom(room))return "Группа ещё не пришла";
-            return State.timetableStage==1?"Идёт пара · до "+AcademicState.SlotTime(State.timetableStart+AcademicState.TimetableLessonMinutes):
+            return State.IsRoomTeaching(room.id)?"Идёт пара · до "+AcademicState.SlotTime(State.timetableStart+AcademicState.TimetableLessonMinutes):
+                State.timetableStage==1?"Новая группа · со следующей пары":
                 State.timetableStage==2?"Перемена":"Пара в "+AcademicState.SlotTime(State.timetableStart);
         }
         if(lesson==room)return ManualLessonCaption;
@@ -90,7 +91,7 @@ public sealed partial class CampusFloors
             bool floorOpen=State.Available(plan);
             int price=State.OpenPrice(plan,room);
             string requirement=!floorOpen?"Купите доступ к этажу":price<0?(studio?.Requirement??"Сначала откройте 1301"):
-                "4 места для студентов"+(room.Key==AcademicState.FirstRoom?" · Е. Волкова":"");
+                "Новая группа и преподаватель · 4 места";
             Label(new Rect(x,y,w,42),requirement,13,true,false,CampusPalette.Quiet,true);
             string action=price>=0?"Открыть · "+Price(price):floorOpen?"Условия открытия":"Перейти к этажам";
             if(Button(new Rect(x,panel.yMax-41,w,35),action,true,!floorOpen || price>=0 && State.money>=price)){

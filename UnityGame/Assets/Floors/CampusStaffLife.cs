@@ -42,6 +42,7 @@ public sealed partial class CampusFloors
     }
 
     readonly FacultyWalk[] facultyWalks=new FacultyWalk[AcademicState.Faculty.Length];
+    readonly RoomProgress[] facultyRooms=new RoomProgress[AcademicState.Faculty.Length];
     readonly float[] staffWallHeights=new float[64];
     internal static int FacultyLook(int id)=>(6+id)%CampusSprites.LookCount;
     static Vector3 Feet(float x,float z)=>new Vector3(x,.17f,z);
@@ -72,7 +73,7 @@ public sealed partial class CampusFloors
                 Point(room.Local(0,.17f,side*room.depth*.40f));
                 Point(room.Local(0,.17f,side*(room.depth*.5f+.38f)));
             }
-        }else Point(Feet(4.3f+id*.66f,-.10f));
+        }else Point(Feet(4.3f+(id%8)*.66f,-.10f));
         Point(Feet(0,-.09f));Point(Feet(lift.feet.x,-.09f));route.Add(lift);
         return route;
     }
@@ -94,7 +95,7 @@ public sealed partial class CampusFloors
         var corridor=ClassroomToLift(floor,room,id);
         var desk=corridor[0];var promenade=new List<StaffPoint>(corridor);
         promenade.Add(Exterior(-.72f,.24f));promenade.Add(Exterior(-.72f,-4.95f));
-        var tree=Exterior(-3.9f-id*.87f,-5.24f+(id%2)*.48f);
+        var tree=Exterior(-3.9f-(id%8)*.87f,-5.24f+(id%2)*.48f);
         promenade.Add(tree);
         walk.Walk(525,537,corridor,true,"Идёт к аудитории");
 
@@ -115,7 +116,7 @@ public sealed partial class CampusFloors
             float aisle=id<4?1.62f:-1.62f;
             lunch.Add(FloorPoint(teachingFloor,kitchen.Local(aisle,.17f,0)));
             lunch.Add(FloorPoint(teachingFloor,kitchen.Local(aisle,.17f,1.42f+(id%4)*.61f)));
-        }else lunch=promenade;
+        }else lunch=nearDoor;
         var starts=AcademicState.TimetableStarts;
         for(int i=0;i<starts.Length;i++){
             int start=starts[i],end=start+AcademicState.TimetableLessonMinutes;
@@ -132,8 +133,8 @@ public sealed partial class CampusFloors
             if(next-end>20){
                 float shift=(id%2)*6;
                 walk.Stop(end,desk,"Завершает работу");
-                walk.Walk(end+shift,end+11+shift,lunch,false,canDine?"Идёт в столовую":"Идёт на набережную");
-                walk.Stop(end+11+shift,lunch[lunch.Count-1],canDine?"Обедает в столовой":"Отдыхает у пруда");
+                walk.Walk(end+shift,end+11+shift,lunch,false,canDine?"Идёт в столовую":"Выходит на перемену");
+                walk.Stop(end+11+shift,lunch[lunch.Count-1],canDine?"Обедает в столовой":"Отдыхает после пары");
                 walk.Walk(next-12+shift,next-1,lunch,true,"Возвращается к занятиям");
             }else{
                 walk.Walk(end,end+3,nearDoor,false,"Выходит на перемену");
@@ -148,6 +149,9 @@ public sealed partial class CampusFloors
         PrepareFloorResources();
         float minute=(float)(CampusClock.CampusMinutes%1440);
         bool hasKitchen=State.Get("1-3-service")!=null;
+        System.Array.Clear(facultyRooms,0,facultyRooms.Length);
+        foreach(var room in State.rooms)
+            if(room.kind=="class" && room.instructor>=0 && room.instructor<facultyRooms.Length)facultyRooms[room.instructor]=room;
         foreach(var contract in State.staff){
             int id=contract.faculty;
             if(id<0 || id>=facultyWalks.Length)continue;
@@ -157,12 +161,13 @@ public sealed partial class CampusFloors
                 actor.Job=CampusJob.Faculty;actor.IsStudent=false;actor.EmployeeId=id;actor.name=AcademicState.Faculty[id];
                 walk=facultyWalks[id]=new FacultyWalk{actor=actor};
             }
-            RoomProgress owner=null;
-            foreach(var r in State.rooms)if(r.kind=="class" && r.instructor==id){owner=r;break;}
-            if(!walk.initialized || owner!=walk.assignment || hasKitchen!=walk.hasCanteen)
-                BuildFacultyDay(walk,id,owner,hasKitchen);
-            if(CampusCommute.Staff(walk.actor,2+id%2,id/2,world.Cam,out bool aboard)){
-                walk.actor.gameObject.SetActive(!aboard && !IsInside);
+            RoomProgress owner=facultyRooms[id];
+            bool usesKitchen=hasKitchen && id<AcademicState.BaseFacultyCount;
+            if(!walk.initialized || owner!=walk.assignment || usesKitchen!=walk.hasCanteen)
+                BuildFacultyDay(walk,id,owner,usesKitchen);
+            if(CampusCommute.Staff(walk.actor,2+id%2,(id%8)/2,world.Cam,out bool aboard)){
+                bool visible=!aboard && !IsInside && (id<AcademicState.BaseFacultyCount || CampusStudentCards.Observed==walk.actor);
+                if(walk.actor.gameObject.activeSelf!=visible)walk.actor.gameObject.SetActive(visible);
             }else SampleFaculty(walk,minute);
         }
     }
@@ -188,8 +193,7 @@ public sealed partial class CampusFloors
         actor.transform.localScale=Vector3.one*(current.building==0?1.54f:1.10f);
         actor.Activity=crossing?"Едет в лифте":a.activity;
         if(walk.assignment!=null && a.activity==walk.preparing){
-            bool active=State.timetableEnabled?State.timetableStage==1 && (State.timetableTeacherA==actor.EmployeeId || State.timetableTeacherB==actor.EmployeeId):
-                State.manualRoom==walk.assignment.id && CampusClock.CampusMinutes>=State.manualStart;
+            bool active=State.IsRoomTeaching(walk.assignment.id);
             if(active)actor.Activity=walk.teaching;
         }
         if(!visible)return;
@@ -205,6 +209,10 @@ public sealed partial class CampusFloors
         chosen=null;menu=Flyout.None;loungeCard=false;
         CampusStudentCards.Observe(actor);
         FollowEmployee(actor);
+    }
+    internal void FocusFaculty(int id)
+    {
+        if(id>=0 && id<facultyWalks.Length)FindEmployee(facultyWalks[id]?.actor);
     }
     internal void FollowEmployee(CampusActor actor)
     {

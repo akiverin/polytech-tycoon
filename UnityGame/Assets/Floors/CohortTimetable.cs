@@ -7,14 +7,15 @@ internal sealed partial class CohortJourney
     readonly BreakPlace[] places=new BreakPlace[AcademicState.GroupSize];
     readonly int[] loungeSlot=new int[AcademicState.GroupSize];
     bool walkingToClass;
-    internal string GroupName=>group==1?"Группа 02":"Группа 01";
+    internal int GroupLabelIndex=>Mathf.Max(0,group);
+    internal string GroupName=>"Группа "+(GroupLabelIndex+1).ToString("00");
     internal bool MapPin(Camera camera,out Vector2 pixel,out string label)
     {
         bool onBreak=state.timetableStage==2;
         bool atLunch=onBreak && DiningActive;
-        string place=onBreak?(atLunch?"Обед":"Коворкинг"):room.code;
+        string place=onBreak?(atLunch?"Обед":AcademicState.PrimaryClassrooms(room.Key)?"Коворкинг":"Перемена"):room.code;
         label=GroupName+"   ·   "+place;
-        if(!onBreak && !walkingToClass){
+        if(!walkingToClass && (!onBreak || !atLunch && !AcademicState.PrimaryClassrooms(room.Key))){
             var header=camera.WorldToScreenPoint(room.Local(0,2.2f,room.depth*.43f));
             pixel=new Vector2(header.x,header.y);return header.z>0;
         }
@@ -81,7 +82,8 @@ internal sealed partial class CohortJourney
     internal void StartScheduledRest(bool restoring)
     {
         walkingToClass=false;AllAtDestination=false;
-        bool lunchTurn=group==(state.timetableRound&1);
+        bool lunchTurn=room.Key==state.campusLunchRoom;
+        bool useLounge=AcademicState.PrimaryClassrooms(room.Key);
         if(lunchTurn && state.diningMask!=0)BeginLunch(false);
         int restRank=0;
         for(int i=0;i<students.Length;i++){
@@ -95,11 +97,11 @@ internal sealed partial class CohortJourney
             }
             w.carrying=false;w.Route(w.Position,i*.27f);
             LeaveDesk(w,i);
-            if(restRank<4){
-                places[i]=BreakPlace.Lounge;loungeSlot[i]=(lunchTurn?4:0)+restRank;ToLounge(w,loungeSlot[i]);
-            }else{
+            if(useLounge && restRank<4){
+                places[i]=BreakPlace.Lounge;loungeSlot[i]=(room.Key==AcademicState.FirstRoom?0:4)+restRank;ToLounge(w,loungeSlot[i]);
+            }else if(useLounge){
                 places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
-            }
+            }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(i));}
             restRank++;
         }
         // A saved break with every receipt collected can still have students resting.
@@ -149,7 +151,7 @@ internal sealed partial class CohortJourney
                 else detail="Отдыхает после обеда";
             }else if(!arrived)detail="Идёт в "+room.code;
             else if(i>=seats)detail="Ждёт места у "+room.code;
-            else detail=(state.timetableStage==1?"На паре в ":"Ожидает звонка в ")+room.code;
+            else detail=(state.IsRoomTeaching(room.Key)?"На паре в ":"Ожидает звонка в ")+room.code;
             w.actor.Activity=GroupName+" · "+detail;
         }
         AllAtDestination=done;

@@ -1,17 +1,58 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+
+[Serializable]
+internal sealed class CampusLesson
+{
+    public string room;
+    public int teacher, attendance;
+}
 
 internal sealed partial class AcademicState
 {
     internal const string SecondRoom="1-3-302";
     public static readonly int[] TimetableStarts={540,640,740,870,970,1070};
     public const int TimetableLessonMinutes=90;
+    internal static bool PrimaryClassrooms(string room)=>room==FirstRoom || room==SecondRoom;
     public bool timetableEnabled,timetableEverStarted;
     public string manualRoom;
     public int manualStart,manualEnd,soloNextBell;
     public int timetableStage,timetableRound,timetableStart,timetableFirstSlot,timetableLastIncome;
     public int timetableAttendanceA,timetableAttendanceB,timetableTeacherA,timetableTeacherB;
     public int timetableLunchSeats,timetableDinersMask,legacyRestMask;
+    public string campusLunchRoom;
+    public List<CampusLesson> activeLessons=new();
+
+    internal bool IsRoomTeaching(string id)=>!timetableEnabled
+        ?manualRoom==id && CampusClock.CampusMinutes>=manualStart
+        :timetableStage==1 && activeLessons.Exists(lesson=>lesson.room==id);
+
+    internal int GroupForRoom(string id)
+    {
+        string cohort=id;
+        if((timetableRound&1)!=0 && Get(FirstRoom)!=null && Get(SecondRoom)!=null)
+            cohort=id==FirstRoom?SecondRoom:id==SecondRoom?FirstRoom:id;
+        int group=0;
+        foreach(var room in rooms){
+            if(room.kind!="class")continue;
+            if(room.id==cohort)return group;
+            group++;
+        }
+        return group;
+    }
+
+    internal void RestoreLessonRoster()
+    {
+        activeLessons??=new List<CampusLesson>();
+        if(!timetableEnabled)return;
+        if(timetableStage==1 && activeLessons.Count==0){
+            var a=TimetableClass(0);var b=TimetableClass(1);
+            if(a!=null)activeLessons.Add(new CampusLesson{room=a.id,teacher=timetableTeacherA,attendance=timetableAttendanceA});
+            if(b!=null)activeLessons.Add(new CampusLesson{room=b.id,teacher=timetableTeacherB,attendance=timetableAttendanceB});
+        }
+        if(timetableStage==2 && diningMask!=0)campusLunchRoom=TimetableClass(timetableRound&1)?.id;
+    }
 
     internal static bool IsLunchMinute(int minute)
     {
@@ -48,19 +89,14 @@ internal sealed partial class AcademicState
     {
         get{
             if(!timetableEnabled && !string.IsNullOrEmpty(manualRoom))return "Дождитесь звонка в "+SlotTime(manualEnd);
-            if(!timetableEnabled && !timetableEverStarted && Level<2)return "Достигните уровня университета 2";
-            var a=Get(FirstRoom);var b=Get(SecondRoom);
-            if(a==null || b==null)return "Откройте аудитории 1301 и 1302";
-            if(staff.Count<2)return "Наймите второго преподавателя";
-            if(Teacher(a.instructor)==null || Teacher(b.instructor)==null || a.instructor==b.instructor)
-                return "Назначьте разных преподавателей в 1301 и 1302";
+            if(StudyGroups<2)return "Откройте вторую аудиторию";
             if(!timetableEnabled && (diningMask!=0 || legacyRestMask!=0))return "Дождитесь окончания перемены";
             return "";
         }
     }
     public bool TimetableRunning=>timetableEnabled && TimetableRequirement.Length==0;
-    public string TimetableSummary=>!timetableEnabled?"Две группы · 1301 и 1302":
-        !TimetableRunning?TimetableRequirement:timetableStage==1?"Идут две пары":
+    public string TimetableSummary=>!timetableEnabled?StudyGroups+" учебных групп":
+        !TimetableRunning?TimetableRequirement:timetableStage==1?"Идут занятия · "+activeLessons.Count+" ауд.":
         timetableStage==2?"Перемена · обед и отдых":CampusMinute<timetableStart?"Следующая пара в "+SlotTime(timetableStart):"Группы занимают места";
     public static string SlotTime(int minutes)=>((minutes/60)%24).ToString("00")+":"+(minutes%60).ToString("00");
 
@@ -111,6 +147,7 @@ internal sealed partial class AcademicState
     {
         if(timetableStage==2)timetableRound++;
         timetableEnabled=false;timetableEverStarted=true;timetableStage=0;
+        activeLessons.Clear();campusLunchRoom=null;
         timetableLunchSeats=timetableDinersMask=0;attended=0;
         if(Get(FirstRoom)?.instructor>=0)assigned=FirstRoom;
         Save();
@@ -120,26 +157,34 @@ internal sealed partial class AcademicState
         if(timetableStage!=0 || !TimetableRunning || CampusMinute<timetableStart)return;
         timetableStart=ReachableBell(timetableStart,CampusMinute);
         if(CampusMinute<timetableStart)return;
-        var a=TimetableClass(0);var b=TimetableClass(1);
-        timetableTeacherA=a.instructor;timetableTeacherB=b.instructor;
-        timetableAttendanceA=Math.Min(GroupSize,a.Seats);timetableAttendanceB=Math.Min(GroupSize,b.Seats);
+        activeLessons.Clear();
+        foreach(var classroom in rooms){
+            if(classroom.kind!="class" || Teacher(classroom.instructor)==null)continue;
+            activeLessons.Add(new CampusLesson{room=classroom.id,teacher=classroom.instructor,attendance=Math.Min(GroupSize,classroom.Seats)});
+        }
         timetableStage=1;Save();
     }
-    int PayScheduledClass(int group,int teacher,int attendance)
+    int PayScheduledClass(CampusLesson lesson)
     {
-        var room=TimetableClass(group);
-        if(room==null || room.instructor!=teacher || Teacher(teacher)==null)return 0;
-        int income=Math.Min(room.Seats,attendance)*Tuition(room);
-        Receive(CashLine.Tuition,income);RecordTeaching(room);return income;
+        var room=Get(lesson.room);
+        if(room==null || room.instructor!=lesson.teacher || Teacher(lesson.teacher)==null)return 0;
+        // Defer wear until the whole parallel bell has been priced.
+        return Math.Min(room.Seats,lesson.attendance)*Tuition(room);
     }
     internal void RingScheduledBell()
     {
         if(timetableStage!=1 || CampusMinute<timetableStart+TimetableLessonMinutes)return;
-        timetableLastIncome=PayScheduledClass(0,timetableTeacherA,timetableAttendanceA)
-                          +PayScheduledClass(1,timetableTeacherB,timetableAttendanceB);
-        int lunchGroup=timetableRound&1;
-        int attendance=lunchGroup==0?timetableAttendanceA:timetableAttendanceB;
-        timetableDinersMask=MealChoices(attendance,0,timetableRound%GroupSize*3,timetableStart+TimetableLessonMinutes);
+        timetableLastIncome=0;
+        foreach(var lesson in activeLessons)timetableLastIncome+=PayScheduledClass(lesson);
+        Receive(CashLine.Tuition,timetableLastIncome);
+        foreach(var lesson in activeLessons){
+            var room=Get(lesson.room);
+            if(room?.instructor==lesson.teacher)RecordTeaching(room);
+        }
+        var nearCanteen=activeLessons.FindAll(lesson=>lesson.room.StartsWith("1-3-",StringComparison.Ordinal));
+        var lunch=nearCanteen.Count==0?null:nearCanteen[timetableRound%nearCanteen.Count];
+        timetableDinersMask=MealChoices(lunch?.attendance??0,0,timetableRound%GroupSize*3,timetableStart+TimetableLessonMinutes);
+        campusLunchRoom=timetableDinersMask==0?null:lunch.room;
         timetableLunchSeats=0;
         for(int mask=timetableDinersMask;mask!=0;mask&=mask-1)timetableLunchSeats++;
         if(timetableDinersMask!=0){
@@ -157,6 +202,7 @@ internal sealed partial class AcademicState
         // trip to the canteen cannot postpone every other student's lesson.
         if(CampusMinute<next && (!rested || diningMask!=0 || CampusMinute<next-4))return false;
         ClearDining();
+        activeLessons.Clear();campusLunchRoom=null;
         timetableRound++;timetableStart=ReachableBell(next,CampusMinute);
         timetableStage=0;timetableLunchSeats=0;timetableDinersMask=0;Save();return true;
     }

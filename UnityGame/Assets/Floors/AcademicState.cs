@@ -60,8 +60,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 {
     public const string FirstRoom = "1-3-301";
     public const int GroupSize = 8, StaffLevel = 2, YachtUnlockLevel = 2;
-    public static readonly string[] Faculty = { "Е. Волкова", "И. Левин", "М. Королёва", "А. Орлов", "В. Фомина", "Д. Зорин", "Л. Громова", "К. Власов" };
-    public static readonly string[] Disciplines = { "Гуманитарные науки", "Информатика", "Дизайн среды", "Инженерия", "Издательское дело", "Медиатехнологии", "Архитектура", "Робототехника" };
+    public static readonly string[] Faculty=ExpandFaculty(new[]{"Е. Волкова","И. Левин","М. Королёва","А. Орлов","В. Фомина","Д. Зорин","Л. Громова","К. Власов"},true);
+    public static readonly string[] Disciplines=ExpandFaculty(new[]{"Гуманитарные науки","Информатика","Дизайн среды","Инженерия","Издательское дело","Медиатехнологии","Архитектура","Робототехника"},false);
     public static readonly string[] MealNames = {"Суп и хлеб","Комплексный обед","Обед с десертом"};
     public static readonly string[] FloorNames = {
         "", "Вестибюль", "Учебный блок", "Учебный блок", "Школа дизайна",
@@ -70,7 +70,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     static readonly int[] UnlockLessons = {0, 2, 3, 0, 4, 5, 6, 7, 8};
     public const int RubleScale = 100;
     public const int MaxUpgrade = 2;
-    public int version = 3, lessons, attended, yachtLevel;
+    public int version=4, lessons, attended, yachtLevel;
     public int diningSession, diningMask, pendingMeals, diningRevenue, diningServed;
     public string diningRoom;
     public List<TeacherProgress> staff = new List<TeacherProgress> {new TeacherProgress {faculty=0}};
@@ -89,7 +89,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public bool Hire(int index)
     {
-        if(index<0 || index>=Faculty.Length || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
+        if(DepartmentMode || index<0 || index>=BaseFacultyCount || Level<HireLevel(index) || Teacher(index)!=null || money<HirePrice(index))return false;
         Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});FillTeachingPosts();Save();return true;
     }
     public bool Train(int index)
@@ -203,12 +203,13 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         foreach(var room in order){
             if(room.instructor>=0)continue;
             var free=staff.Find(t=>!occupied.Contains(t.faculty));
-            if(free==null)break;
+            free??=CreateTeacher(occupied);
             room.instructor=free.faculty;
             occupied.Add(free.faculty);
         }
         var active=Get(assigned);
         if(active==null || Teacher(active.instructor)==null)assigned=order.Find(r=>r.instructor>=0)?.id;
+        UpdateDepartments();
     }
     public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
 
@@ -217,7 +218,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public long earnedRevenue;
     public int Happiness=>Math.Min(100,Math.Max(0,40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort));
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
-    public int StudyGroups=>timetableEnabled?2:1;
+    public int StudyGroups=>ClassroomCount;
 
     public int NextPayout(RoomProgress room) => Mathf.Min(GroupSize-attended,room.Seats)*Tuition(room);
     public bool Restock(RoomProgress room,int recipe)
@@ -340,12 +341,13 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         Save();return true;
     }
 
-    public static bool ScheduledRoom(RoomProgress room) => room!=null && (room.id==FirstRoom || room.id==SecondRoom);
+    public static bool ScheduledRoom(RoomProgress room)=>room?.kind=="class";
 
     public string AssignmentHold(RoomProgress target,int instructor)
     {
         var current=rooms.Find(r=>r.kind=="class" && r.instructor==instructor);
         if(current==target)return "";
+        if(DepartmentMode)return "Назначает кафедра";
         if(!string.IsNullOrEmpty(manualRoom) && (current?.id==manualRoom || target?.id==manualRoom))
             return "После пары в "+SlotTime(manualEnd);
         if(timetableEnabled && timetableStage==1 && (ScheduledRoom(current) || ScheduledRoom(target)))
@@ -406,10 +408,10 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             try
             {
                 var state = JsonUtility.FromJson<AcademicState>(json);
-                if (state != null && (state.version >= 1 && state.version <= 3) && state.rooms != null && state.money >= 0 &&
+                if (state != null && (state.version >= 1 && state.version <= 4) && state.rooms != null && state.money >= 0 &&
                     state.lessons >= 0 && state.attended >= 0 && state.attended < GroupSize)
                 {
-                    bool imported=state.version<3 || state.bestUniversityLevel==0 || !state.revenueImported;
+                    bool imported=state.version<4 || state.bestUniversityLevel==0 || !state.revenueImported;
                     if(state.version==1) {
                         state.money*=RubleScale;
                         var source=Resources.Load<TextAsset>("Plans/CampusFloors");
@@ -427,6 +429,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                         state.version=3;
                     }
                     state.RestoreOwnedFloors();state.FillTeachingPosts();
+                    if(state.version<4){state.RestoreLessonRoster();state.version=4;}
                     if(!state.revenueImported){
                         if(state.earnedRevenue==0 && state.ledger!=null)
                             foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina+day.engineering;

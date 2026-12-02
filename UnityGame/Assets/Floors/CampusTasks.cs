@@ -31,7 +31,7 @@ internal sealed partial class AcademicState
         new(Teaching,"first-bell","Первый звонок","Дождитесь окончания первой пары в 1301.",1,50000,s=>s.lessons,"room-1301"),
         new(Teaching,"six-seats","Места для группы","Увеличьте вместимость 1301 до шести мест.",6,65000,s=>s.Get(FirstRoom)?.Seats??0,"room-1301"),
         new(Teaching,"room-1302","Вторая аудитория","Откройте 1302 на третьем этаже.",1,65000,s=>s.Get(SecondRoom)!=null?1:0,"first-bell"),
-        new(Teaching,"second-group","Два потока","Наймите второго преподавателя и дождитесь оплаты двух параллельных пар.",1,115000,s=>s.timetableLastIncome>0?1:0,"room-1302"),
+        new(Teaching,"second-group","Два потока","После открытия второй аудитории преподаватель назначится автоматически. Дождитесь оплаты параллельных пар.",1,115000,s=>s.timetableLastIncome>0?1:0,"room-1302"),
         new(Teaching,"course","Курс для преподавателя","Повышайте квалификацию педагогов в ректорате.",1,65000,s=>s.staff.Exists(t=>t.grade>=1)?1:0,"first-bell"),
         new(Teaching,"classes-24","Учебный ритм","Проведите 24 пары. Два преподавателя могут работать параллельно.",24,180000,s=>s.lessons,"second-group"),
         new(Teaching,"studio","Профильная мастерская","Откройте одну из мастерских второго корпуса.",1,140000,s=>s.rooms.FindAll(r=>CampusStudios.For(r.id)!=null).Count,"second-group"),

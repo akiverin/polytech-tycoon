@@ -19,33 +19,46 @@ public sealed class CampusLife : MonoBehaviour
     sealed class Visitor {
         public CampusActor actor; public Transform shadow; public Vector2[] route; public int target,step,chair=-1;
         public float speed,phase,timer,lane,height; public Activity state; public Vector2 resume;
+        public bool student,indoors,atEntrance;
     }
+    CampusFloors school;
+    static readonly Vector2 Doorway=V(-.72f,-1.93f);
+    static readonly Vector2 DoorApproach=V(-.72f,4.92f);
     readonly List<Visitor> visitors=new();
     readonly bool[] occupied=new bool[CampusBenches.Count];
     static Vector2 Ground(Vector3 p)=>new Vector2(p.x,p.z);
     static Vector3 Point(Vector2 p,float y)=>new Vector3(p.x,y,p.y);
     void Start()
     {
+        school=FindAnyObjectByType<CampusFloors>();
         var shadowShape=FootShadow();
         var shadowInk=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         shadowInk.SetInt("_Src",5);shadowInk.SetInt("_Dst",10);shadowInk.SetInt("_Write",0);shadowInk.renderQueue=2991;
         var random=new System.Random(763);
         float R()=>(float)random.NextDouble();
-        for(int i=0;i<54;i++){
-            int route=i%routes.Length;var path=routes[route];
+        for(int i=0;i<35;i++){
+            bool student=i>=5;
+            int route=student?i%2:i%routes.Length;
+            var path=routes[route];
             int a=random.Next(path.Length-1);
             var pos=Vector2.Lerp(path[a],path[a+1],R());
             var v=new Visitor{route=path,target=a+1,step=1,speed=.62f+R()*.48f,lane=.27f+R()*.17f,
-                phase=R()*13,height=1.38f+R()*.23f};
+                phase=R()*13,height=1.38f+R()*.23f,student=student};
             if(i%2==0){v.step=-1;v.target=a;}
             if(i<5){
                 v.state=Activity.Sit;v.chair=i;occupied[i]=true;pos=Ground(CampusBenches.Seat(i));v.route=routes[0];v.step=1;
                 v.target=Nearest(v.route,pos);v.resume=v.route[v.target];v.timer=4+i*2.7f;
             }else if(i%6==0){v.state=Activity.Stand;v.timer=1+R()*3.5f;}
             v.actor=CampusSprites.Student(transform,i%CampusSprites.LookCount,Point(pos,.11f),v.height);
+            v.actor.IsStudent=student;
             var shadow=new GameObject("Тень");shadow.transform.SetParent(transform,false);shadow.layer=gameObject.layer;
             shadow.AddComponent<MeshFilter>().sharedMesh=shadowShape;
             shadow.AddComponent<MeshRenderer>().sharedMaterial=shadowInk;v.shadow=shadow.transform;
+            if(student && MayBeInClass(CampusCommute.Minute) && CampusCommute.Minute>=539){
+                v.indoors=true;
+                v.actor.transform.position=Point(Doorway,.5f);
+                v.actor.gameObject.SetActive(false);shadow.SetActive(false);
+            }
             visitors.Add(v);
         }
     }
@@ -64,11 +77,48 @@ public sealed class CampusLife : MonoBehaviour
     static int Nearest(Vector2[] path,Vector2 pos){
         int best=0;for(int i=1;i<path.Length;i++)if((path[i]-pos).sqrMagnitude<(path[best]-pos).sqrMagnitude)best=i;return best;
     }
+    bool MayBeInClass(float minute)=>school && school.GameState.StudyGroups>0 && minute>=520 && minute<1182;
+    bool VisitUniversity(Visitor visitor,bool classbound,float dt,Camera camera)
+    {
+        if(!visitor.student)return false;
+        if(!classbound && !visitor.indoors && !visitor.atEntrance)return false;
+        if(classbound && visitor.indoors)return true;
+        if(visitor.chair>=0){
+            occupied[visitor.chair]=false;
+            visitor.chair=-1;
+            visitor.state=Activity.Walk;
+        }
+        var old=Ground(visitor.actor.transform.position);
+        if(!classbound && visitor.indoors){
+            visitor.indoors=false;visitor.atEntrance=true;
+            visitor.actor.gameObject.SetActive(true);visitor.shadow.gameObject.SetActive(true);
+        }
+        bool nearDoor=(old-DoorApproach).sqrMagnitude<.015f;
+        if(classbound && nearDoor)visitor.atEntrance=true;
+        var goal=classbound && visitor.atEntrance?Doorway:DoorApproach;
+        float speed=2.7f+visitor.phase%2;
+        var next=Vector2.MoveTowards(old,goal,dt*speed);
+        float stepHeight=.11f+Mathf.InverseLerp(-.2f,Doorway.y,next.y)*.40f;
+        CampusCommute.Step(visitor.actor,Point(next,stepHeight),classbound?"Спешит на занятие":"Выходит из корпуса",camera,true);
+        visitor.shadow.position=Point(next,.145f);
+        if((next-goal).sqrMagnitude>.0005f)return true;
+        if(classbound && visitor.atEntrance){
+            visitor.indoors=true;visitor.atEntrance=false;
+            visitor.actor.gameObject.SetActive(false);visitor.shadow.gameObject.SetActive(false);
+        }else if(!classbound){
+            visitor.atEntrance=false;
+            visitor.target=Nearest(visitor.route,next);
+            visitor.state=Activity.Walk;
+        }
+        return true;
+    }
     void Update()
     {
         var cam=CampusWorld.ActiveCamera;if(!cam)return;
         float dt=Mathf.Min(Time.deltaTime,.12f);
+        bool classbound=MayBeInClass(CampusCommute.Minute);
         foreach(var v in visitors){
+            if(VisitUniversity(v,classbound,dt,cam))continue;
             v.actor.Activity=v.state==Activity.Sit?"Читаю на набережной":v.state==Activity.Stand?"Встречаю друзей":"Гуляю по кампусу";
             Vector2 pos=Ground(v.actor.transform.position);v.shadow.position=Point(pos,.145f);
             v.phase+=dt;int frame=(int)(v.phase*7.7f);
@@ -93,7 +143,7 @@ public sealed class CampusLife : MonoBehaviour
                 Vector2 side=new Vector2(-direction.y,direction.x);
                 float shoulder=0;
                 foreach(var other in visitors){
-                    if(other==v)continue;
+                    if(other==v || other.indoors)continue;
                     Vector2 delta=Ground(other.actor.transform.position)-pos;
                     float gap=delta.sqrMagnitude;
                     if(gap<.46f && Vector2.Dot(delta,direction)>.02f){
