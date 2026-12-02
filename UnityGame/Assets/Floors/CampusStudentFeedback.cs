@@ -85,7 +85,8 @@ internal static class CampusStudentFeedback
             AddLitter(reports,state,plan,person.transform.position,seed);
             AddRestroom(reports,state,plan,seed);
         }
-        bool entering=plan==null?CampusCommute.IsEntranceApproach(new Vector2(person.transform.position.x,person.transform.position.z)):
+        var point=person.transform.position-CampusCommute.Entrance;
+        bool entering=plan==null?Mathf.Abs(point.x)<3f && point.z>-4f && point.z<2f:
             plan.building==1 && plan.level==1;
         if(entering && state.SecurityScore<35 && seed%4==0){
             reports.Add(new StudentReport(StudentConcern.Entrance,StudentFollowUp.Security,"Спокойствие на входе",
