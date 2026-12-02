@@ -254,7 +254,9 @@ internal sealed class CampusProjects : MonoBehaviour
             CampusVenue.Marina=>Mathf.Max(8,10.6f/world.Cam.aspect),
             _=>Mathf.Max(6.0f,5.25f/world.Cam.aspect)
         };
-        const float elevation=47,angle=21;
+        const float elevation=47;
+        // Look back toward the university so the rear wing cannot hide the field.
+        float angle=venue==CampusVenue.Court?159:21;
         if(world.Cam.aspect<1.12f)
             target-=Quaternion.Euler(elevation,angle,0)*Vector3.up*(Mathf.Min(.49f,257*CampusOptions.InterfaceScale/Screen.height)*size);
         world.Frame(target+Vector3.up*.62f,size,angle,elevation);
@@ -279,7 +281,7 @@ internal sealed class CampusProjects : MonoBehaviour
 
         float step=(width-12)/Tabs.Length;
         for(int i=0;i<Tabs.Length;i++){
-            var rect=new Rect(6+step*i,45,step-1,36);
+            var rect=new Rect(6+step*i,44,step-1,42);
             if(CampusPalette.Nav(rect,Icons[i],Tabs[i],Accents[i],(int)selection==i)){
                 Select((CampusVenue)i);CampusSound.Play("tap");
             }
@@ -312,7 +314,7 @@ internal sealed class CampusProjects : MonoBehaviour
         if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-80,width-18,32));
         else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0 && height>=245){
             string status=CampusClock.Raining?"Дождь · занятия прерваны":
-                !LeisureOutside()?"Студенты придут после пары":"Открыто для студентов";
+                !LeisureOutside()?"Занятия на площадке возобновятся на перемене":"Открыто для студентов";
             CampusUI.Label(new Rect(13,titleY+70,width-26,17),status,12,CampusPalette.Quiet);
         }
         int cost=state.VenueCost(selection);
