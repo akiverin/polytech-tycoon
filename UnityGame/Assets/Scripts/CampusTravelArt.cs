@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 internal enum CampusRide { OnFoot, Bicycle, Scooter }
 
@@ -6,9 +7,19 @@ internal static class CampusTravelArt
 {
     internal static readonly Vector3 ScooterStand=new(-3.72f,.07f,-2.16f);
     const int PixelsPerUnit=52;
-    const int RiderWidth=72,RiderHeight=66,RiderFrames=4;
+    const int RiderWidth=72,RiderHeight=66,BicycleFrames=4,ScooterFrames=2;
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
-    static readonly Sprite[,,,] Riders=new Sprite[2,3,RiderFrames,CampusSprites.LookCount];
+    static readonly Sprite[,,,] Riders=new Sprite[2,3,BicycleFrames,CampusSprites.LookCount];
+    static readonly Vector3 ForecourtJoin=new(-.72f,.101f,-3.57f);
+    internal static readonly Vector3 PromenadeJoin=new(-.72f,.101f,-5.30f);
+    static readonly Vector3[] RackApproaches={
+        ForecourtJoin,new(-3.80f,.101f,-3.53f),new(4.57f,.101f,-3.53f)
+    };
+    static readonly Vector3[] WalkIn={
+        ForecourtJoin,new(-.72f,.106f,-.41f),new(-.72f,.24f,.24f),new(-.72f,.51f,1.93f)
+    };
+    static readonly Way[] Approaches=BuildApproaches();
+    static readonly Way[] Dismount=BuildDismounts();
 
     internal static CampusRide RideFor(int look,int seed)
     {
@@ -20,7 +31,8 @@ internal static class CampusTravelArt
     {
         int kind=mode==CampusRide.Bicycle?0:1;
         int direction=poseRow==2?1:poseRow==1 || poseRow==3?2:0;
-        frame &= RiderFrames-1;
+        int frames=kind==0?BicycleFrames:ScooterFrames;
+        frame &= frames-1;
         var sprite=Riders[kind,direction,frame,look];
         if(sprite)return sprite;
         if(!RiderSheets[kind]){
@@ -28,37 +40,109 @@ internal static class CampusTravelArt
             RiderSheets[kind]=Resources.Load<Texture2D>("CampusArt/"+asset);
         }
         var sheet=RiderSheets[kind];
-        var rect=new Rect((direction*RiderFrames+frame)*RiderWidth,
+        var rect=new Rect((direction*frames+frame)*RiderWidth,
             sheet.height-(look+1)*RiderHeight,RiderWidth,RiderHeight);
         sprite=Sprite.Create(sheet,rect,new Vector2(.5f,0),PixelsPerUnit,0,SpriteMeshType.FullRect);
         sprite.name=mode==CampusRide.Bicycle?"Велосипедист":"Самокатчик";
         return Riders[kind,direction,frame,look]=sprite;
     }
 
-    internal static void BuildScooterStand(Transform parent)
+    sealed class Way
     {
-        var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
-        var rack=new CampusPropMesh();
-        const string frame="40535B";
-        rack.Box(0,.134f,0,3.55f,.054f,1.08f,"B5A68D");
-        rack.Box(0,.57f,.34f,3.20f,.073f,.10f,frame);
-        foreach(float side in new[]{-1f,1f}){
-            rack.Box(side*1.48f,.34f,.34f,.095f,.46f,.11f,frame);
-            rack.Box(side*1.48f,.19f,.34f,.24f,.08f,.19f,"778283");
+        readonly Vector3[] points;
+        readonly float[] distances;
+
+        internal Way(Vector3[] points)
+        {
+            this.points=points;
+            distances=new float[points.Length];
+            for(int i=1;i<points.Length;i++)distances[i]=distances[i-1]+Vector3.Distance(points[i-1],points[i]);
         }
-        string[] colors={"6FB0A0","CE8459","677CAB","B5915E"};
-        for(int i=0;i<colors.Length;i++){
-            float x=(i-1.5f)*.7f;
-            float z=-.10f+(i%2)*.08f;
-            rack.Box(x,.244f,z,.13f,.073f,.63f,colors[i]);
-            rack.Box(x,.55f,z+.27f,.046f,.62f,.048f,colors[i]);
-            rack.Box(x,.88f,z+.27f,.31f,.038f,.050f,frame);
-            rack.Box(x,.796f,z+.306f,.073f,.06f,.029f,"FFF0AB");
-            foreach(float wheel in new[]{z-.30f,z+.30f}){
-                rack.Box(x,.191f,wheel,.085f,.13f,.09f,"343946");
-                rack.Box(x,.191f,wheel,.078f,.09f,.133f,"343946");
+
+        internal Vector3 At(float progress,float lane)
+        {
+            float distance=Mathf.Clamp01(progress)*distances[^1];
+            for(int i=1;i<points.Length;i++){
+                if(distance>distances[i])continue;
+                float t=Mathf.InverseLerp(distances[i-1],distances[i],distance);
+                var location=Vector3.Lerp(points[i-1],points[i],t);
+                if(Mathf.Approximately(lane,0))return location;
+                var before=Normal(points[i]-points[i-1]);
+                var after=i+1<points.Length?Normal(points[i+1]-points[i]):Vector3.zero;
+                var ahead=i>1?Normal(points[i-1]-points[i-2]):before;
+                return location+Vector3.Lerp((ahead+before)*.5f,(before+after)*.5f,t)*lane;
+            }
+            return points[^1];
+        }
+
+        static Vector3 Normal(Vector3 tangent)=>new Vector3(tangent.z,0,-tangent.x).normalized;
+    }
+
+    static Way[] BuildApproaches()
+    {
+        var ways=new Way[6];
+        for(int side=0;side<2;side++){
+            for(int mode=0;mode<RackApproaches.Length;mode++){
+                var path=new List<Vector3>{
+                    CampusTraffic.PathPoint(side==0?-96f:102f),
+                    CampusTraffic.PathPoint(CampusTraffic.Crosswalk),
+                    CampusTraffic.WalkPoint(true,0),
+                    new(-13.0f,.101f,-4.70f),new(-8f,.101f,-5.25f),new(-4f,.101f,-5.6f),
+                    PromenadeJoin,ForecourtJoin
+                };
+                if(mode>0)path.Add(RackApproaches[mode]);
+                ways[side*3+mode]=new Way(path.ToArray());
             }
         }
-        rack.Build(parent,"Самокаты у входа",ink,ScooterStand);
+        return ways;
     }
+
+    static Way[] BuildDismounts()
+    {
+        var ways=new Way[RackApproaches.Length];
+        ways[0]=new Way(WalkIn);
+        for(int mode=1;mode<ways.Length;mode++){
+            var path=new Vector3[WalkIn.Length+1];
+            path[0]=RackApproaches[mode];
+            WalkIn.CopyTo(path,1);
+            ways[mode]=new Way(path);
+        }
+        return ways;
+    }
+
+    internal static Vector3 CycleCommute(float progress,int line,CampusRide mode,int person)=>
+        Approaches[(line<2?0:3)+(int)mode].At(progress,(person%4-1.5f)*.105f*Mathf.Min(1,(1-progress)*5));
+
+    internal static Vector3 WalkFromParking(float progress,CampusRide mode)=>Dismount[(int)mode].At(progress,0);
+
+    // The original bikes occupy this narrow grass verge in two baked materials.
+    // Filter by all three coordinates and by the component's height and paint.
+    internal static int[] RemoveBakedCycles(int texture,Vector3[] vertices,Color32[] colors,int[] indices)
+    {
+        if(texture!=-1 && texture!=7)return indices;
+        bool IsOldRack(int vertex)
+        {
+            var p=vertices[vertex];
+            var c=colors[vertex];
+            float slot=Mathf.Round((p.x+4.70f)/.9f);
+            if(slot<0 || slot>2 || Mathf.Abs(p.x-(-4.70f+slot*.9f))>.102f)return false;
+            if(texture==-1)return p.y>=.033f && p.y<=.589f && p.z>=-4.76f && p.z<=-3.42f &&
+                c.r==52 && c.g==76 && c.b==71;
+            if(p.y>=.35f && p.y<=.49f && p.z>=-4.406f && p.z<=-3.753f)
+                return c.r>=74 && c.r<=84 && c.g>=118 && c.g<=133;
+            return p.y>=.584f && p.y<=.676f && p.z>=-4.222f && p.z<=-3.978f &&
+                c.r>=80 && c.r<=90 && c.g>=70 && c.g<=79;
+        }
+
+        var result=new List<int>(indices.Length);
+        for(int i=0;i<indices.Length;i+=3){
+            int a=indices[i],b=indices[i+1],c=indices[i+2];
+            if(IsOldRack(a) && IsOldRack(b) && IsOldRack(c))continue;
+            result.Add(a);result.Add(b);result.Add(c);
+        }
+        return result.Count==indices.Length?indices:result.ToArray();
+    }
+
+    internal static void BuildScooterStand(Transform parent)
+        =>CampusCycleParking.Build(parent,Resources.Load<Shader>("Shaders/CampusSurface"));
 }

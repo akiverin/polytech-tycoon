@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw
 
 ART = Path(__file__).resolve().parents[1] / "Assets/Resources/CampusArt"
 WIDTH, HEIGHT, FRAMES = 72, 66, 4
+SCOOTER_FRAMES = 2
 ROWS = (0, 2, 3)  # toward the camera, away, right
 INK, TIRE, RIM, HUB = (38, 34, 39), (62, 58, 64), (125, 128, 120), (213, 203, 169)
 FRAME_COLORS = ("549c95", "bd754f", "8275a5", "c69d59", "637ba1", "87924f")
@@ -128,9 +129,7 @@ def paint(look, direction, phase, bike, head, skin):
         draw.line((at(51,48),at(50,39)), fill=tint(paintwork,34))
         draw.point(at(53,53), fill=(216,151,80))
         hip, shoulder = (35,35), (39,22)
-        bob = (0, 1, 0, -1)[phase]
-        shoulder = (shoulder[0],shoulder[1]+bob)
-        head_center, head_top = at(40,5+bob)
+        head_center, head_top = at(40,5)
         handle = (50,30)
 
     near_grip = at(*handle,6)
@@ -152,10 +151,9 @@ def paint(look, direction, phase, bike, head, skin):
             draw.line((at(34,52,lateral),pedal), fill=RIM)
             draw.line(((pedal[0]-2,pedal[1]),(pedal[0]+3,pedal[1])), fill=INK, width=2)
         elif far:
-            ankle, knee = (39,54),(38,45)
+            ankle, knee = (39,55),(38,45)
         else:
-            ankle = ((35,53),(31,58),(23,63),(26,54))[phase]
-            knee = ((39,44),(33,46),(31,48),(36,41))[phase]
+            ankle, knee = (30,55),(34,44)
         foot = at(*ankle,lateral)
         jointed_limb(draw,(hip_screen,at(*knee,lateral),foot),tint(legs,-21) if far else legs,6,not far)
         boot(draw,foot,direction==2,(73,63,59) if far else (84,73,66))
@@ -211,13 +209,14 @@ def paint(look, direction, phase, bike, head, skin):
     return image
 
 def main():
-    sheets = [Image.new("RGBA",(WIDTH*FRAMES*len(ROWS),HEIGHT*len(JACKETS))) for _ in range(2)]
+    frame_counts = (FRAMES, SCOOTER_FRAMES)
+    sheets = [Image.new("RGBA", (WIDTH*count*len(ROWS), HEIGHT*len(JACKETS))) for count in frame_counts]
     for look in range(len(JACKETS)):
         for direction in range(len(ROWS)):
             head, skin = head_and_skin(look,direction)
-            for phase in range(FRAMES):
-                offset = (WIDTH*(direction*FRAMES+phase),HEIGHT*look)
-                for i,sheet in enumerate(sheets):
+            for i, (sheet, count) in enumerate(zip(sheets, frame_counts)):
+                for phase in range(count):
+                    offset = (WIDTH*(direction*count+phase), HEIGHT*look)
                     sheet.paste(paint(look,direction,phase,i==0,head,skin),offset)
     for sheet,name in zip(sheets,("bicycle","scooter")):
         sheet.save(ART / f"campus-rider-{name}.png",optimize=True)

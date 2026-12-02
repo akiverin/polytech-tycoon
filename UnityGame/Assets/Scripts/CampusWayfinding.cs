@@ -64,7 +64,7 @@ internal sealed class CampusWayfinding
     }
     internal static void Build(Transform parent,Shader shader)
     {
-        var details=new CampusWayfinding{origin=new Vector3(-3.78f,.04f,-.61f)};
+        var details=new CampusWayfinding{origin=new Vector3(-4.91f,.074f,-1.03f)};
         details.Noticeboard();
         details.origin=new Vector3(-6.60f,.04f,-6.02f);details.BookExchange();
         var mesh=new Mesh{name="Навигация у входа и на набережной"};

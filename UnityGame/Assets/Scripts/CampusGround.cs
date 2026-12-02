@@ -45,6 +45,7 @@ public static class CampusGround
             var triangles=new int[indices];for(int i=0;i<indices;i++) triangles[i]=reader.ReadInt32();
             CampusArchitecture.RaiseMainBuilding(tex,pos);
             var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            triangles=CampusTravelArt.RemoveBakedCycles(tex,pos,colors,triangles);
             m.vertices=pos;m.uv=uv;m.colors32=colors;m.triangles=CampusBenches.RemoveBakedSeats(tex,pos,triangles);m.UploadMeshData(true);
             var ink=Surface(tex==12?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear);
             if(tex==10)ink.SetFloat("_CampusFacade",2);
