@@ -30,12 +30,15 @@ Shader "Polytech/FloorInk"
                 }
                 half3 material=CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
                 if(v.wall.z<-.01){
-                    half daylight=1-_CampusNight;
-                    half clearSky=saturate((_CampusTint.r-_CampusTint.b+.20)*4);
-                    material=saturate(material+half3(.119,.100,.060)*(-v.wall.z)*daylight*clearSky);
+                    half amount=-v.wall.z;
+                    half beam=amount*_CampusLights.z;
+                    half skylight=amount*(1-_CampusNight)*.043;
+                    half3 glow=_CampusSunColor.rgb*(beam*(.17+.20*_CampusAtmosphere.x));
+                    glow+=half3(.46,.69,1)*skylight;
+                    material=saturate(material+(1-material*.52)*glow);
                 } else if(v.wall.z>.01){
                     half pulse=step(.31,frac(_Time.y*.76+v.wall.z*.61));
-                    material=lerp(material,1-(1-v.color.rgb)*.64,.31+.45*pulse);
+                    material=lerp(material,1-(1-v.color.rgb)*.64,(.31+.45*pulse)*(1-_CampusLights.y*.38));
                 }
                 return fixed4(material,1);
             }

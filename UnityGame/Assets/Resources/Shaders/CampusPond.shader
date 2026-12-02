@@ -32,11 +32,17 @@ Shader "Campus/Painted pond" {
         float pulse=frac(floor(p.y*10)*.692+floor(xf*3.6)*.173);
         float bank=smoothstep(-13,-10,xf)*(1-smoothstep(10,13,xf))*(1-smoothstep(.04,1,depth));
         float onWater=step(.51,pulse)*smoothstep(.18,.88,track)*bank;
-        float shine=onWater*CampusWindowPower(xf,0)*_CampusAtmosphere.y;
+        float right=step(-.65,xf);
+        float ribbon=lerp((xf+12.5)/11.85,(xf+.65)/11.95,right);
+        float circuit=CampusRibbonSeed(ribbon,right*2,312,7);
+        float shine=onWater*CampusCircuitPower(circuit)*_CampusAtmosphere.y;
+        float lampDistance=min(min(abs(xf+18),abs(xf+10)),min(abs(xf+3),min(abs(xf-6),abs(xf-14))));
+        float lampRipple=step(.59,pulse)*exp(-lampDistance*lampDistance*4.2)*(1-smoothstep(.04,.44,depth))*_CampusLights.x;
         float sunSmear=smoothstep(.78,.97,pulse)*(1-smoothstep(2.5,13,abs(xf-4.1)))*
             (1-smoothstep(.35,1,depth))*_CampusAtmosphere.x;
         painted+=half3(.66,.34,.12)*shine*(.40+_CampusAtmosphere.z*.16);
-        painted+=half3(.30,.20,.09)*sunSmear;
+        painted+=half3(.42,.27,.12)*lampRipple;
+        painted+=_CampusSunColor.rgb*.29*sunSmear;
         return fixed4(saturate(painted),1);
     }
     ENDCG

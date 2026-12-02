@@ -43,20 +43,21 @@ Shader "Campus/Daylight on paving" {
            coverage=max(coverage,building(p-_Cast.xy*2.15,float2(-.65,9.21),float2(1.05,2.1),0,1.4));
        }
        float shade=coverage*_Cast.z*(.32+_CampusAtmosphere.x*.18);
-       // The five promenade lanterns share one strip. The inner amber core is
-       // smaller than the surrounding light, as with a warm bulb in frosted glass.
+       // The LED heads project a broad oval over the waterfront paving.
        float dx=min(min(abs(p.x+18),abs(p.x+10)),min(abs(p.x+3),min(abs(p.x-6),abs(p.x-14))));
-       float r=length(float2(dx,p.y+5.8));
-       float lantern=1-smoothstep(0,2.65,r);
-       float core=1-smoothstep(.32,.89,r);
-       float warm=(lantern*.47+core*.13)*_CampusAtmosphere.y;
-       // Broad dappled sun along the riverside path; painted shapes stay sharp.
+       float r=length(float2(dx*.83,(p.y+5.33)*1.12));
+       float pool=1-smoothstep(.12,2.82,r);
+       float inner=1-smoothstep(.04,1.14,r);
+       float flakes=frac(dot(floor(p*9+.5),float2(.647,.83)))*.07+.93;
+       float wet=step(.68,frac(floor(p.y*14)*.37+floor(p.x*3)*.51))*_CampusAtmosphere.z;
+       float warm=(pool*.38+inner*.24+pool*wet*.09)*_CampusLights.x*flakes;
+       // Golden streaks reach across the plaza on either side of noon.
        float mosaic=floor((sin(floor(p.x*7)/18+p.y*.92)+sin(p.x*.62-p.y*.27))*3)*.10+.56;
-       float daylight=(1-coverage)*saturate(mosaic)*(1-smoothstep(.4,6,abs(p.y+3)))*_CampusAtmosphere.x*.25;
-       float alpha=warm+daylight+shade*(1-warm);
+       float daylight=(1-coverage)*saturate(mosaic)*(1-smoothstep(.4,6,abs(p.y+3)))*_CampusAtmosphere.x*.20;
+       float alpha=saturate(warm+daylight+shade*(1-warm));
        clip(alpha-.003);
-       half3 amber=lerp(half3(.94,.53,.19),half3(1,.83,.48),1-smoothstep(.10,1.75,r));
-       half3 pixel=(half3(.18,.22,.35)*shade*(1-warm)+amber*warm+half3(1,.83,.47)*daylight)/max(alpha,.003);
+       half3 amber=lerp(half3(.93,.69,.45),half3(1,.95,.77),1-smoothstep(.13,2.30,r));
+       half3 pixel=(half3(.18,.22,.35)*shade*(1-warm)+amber*warm+_CampusSunColor.rgb*daylight)/max(alpha,.003);
        return fixed4(pixel,alpha);
    }
    ENDCG

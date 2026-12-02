@@ -225,6 +225,21 @@ internal static class CampusArchitecture
                     entry.Box(x+(4*i+dot%3-7)*pixel,y+(2-dot/3)*pixel,z,pixel,.92f*pixel,.006f,"355978");
     }
 
+    internal const int ParkBrickFace=6, ParkBrickBays=16;
+    internal static float ParkBrickWindowX(int bay)=>9.85f-.14f-(bay+.5f)*20.72f/ParkBrickBays;
+
+    internal static byte BrickCircuit(int face,int bay,int bays,int floor)
+    {
+        int start=0,group=0;
+        while(start<bays){
+            int remaining=bays-start;
+            int length=remaining<=3?remaining:remaining==4?2:2+(face+floor+group)%2;
+            if(bay<start+length)break;
+            start+=length;group++;
+        }
+        return (byte)(26+(group*73+floor*31+face*43)%210);
+    }
+
     static void BuildBrickWing(Transform parent,Material opaque,Material glazing)
     {
         const float roofY=4.40f;
@@ -276,8 +291,9 @@ internal static class CampusArchitecture
                     ribs.Box(pos,level,.034f,.58f,.70f,.025f,"D8D1BF");
                     ribs.Box(pos,level+.394f,.049f,.72f,.107f,.072f,"D5C9B6");
                     ribs.Box(pos,level-.366f,.059f,.67f,.049f,.095f,"7D5B53");
-                    windows.Box(pos,level,.049f,.484f,.605f,.031f,"58778B");
-                    windows.Box(pos-.118f,level+.12f,.067f,.165f,.235f,.012f,"829BA3");
+                    byte circuit=BrickCircuit(i,j,count,f);
+                    windows.Box(pos,level,.049f,.484f,.605f,.031f,"58778B",circuit);
+                    windows.Box(pos-.118f,level+.12f,.067f,.165f,.235f,.012f,"829BA3",circuit);
                     ribs.Box(pos,level,.080f,.029f,.647f,.016f,"DDD6C7");
                     ribs.Box(pos,level+.15f,.082f,.52f,.018f,.018f,"C5C6BB");
                     if(f==0 && (i==6 || i==0)){
@@ -322,6 +338,8 @@ internal static class CampusArchitecture
             mainTexture=Resources.Load<Texture2D>("CampusModel/campus-brick")
         };
         ribs.Build(parent,"Карнизы, обрамления и кровля кирпичного корпуса",opaque,Vector3.zero);
-        windows.Build(parent,"Вертикальное остекление кирпичного корпуса",glazing,Vector3.zero);
+        var brickGlazing=new Material(glazing);
+        brickGlazing.SetFloat("_CampusFacade",4);
+        windows.Build(parent,"Вертикальное остекление кирпичного корпуса",brickGlazing,Vector3.zero);
     }
 }

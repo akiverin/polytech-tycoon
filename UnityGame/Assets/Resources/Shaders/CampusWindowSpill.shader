@@ -17,20 +17,35 @@ Shader "Campus/Pixel window spill" {
    }
    fixed4 frag(V i):SV_Target {
        float depth=floor(i.uv.y*26)/26;
-       float across=(floor(i.uv.x*18+.5)/18);
-       float body=1-smoothstep(.72,1,abs(across));
-       float floorIndex=floor(i.window.y/1.15);
-       float lobby=step(1.5,i.window.z);
-       float light=lerp(CampusWindowPower(i.window.x,floorIndex),1,lobby);
-       float ambient=light*_CampusAtmosphere.y;
-       float frame=lerp(.82,1,smoothstep(.025,.12,abs(across)));
-       float atmospheric=saturate(i.window.z)*(1-lobby);
-       float gain=lerp(lerp(.70,.40,lobby),.15+_CampusAtmosphere.z*.11,atmospheric);
-       float end=1-smoothstep(.10,.99,depth);
+       float across=floor(i.uv.x*18+.5)/18;
+       float body=1-smoothstep(.57,1,abs(across));
+       float shape=1-smoothstep(.11,.99,depth);
        float grain=frac(dot(floor(i.ground*13),float2(.37,.73)));
-       float strength=gain*body*end*frame*ambient*(.87+.13*grain);
+       float kind=i.window.z;
+       float strength;
+       half3 amber;
+       if (kind>2.5 && kind<3.5) {
+           // Thin downward volumetric wedges, more apparent in rain than in clear air.
+           strength=_CampusLights.x*(.022+.067*_CampusAtmosphere.z)*body*(.30+.7*shape);
+           amber=half3(1,.82,.59);
+       } else if (kind>1.5 && kind<2.5) {
+           strength=.34*(1-_CampusLights.y*.70)*_CampusAtmosphere.y*body*shape;
+           amber=half3(1,.76,.49);
+       } else {
+           float seed=i.window.x;
+           if(kind<3.5){
+               float right=step(-.65,i.window.x);
+               float u=lerp((i.window.x+12.5)/11.85,(i.window.x+.65)/11.95,right);
+               seed=CampusRibbonSeed(u,right*2,312,i.window.y);
+           }
+           float air=step(.5,kind)*(1-step(1.5,kind))+step(4.5,kind);
+           float gain=lerp(.46,.065+_CampusAtmosphere.z*.09,air);
+           float frame=lerp(.82,1,smoothstep(.025,.12,abs(across)));
+           strength=gain*body*shape*frame*CampusCircuitPower(seed)*_CampusAtmosphere.y;
+           amber=CampusCircuitHue(seed);
+       }
+       strength*=.87+.13*grain;
        clip(strength-.003);
-       half3 amber=lerp(CampusWindowHue(i.window.x,floorIndex),half3(1,.73,.45),lobby);
        return fixed4(amber*strength,0);
    }
    ENDCG

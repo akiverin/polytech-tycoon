@@ -25,7 +25,7 @@ Shader "Campus/Pixel vehicle lights" {
        float rim=max(abs(pixel.x),abs(pixel.y));
        float bulb=lerp(.49,.99,1-smoothstep(.32,.89,rim));
        float lamp=lerp(core*(.67+_CampusAtmosphere.z*.15)+reflection*_CampusAtmosphere.z*.18,bulb,lens);
-       float fade=max(_CampusAtmosphere.y,_CampusAtmosphere.z*.25);
+       float fade=max(_CampusLights.x,_CampusAtmosphere.z*.25);
        float strength=lamp*fade*i.tint.a;
        clip(strength-.004);
        return fixed4(i.tint.rgb*strength,0);

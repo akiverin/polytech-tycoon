@@ -69,33 +69,53 @@ public sealed class CampusClock : MonoBehaviour
         if(now>nextSave){nextSave=now+10;Store();}
     }
 
+    static float Ramp(float from,float to,float hour)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,hour));
+
     void PaintLight()
     {
         float hour=Hour;
-        Sunlight=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(16.6f,19.65f,hour));
-        float morning=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(8,11,hour));
-        float sunset=Mathf.SmoothStep(0,1,Mathf.InverseLerp(14.5f,17.4f,hour))*
-            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(17.4f,19.4f,hour)));
-        float glow=Mathf.Max(morning*.73f,sunset);
-        float cloud=Sky==0?0:Sky==1?.42f:.8f;
-        float gold=glow*(1-cloud*.50f);
-        float blueHour=Mathf.SmoothStep(0,1,Mathf.InverseLerp(17.8f,19.1f,hour))*
-            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(19.2f,21.8f,hour)));
-        float windows=Mathf.SmoothStep(0,1,Mathf.InverseLerp(17.1f,19.2f,hour));
+        float dawn=Ramp(Opening,9.7f,hour);
+        float dusk=Ramp(16.2f,19.65f,hour);
+        Sunlight=Mathf.Lerp(.30f,1,dawn)*(1-dusk);
 
-        Color daylight=Color.Lerp(new Color(1.065f,1.005f,.91f),new Color(1.23f,.95f,.71f),gold);
-        daylight=Color.Lerp(daylight,new Color(.89f,.94f,1.025f),cloud*.40f);
-        Color night=Color.Lerp(new Color(.335f,.455f,.69f),new Color(.43f,.53f,.78f),blueHour);
+        float sunrise=(1-Ramp(8.35f,10.05f,hour))*(.69f+.31f*Ramp(8,8.35f,hour));
+        float sunset=Ramp(15.7f,17.45f,hour)*(1-Ramp(17.65f,19.35f,hour));
+        float blueHour=Ramp(17.8f,19.1f,hour)*(1-Ramp(19.2f,21.5f,hour));
+        float cloud=Sky==0?0:Sky==1?.42f:.8f;
+        float gold=Mathf.Max(sunrise*.85f,sunset)*(1-cloud*.62f);
+        float lamps=Mathf.Max(1-Ramp(8.03f,8.80f,hour),Ramp(17.0f,19.0f,hour));
+        float windowLight=Ramp(17.05f,19.15f,hour);
+        float closing=Mathf.InverseLerp(20.3f,Closing,hour);
+
+        Color warmSky=Color.Lerp(new Color(1.23f,.97f,.81f),new Color(1.25f,.94f,.65f),
+            sunset/(sunrise+sunset+.01f));
+        Color daylight=Color.Lerp(new Color(1.07f,1.035f,.94f),warmSky,gold);
+        daylight=Color.Lerp(daylight,new Color(.89f,.966f,1.07f),cloud*.48f);
+        Color night=Color.Lerp(new Color(.35f,.48f,.73f),new Color(.44f,.56f,.85f),blueHour);
+        night=Color.Lerp(night,new Color(.57f,.55f,.79f),sunrise*.62f);
+        night=Color.Lerp(night,new Color(.66f,.50f,.60f),sunset*(.60f-cloud*.27f));
         Color tint=Color.Lerp(night,daylight,Sunlight);
+        Color incoming=Color.Lerp(new Color(1,.96f,.80f),
+            Color.Lerp(new Color(1,.58f,.39f),new Color(1,.65f,.24f),sunset),gold*.88f);
+        incoming=Color.Lerp(incoming,new Color(.55f,.78f,1),cloud*(.76f-.45f*gold));
+        float beam=Sunlight*(1-cloud*.66f);
         Shader.SetGlobalVector("_CampusTint",new Vector4(tint.r,tint.g,tint.b,1));
-        Shader.SetGlobalVector("_CampusAtmosphere",new Vector4(gold,windows,Raining?1:0,blueHour));
+        Shader.SetGlobalVector("_CampusAtmosphere",new Vector4(gold,windowLight,Raining?1:0,blueHour));
+        Shader.SetGlobalVector("_CampusLights",new Vector4(lamps,closing,beam,0));
+        Shader.SetGlobalColor("_CampusSunColor",incoming);
         Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
-        GroundShadow=new Vector2(Mathf.Lerp(-1.28f,1.25f,Mathf.InverseLerp(8,18,hour)),.36f+glow*.42f);
-        ShadowStrength=Sunlight*(1-cloud*.57f);
+
+        float sunAzimuth=Mathf.InverseLerp(8,18.3f,hour);
+        float shadowLength=.71f+Mathf.Max(sunrise*.7f,sunset*.92f);
+        GroundShadow=new Vector2(Mathf.Lerp(-1,1,sunAzimuth)*shadowLength,.32f+gold*.49f);
+        ShadowStrength=Sunlight*(1-cloud*.58f);
         if(world && world.Cam){
             bool outside=(world.Cam.cullingMask & (1<<8))!=0;
-            world.Cam.backgroundColor=outside?Color.Lerp(new Color32(32,44,74,255),new Color32(175,184,143,255),Sunlight):
-                Color.Lerp(new Color32(112,119,124,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
+            Color sky=Color.Lerp(new Color32(39,51,86,255),new Color32(175,184,143,255),Sunlight);
+            sky=Color.Lerp(sky,new Color32(151,133,141,255),sunrise*.31f);
+            sky=Color.Lerp(sky,new Color32(193,149,116,255),sunset*.39f);
+            world.Cam.backgroundColor=outside?sky:
+                Color.Lerp(new Color32(118,126,150,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
         }
     }
 
@@ -143,7 +163,7 @@ public sealed class CampusClock : MonoBehaviour
 
     static void Draw(float width)
     {
-        bool day=Sunlight>.5f;
+        bool day=Hour<18.6f;
         Rect r=ClockRect(width);
         CampusPalette.Tile(r,CampusPalette.Navy);
         float x=r.x+13,y=r.y+13;

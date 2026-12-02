@@ -26,6 +26,7 @@ public static class CampusGround
     {
         var shader=Resources.Load<Shader>("Shaders/CampusSurface");
         var pond=Resources.Load<Shader>("Shaders/CampusPond");
+        Shader.SetGlobalTexture("_CampusWindowCircuits",Resources.Load<Texture2D>("CampusModel/window-circuits"));
         var data=Resources.Load<TextAsset>("CampusModel/grounds");
         using var source=new MemoryStream(data.bytes);
         using var unpack=new GZipStream(source,CompressionMode.Decompress);
@@ -47,6 +48,7 @@ public static class CampusGround
             m.vertices=pos;m.uv=uv;m.colors32=colors;m.triangles=CampusBenches.RemoveBakedSeats(tex,pos,triangles);m.UploadMeshData(true);
             var ink=Surface(tex==12?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear);
             if(tex==10)ink.SetFloat("_CampusFacade",2);
+            if(tex is 0 or 1 or 3 or 4)ink.SetFloat("_CampusCircuitTile",tex<2?tex:tex-1);
             AddMesh(parent,m.name,m,ink);
         }
         CampusArchitecture.Build(parent,shader);

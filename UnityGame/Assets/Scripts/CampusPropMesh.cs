@@ -11,14 +11,19 @@ internal sealed class CampusPropMesh
         int first=pos.Count;foreach(var p in points){pos.Add(placement.MultiplyPoint3x4(p));colors.Add(color);}
         for(int i=1;i<points.Length-1;i++){tris.Add(first);tris.Add(first+i);tris.Add(first+i+1);}
     }
-    public void Box(float x,float y,float z,float w,float h,float d,string tint){
+    public void Box(float x,float y,float z,float w,float h,float d,string tint,byte? circuit=null){
         ColorUtility.TryParseHtmlString("#"+tint,out var c);float a=w/2,b=h/2,e=d/2;
         Vector3 P(int sx,int sy,int sz)=>new Vector3(x+a*sx,y+b*sy,z+e*sz);
-        Face(c,P(-1,1,-1),P(-1,1,1),P(1,1,1),P(1,1,-1));
-        Face(c*.82f,P(-1,-1,-1),P(-1,1,-1),P(1,1,-1),P(1,-1,-1));
-        Face(c*.93f,P(-1,-1,1),P(-1,1,1),P(1,1,1),P(1,-1,1));
-        Face(c*.66f,P(-1,-1,-1),P(-1,1,-1),P(-1,1,1),P(-1,-1,1));
-        Face(c*.74f,P(1,-1,-1),P(1,1,-1),P(1,1,1),P(1,-1,1));
+        Color Shade(float multiplier){
+            Color shaded=c*multiplier;
+            if(circuit.HasValue)shaded.a=circuit.Value/255f;
+            return shaded;
+        }
+        Face(Shade(1),P(-1,1,-1),P(-1,1,1),P(1,1,1),P(1,1,-1));
+        Face(Shade(.82f),P(-1,-1,-1),P(-1,1,-1),P(1,1,-1),P(1,-1,-1));
+        Face(Shade(.93f),P(-1,-1,1),P(-1,1,1),P(1,1,1),P(1,-1,1));
+        Face(Shade(.66f),P(-1,-1,-1),P(-1,1,-1),P(-1,1,1),P(-1,-1,1));
+        Face(Shade(.74f),P(1,-1,-1),P(1,1,-1),P(1,1,1),P(1,-1,1));
     }
     public Transform Build(Transform parent,string name,Material material,Vector3 position){
         var obj=new GameObject(name);obj.layer=8;obj.transform.SetParent(parent,false);obj.transform.localPosition=position;
