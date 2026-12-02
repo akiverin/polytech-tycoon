@@ -32,7 +32,7 @@ public sealed class CampusLife : MonoBehaviour
         shadowInk.SetInt("_Src",5);shadowInk.SetInt("_Dst",10);shadowInk.SetInt("_Write",0);shadowInk.renderQueue=2991;
         var random=new System.Random(763);
         float R()=>(float)random.NextDouble();
-        for(int i=0;i<48;i++){
+        for(int i=0;i<54;i++){
             int route=i%routes.Length;var path=routes[route];
             int a=random.Next(path.Length-1);
             var pos=Vector2.Lerp(path[a],path[a+1],R());

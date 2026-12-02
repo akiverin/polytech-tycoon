@@ -60,7 +60,7 @@ internal sealed class CampusProjects : MonoBehaviour
     void BuildPark()
     {
         var clearing=new CampusPropMesh();
-        Ring(clearing,3.55f,3.25f,.53f,.12f,"C09C6C","D5B483");
+        Ring(clearing,3.55f,3.25f,.53f,.12f,"C6A273","CDAA7B");
         for(int i=0;i<30;i++){
             var p=Loop(i*.319f,3.45f+(i%3)*.14f,3.12f+(i%3)*.14f,.126f);
             clearing.Box(p.x,p.y,p.z,.12f,.01f,.09f,i%2==0?"DDC18D":"8E694A");
@@ -169,11 +169,10 @@ internal sealed class CampusProjects : MonoBehaviour
         if(open && Input.GetKeyDown(KeyCode.Escape))Close();
         if(state.engineeringLevel!=circuitTier || state.parkLevel!=parkTier)Sync();
         if(parkTier>0){
-            float hour=CampusClock.Hour;
             for(int i=0;i<walkers.Length && i<parkTier*2+1;i++){
                 float a=Time.time*(.15f+(i%2)*.018f)+i*2.3f;
                 var walker=walkers[i];
-                if(i<2 && hour>9){
+                if(i<2){
                     walker.transform.position=Park+new Vector3(i==0?-1.7f:1.7f,.39f,2.42f);
                     walker.SetSeated(false,(int)Time.time,Vector3.back);walker.Activity="Отдыхает в парке";
                 }else{

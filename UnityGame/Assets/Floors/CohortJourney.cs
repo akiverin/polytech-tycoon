@@ -119,6 +119,28 @@ internal sealed partial class CohortJourney
     {
         root.gameObject.SetActive(value && CampusCommute.StudentsOnCampus);
     }
+
+    internal void ArriveForDay()
+    {
+        if(DiningActive)return;
+        if(group>=0)FirstWalk(false);
+        else WalkFromLift();
+    }
+
+    internal void LeaveForStop()
+    {
+        if(DiningActive)return;
+        for(int i=0;i<students.Length;i++){
+            var rider=students[i];
+            if(!rider.visible || !rider.actor.gameObject.activeSelf || rider.finalPose==-1)continue;
+            bool seated=rider.finalPose==5 && (rider.Position-Seat(Mathf.Max(0,i-attended),Ground)).sqrMagnitude<.18f;
+            rider.Route(rider.Position,i*.18f,true,-1);
+            if(seated){rider.path.Add(BehindChair(Mathf.Max(0,i-attended),true));rider.path.Add(HallAtDoor);}
+            rider.path.Add(new Vector3(0,Ground,-.15f));
+            rider.path.Add(LiftHall(i));
+            rider.path.Add(LiftDoor(i));
+        }
+    }
     public void Dispose()
     {
         ReleaseCars();

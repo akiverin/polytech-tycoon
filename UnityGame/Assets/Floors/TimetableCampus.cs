@@ -74,7 +74,7 @@ public sealed partial class CampusFloors
     // Group signs follow the current people across the hall, independently of the camera zoom.
     internal void DrawTimetablePins()
     {
-        if(!IsTeachingFloor || teachingGroups==null || chosen!=null || menu!=Flyout.None)return;
+        if(!IsTeachingFloor || !CampusCommute.StudentsOnCampus || teachingGroups==null || chosen!=null || menu!=Flyout.None)return;
         if(State.timetableStage==2){
             float x=Width*.5f-102,y=Height-75;
             if(Button(new Rect(x,y,86,24),"К раздаче",false,State.Get("1-3-service")!=null))FocusBreak(true);

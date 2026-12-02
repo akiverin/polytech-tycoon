@@ -118,16 +118,17 @@ public sealed partial class CampusFloors
         Amount(w,55,"Учебные занятия",book.tuition);
         Amount(w,76,"Продажа обедов",book.meals);
         Amount(w,97,"Рейсы у пруда",book.marina);
-        Amount(w,115,"Гранты за задачи",book.grants);
-        Amount(w,134,"Закупка еды",-book.food);
-        Amount(w,153,"Открытия и оснащение",-book.construction);
-        Amount(w,172,"Найм и курсы",-book.personnel);
-        Amount(w,191,"Хозяйственные расходы",-book.operations);
-        Amount(w,210,"Выплачено зарплат",-book.wages);
-        Fill(new Rect(0,231,w,25),Mint,5);
-        Amount(w,234,"Итого в кассе",book.Closing,true);
-        Label(new Rect(2,260,w-4,17),"Оклад за сутки    "+Price(State.DailyPayroll)+"   ·   Долг "+Money(State.unpaidPayroll)+" ₽",12,true);
-        Label(new Rect(2,281,w-4,16),"Чистота "+State.Cleanliness+" / 100    ·    Тариф за пару "+(State.TeachingPenalty==0?"100%":"−"+State.TeachingPenalty+"%"),12,false,false,Slate);
-        if(Button(new Rect(0,307,w,29),"Управление службой кампуса")){Desk(DeskTab.Closed);CampusServices.Show();}
+        Amount(w,116,"Инженерные контракты",book.engineering);
+        Amount(w,135,"Гранты за задачи",book.grants);
+        Amount(w,154,"Закупка еды",-book.food);
+        Amount(w,173,"Открытия и оснащение",-book.construction);
+        Amount(w,192,"Найм и курсы",-book.personnel);
+        Amount(w,211,"Обслуживание и заезды",-book.operations);
+        Amount(w,230,"Выплачено зарплат",-book.wages);
+        Fill(new Rect(0,251,w,25),Mint,5);
+        Amount(w,254,"Итого в кассе",book.Closing,true);
+        Label(new Rect(2,280,w-4,17),"Оклад за сутки    "+Price(State.DailyPayroll)+"   ·   Долг "+Money(State.unpaidPayroll)+" ₽",12,true);
+        Label(new Rect(2,301,w-4,16),"Чистота "+State.Cleanliness+" / 100    ·    Тариф за пару "+(State.TeachingPenalty==0?"100%":"−"+State.TeachingPenalty+"%"),12,false,false,Slate);
+        if(Button(new Rect(0,327,w,29),"Управление службой кампуса")){Desk(DeskTab.Closed);CampusServices.Show();}
     }
 }

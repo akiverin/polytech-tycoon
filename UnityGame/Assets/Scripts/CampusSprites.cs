@@ -2,7 +2,8 @@ using UnityEngine;
 
 public static class CampusSprites
 {
-    public const int LookCount = 16;
+    const int ClassicLookCount=16;
+    public const int LookCount = 24;
     const int PoseCount = 8;
     static readonly Sprite[,,] frames = new Sprite[LookCount,PoseCount,4];
     public static CampusActor Student(Transform parent,int look,Vector3 position,float height)
@@ -32,18 +33,26 @@ public static class CampusSprites
         }
     }
     static readonly Sprite[,,,] seated=new Sprite[LookCount,2,3,4];
-    static Texture2D seatedSheet;
+    static Texture2D seatedSheet,autumnSeatedSheet;
     internal static Sprite ChairFrame(int look,bool eating,int direction,int frame)
     {
         int action=eating?1:0;
         frame &= 3;
         var sprite=seated[look,action,direction,frame];
         if(sprite)return sprite;
-        if(!seatedSheet)seatedSheet=Resources.Load<Texture2D>("CampusArt/student-seated");
-        int w=seatedSheet.width/LookCount,h=seatedSheet.height/24;
+        Texture2D sheet;
+        bool autumn=look>=ClassicLookCount;
+        if(autumn){
+            if(!autumnSeatedSheet)autumnSeatedSheet=Resources.Load<Texture2D>("CampusArt/student-seated-autumn");
+            sheet=autumnSeatedSheet;
+        }else{
+            if(!seatedSheet)seatedSheet=Resources.Load<Texture2D>("CampusArt/student-seated");
+            sheet=seatedSheet;
+        }
+        int w=36,h=sheet.height/24;
         int row=(action*3+direction)*4+frame;
-        var rect=new Rect(look*w,(23-row)*h,w,h);
-        sprite=Sprite.Create(seatedSheet,rect,new Vector2(.5f,.07f),h,0,SpriteMeshType.FullRect);
+        var rect=new Rect((look%ClassicLookCount)*w,(23-row)*h,w,h);
+        sprite=Sprite.Create(sheet,rect,new Vector2(.5f,.07f),h,0,SpriteMeshType.FullRect);
         seated[look,action,direction,frame]=sprite;
         return sprite;
     }

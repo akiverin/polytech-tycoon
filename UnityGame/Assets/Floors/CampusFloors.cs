@@ -21,6 +21,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     bool possibleTap, seenFirstArrival;
     string notice="";
     RoomProgress lesson;
+    int commuteInDay,commuteOutDay;
     GUIStyle text, bold;
     static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
@@ -213,6 +214,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         TickAcademicDay();
         TickFaculty();
+        TickCommuteHandoffs();
         if(State.timetableEnabled)ShowScheduledGroups();
         else if(journey!=null)journey.Show(journey.OnPlan(plan));
         if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
@@ -252,6 +254,23 @@ public sealed partial class CampusFloors : MonoBehaviour
             {Select(room);return;}
         }
         CampusStudentCards.TryPick(world.Cam,cursor);
+    }
+
+    void TickCommuteHandoffs()
+    {
+        float minute=CampusCommute.Minute;
+        int day=CampusClock.DayIndex;
+        if(minute>=525 && minute<537 && commuteInDay!=day){
+            commuteInDay=day;
+            if(State.timetableEnabled && State.timetableStage==0 && teachingGroups!=null)
+                foreach(var group in teachingGroups)group.ArriveForDay();
+            else if(lesson==null && journey?.Settled==true)journey.ArriveForDay();
+        }
+        if(minute>=1169 && minute<1182 && commuteOutDay!=day){
+            commuteOutDay=day;
+            if(teachingGroups!=null)foreach(var group in teachingGroups)group.LeaveForStop();
+            else if(lesson==null)journey?.LeaveForStop();
+        }
     }
 
     public bool AboveControls(Vector2 pos)
@@ -384,7 +403,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawDesk()
     {
         Fill(new Rect(0,0,Width,Height),new Color32(10,30,34,168));
-        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?335:desk==DeskTab.Finance?339:LeaguePanelHeight;
+        float contentHeight=desk==DeskTab.Guide?276:desk==DeskTab.Staff?335:desk==DeskTab.Finance?360:LeaguePanelHeight;
         float w=Mathf.Min(412,Width-18),h=Mathf.Min(contentHeight+114,Height-20);
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
@@ -490,7 +509,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         occupied.Clear();
         foreach(var r in plan.rooms)
         {
-            bool liveClass=State.TimetableRunning && plan.building==1 && plan.level==3 && chosen==null &&
+            bool liveClass=State.TimetableRunning && CampusCommute.StudentsOnCampus && plan.building==1 && plan.level==3 && chosen==null &&
                 menu==Flyout.None && (r.Key==AcademicState.FirstRoom || r.Key==AcademicState.SecondRoom);
             if(!r.Accessible || liveClass || (r==chosen && world.Cam.orthographicSize<=9.5f))continue;
             var p=world.Cam.WorldToScreenPoint(r.Local(0,.84f,r.depth*.30f));
