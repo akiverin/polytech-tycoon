@@ -11,7 +11,7 @@
 Для сборки и запуска через Unity CLI выполните команды из корня репозитория.
 
 ```sh
-unity build UnityGame --target WebGL --execute-method CampusBuild.Web -o "$PWD/UnityGame/Builds/Web"
+unity build "$PWD/UnityGame" --target WebGL --execute-method CampusBuild.Web -o "$PWD/UnityGame/Builds/Web"
 python3 -m http.server 8774 --bind 127.0.0.1 --directory UnityGame/Builds/Web
 ```
 
