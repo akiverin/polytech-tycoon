@@ -158,7 +158,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         var safe=StudentSafeRect(scale);
         bool compact=safe.height<335;
         float width=Mathf.Min(414,safe.width-16);
-        float wanted=observing?132:student?(hasReports?(compact?260:ReportCardHeight(width)):260):employee?195:161;
+        float wanted=observing?(compact?100:111)+SentenceStyle(13).CalcHeight(new GUIContent(opinion),width-26):student?(hasReports?(compact?260:ReportCardHeight(width)):260):employee?195:161;
         float height=Mathf.Min(wanted,safe.height-14);
         var rect=Docked(safe,width,height,9);cardBounds=rect;
         var matrix=GUI.matrix;var depth=GUI.depth;

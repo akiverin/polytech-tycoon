@@ -128,15 +128,15 @@ internal sealed partial class CampusFloorMesh
         }
         wallIndex=0;
         if(state.clinicEquipment>=1){
-            Box(.63f,.78f,-1.03f,.67f,1.23f,.38f,"638E87");
-            Box(.63f,.90f,-.83f,.59f,.76f,.038f,"B2D3C5");
+            Box(.63f,.78f,1.03f,.67f,1.23f,.38f,"638E87");
+            Box(.63f,.90f,.83f,.59f,.76f,.038f,"B2D3C5");
             for(int shelf=0;shelf<2;shelf++){
                 float y=.69f+shelf*.31f;
-                Box(.63f,y,-.793f,.56f,.035f,.055f,"E1D8B9");
+                Box(.63f,y,.793f,.56f,.035f,.055f,"E1D8B9");
                 for(int bottle=0;bottle<3;bottle++){
                     float x=.46f+bottle*.16f;
-                    Box(x,y+.094f,-.80f,.092f,.15f,.069f,bottle==1?"D9AA72":"D6E4CF");
-                    Box(x,y+.185f,-.80f,.065f,.033f,.06f,"5A8D8B");
+                    Box(x,y+.094f,.80f,.092f,.15f,.069f,bottle==1?"D9AA72":"D6E4CF");
+                    Box(x,y+.185f,.80f,.065f,.033f,.06f,"5A8D8B");
                 }
             }
         }
