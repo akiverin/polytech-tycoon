@@ -181,18 +181,6 @@ internal static class CampusLakeside
         return true;
     }
 
-    internal static void ShiftPathPlanters(int texture,Vector3[] points)
-    {
-        if(texture!=7 && texture!=9)return;
-        foreach(float x in new[]{-10.2f,-4.8f,7.0f,12.4f}){
-            for(int i=0;i<points.Length;i++){
-                var p=points[i];
-                if(Mathf.Abs(p.x-x)<.89f && p.y>-.025f && p.y<.724f && Mathf.Abs(p.z+3.8f)<.406f)
-                    points[i].z+=x>5?1.12f:.77f;
-            }
-        }
-    }
-
     internal static int[] RemoveBakedPaths(int texture,Vector3[] vertices,int[] triangles)
     {
         if(texture!=14)return triangles;
