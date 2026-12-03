@@ -40,6 +40,7 @@ internal sealed partial class CampusFloorMesh
     public static Material CreateMaterial()
     {
         var mat = new Material(Resources.Load<Shader>("Plans/CampusFloorInk"));
+        mat.SetTexture("_LiftInlays",Resources.Load<Texture2D>("Plans/LiftInlays"));
         var grain = new Texture2D(32,32,TextureFormat.RGB24,false) { filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Repeat };
         var pixels = new Color32[32*32];
         var random = new System.Random(84352);
@@ -873,22 +874,98 @@ internal sealed partial class CampusFloorMesh
             LibraryPlanter(-w*.40f,d*.41f);
         }
     }
-    void Elevator(float w,float d,int level)
+    // The panels and the geometric detailing live in the regular floor batch.
+    // The cutaway car samples the same artwork, so both depictions have the same livery.
+    internal static Rect LiftArtUV(bool second,bool tile)
     {
-        float z=-d*.12f;
-        Box(0,.165f,z,w*.80f,.025f,d*.42f,"879C95");
-        Box(0,.86f,z-.46f,w*.82f,1.38f,.09f,"879F9C");
-        Box(0,.83f,z-.398f,w*.68f,1.20f,.022f,"A8BAB0");
-        for (int s=-1;s<=1;s+=2){
-            Box(s*w*.40f,.86f,z,.08f,1.38f,.96f,"7B8C88");
-            Box(s*w*.34f,.84f,z+.45f,w*.12f,1.32f,.11f,"C1C9B9");
+        float x=second?64f:0f;
+        return Rect.MinMaxRect((x+.5f)/128f,(tile?.5f:24.5f)/64f,(x+63.5f)/128f,(tile?23.5f:63.5f)/64f);
+    }
+
+    void LiftInlay(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool second,bool tile)
+    {
+        int first=uv.Count;
+        luminous=-4f;
+        Quad(a,b,c,d,Color.white,1,1);
+        luminous=0;
+        var rect=LiftArtUV(second,tile);
+        uv[first]=rect.min;uv[first+1]=new Vector2(rect.xMax,rect.yMin);
+        uv[first+2]=rect.max;uv[first+3]=new Vector2(rect.xMin,rect.yMax);
+    }
+
+    void LiftReadout(float y,float z,float facing,int floor,bool second)
+    {
+        Box(0,y,z,.47f,.20f,.052f,"334954");
+        string digit=Numerals[Mathf.Clamp(floor,0,9)];
+        const float px=.022f;
+        // Pixels sit flush with the enamel board. The number indicates the current floor.
+        float face=z+facing*.028f;
+        string led=second?"AFE8C7":"FFE4A0";
+        for(int i=0;i<digit.Length;i++){
+            if(digit[i]!='1')continue;
+            float x=-facing*(.039f+(i%3-1)*px),h=y+(2-i/3)*px;
+            Quad(section.Local(x-px*.5f,h-px*.5f,face),section.Local(x+px*.5f,h-px*.5f,face),
+                section.Local(x+px*.5f,h+px*.5f,face),section.Local(x-px*.5f,h+px*.5f,face),Ink(led),.02f,.02f);
         }
-        Box(w*.39f,1.03f,z+.513f,.13f,.25f,.022f,"546F6A");
-        Box(w*.39f,1.065f,z+.53f,.055f,.035f,.018f,"E5C278");
-        Box(0,1.35f,z-.37f,.36f,.16f,.035f,"405B5D");
-        for (int i=0;i<level;i++)
-            Box((i%4-1.5f)*.055f,1.37f-i/4*.056f,z-.346f,.034f,.037f,.014f,"EACE8B");
-        Box(0,.77f,z-.37f,w*.68f,.05f,.07f,"C4C8B5");
+        Box(facing*.093f,y+.005f,face,.077f,.021f,.005f,led);
+        Box(facing*.093f,y+.030f,face,.034f,.028f,.005f,led);
+    }
+
+    void Elevator(CampusRoom room,int level)
+    {
+        float w=room.width,mid=-room.depth*.12f,back=mid-.49f,front=mid+.49f;
+        bool second=room.id.EndsWith("-b",System.StringComparison.Ordinal);
+        string accent=second?"75AEA4":"D3A071",stripe=second?"A7D1B7":"EACA91";
+        Box(0,.177f,mid,w*.90f,.045f,1.08f,"4D6469");
+        float fx=w*.39f;
+        LiftInlay(section.Local(-fx,.201f,front),section.Local(fx,.201f,front),
+            section.Local(fx,.201f,back),section.Local(-fx,.201f,back),second,true);
+        // Corridor sill, two inset tracks and the bevel under the open leaves.
+        Box(0,.194f,front+.10f,w*.86f,.04f,.18f,"9AA79E");
+        for(int i=0;i<2;i++)Box(0,.217f,front+.056f+i*.059f,w*.76f,.008f,.016f,"4F696C");
+        Box(0,.243f,back,w*.86f,.085f,.13f,"4B6468");
+
+        // The bank is seen from both sides of the cutaway. On the outer face a pair
+        // of pocket doors carries a continuous enamel mural, split at the gasket.
+        Box(0,.879f,back,w*.86f,1.348f,.115f,"415B62");
+        Box(0,.856f,back-.07f,w*.78f,1.219f,.043f,"90A59E");
+        for(int side=-1;side<=1;side+=2){
+            float x=side*w*.197f;
+            Box(x,.800f,back-.098f,w*.375f,.995f,.026f,side<0?"9FB3A8":"ACBDB1");
+            Box(x,.456f,back-.117f,w*.36f,.170f,.015f,side<0?"71938E":"82A09A");
+        }
+        float mural=w*.342f,z=back-.115f;
+        LiftInlay(section.Local(-mural,.588f,z),section.Local(mural,.588f,z),
+            section.Local(mural,1.223f,z),section.Local(-mural,1.223f,z),second,false);
+        Box(0,.82f,z-.008f,.023f,1.013f,.012f,"455F62");
+        Box(0,1.256f,z,w*.69f,.026f,.018f,stripe);
+        Box(0,1.462f,back,w*.90f,.12f,.18f,"456068");
+        Box(0,1.527f,back,w*.88f,.030f,.16f,"A8B5A7");
+        LiftReadout(1.405f,back-.106f,-1,level,second);
+
+        // A warm rail and a glass inset face the occupied side of the cabin.
+        Box(0,1.084f,back+.063f,w*.66f,.49f,.034f,"496473");
+        Box(0,1.10f,back+.085f,w*.60f,.395f,.018f,"8DAAA6");
+        Box(-w*.106f,1.216f,back+.098f,w*.31f,.027f,.009f,"C6D3BE");
+        Box(-w*.19f,1.180f,back+.098f,w*.13f,.021f,.009f,"ACBDB1");
+        foreach(float side in new[]{-1f,1f}){
+            float x=side*w*.408f;
+            Box(x,.52f,mid,.072f,.66f,1.01f,"557477");
+            Box(x,.861f,mid,.082f,.035f,.99f,"CAD0B4");
+            Box(x,1.145f,back+.19f,.065f,.55f,.32f,"77918E");
+            Box(x,.877f,front,.123f,1.36f,.11f,"526B70");
+            Box(x,1.052f,front+.058f,.082f,.93f,.019f,accent);
+            Box(x,.875f,back-.045f,.084f,1.34f,.134f,"698481");
+            Box(side*w*.309f,.715f,back+.107f,.044f,.058f,.11f,"5A7476");
+        }
+        Box(0,.748f,back+.166f,w*.70f,.047f,.045f,"CFC5A6");
+        Box(0,1.49f,front,w*.89f,.13f,.15f,"3D565F");
+        Box(0,1.558f,front,w*.87f,.035f,.14f,accent);
+        Box(0,1.425f,front-.01f,w*.54f,.018f,.084f,"F5E0AF");
+        LiftReadout(1.49f,front+.08f,1,level,second);
+        float call=w*.408f;
+        Box(call,.82f,front+.077f,.11f,.235f,.029f,"3B5359");
+        Box(call,.845f,front+.096f,.049f,.052f,.015f,stripe);
     }
 
     void ServiceImprovements(CampusRoom r,RoomProgress rec)
@@ -916,7 +993,7 @@ internal sealed partial class CampusFloorMesh
     void Fixtures(CampusRoom r,RoomProgress rec,int floor)
     {
         float w=r.width,d=r.depth;
-        if(r.kind=="lift"){ Elevator(w,d,floor); return; }
+        if(r.kind=="lift"){ Elevator(r,floor); return; }
         var workshop=CampusStudios.For(r.Key);
         if(workshop!=null && rec!=null){Workshop(r,workshop.Craft,rec);return;}
         if(rec==null){

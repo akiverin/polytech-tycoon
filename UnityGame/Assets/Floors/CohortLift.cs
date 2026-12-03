@@ -40,12 +40,27 @@ internal sealed class CohortLift
             indices.Add(n); indices.Add(n+3); indices.Add(n+2);
         }
 
+        // Only a car interior uses the illustrated atlas. The shaft and moving door
+        // meshes stay untextured, and all four remain in their original draw batches.
+        readonly List<Vector2> artUV=new();
+        readonly List<Vector2> artMode=new();
+        internal void Inlay(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool second,bool floor)
+        {
+            while(artUV.Count<vertices.Count){artUV.Add(Vector2.zero);artMode.Add(Vector2.zero);}
+            Face(a,b,c,d,Color.white);
+            Rect r=CampusFloorMesh.LiftArtUV(second,floor);
+            artUV.Add(r.min);artUV.Add(new Vector2(r.xMax,r.yMin));
+            artUV.Add(r.max);artUV.Add(new Vector2(r.xMin,r.yMax));
+            for(int i=0;i<4;i++)artMode.Add(new Vector2(0,-4));
+        }
+
         internal Transform Build(Transform parent, string name, Material material, List<Mesh> owned)
         {
             var obj = new GameObject(name);
             obj.transform.SetParent(parent,false);
             var mesh = new Mesh { name=name };
             mesh.SetVertices(vertices); mesh.SetColors(colors); mesh.SetTriangles(indices,0);
+            if(artUV.Count>0){mesh.SetUVs(0,artUV);mesh.SetUVs(1,artMode);}
             mesh.RecalculateBounds();
             owned.Add(mesh);
             obj.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -99,6 +114,11 @@ internal sealed class CohortLift
             cabin.Box(new Vector3(x,.79f,.24f),new Vector3(.09f,1.55f,1.05f),"738B85");
         // Amber/teal four-place identifier, visible at the boarding platform.
         for(int i=0;i<4;i++)cabin.Box(new Vector3(-.29f+i*.192f,1.71f,-.66f),new Vector3(.115f,.060f,.04f),bank==0?"F6CC77":"80DFCF");
+        cabin.Box(new Vector3(0,1.227f,.753f),new Vector3(2.06f,.677f,.026f),"405862");
+        cabin.Inlay(new Vector3(-.985f,.921f,.731f),new Vector3(.985f,.921f,.731f),
+            new Vector3(.985f,1.538f,.731f),new Vector3(-.985f,1.538f,.731f),bank!=0,false);
+        cabin.Inlay(new Vector3(-1.39f,.063f,-.87f),new Vector3(1.39f,.063f,-.87f),
+            new Vector3(1.39f,.063f,.75f),new Vector3(-1.39f,.063f,.75f),bank!=0,true);
         car = cabin.Build(shaft.transform,"Кабина",material,meshes);
         var door=new Panels();
         foreach(float edge in new[]{-.47f,.47f})
