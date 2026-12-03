@@ -12,7 +12,7 @@ public sealed partial class CampusStudentCards
 
     void ResetReportCard()
     {
-        reports.Clear();reportFrame=-1;reportTab=0;profilePage=false;lastConcern=null;mapReport=null;
+        profileScroll=Vector2.zero;reports.Clear();reportFrame=-1;reportTab=0;profilePage=false;lastConcern=null;mapReport=null;
     }
 
     void UpdateReports(CampusActor person,FloorPlan plan,int seed)
@@ -46,7 +46,7 @@ public sealed partial class CampusStudentCards
 
     float ReportCardHeight(float width)
     {
-        if(profilePage)return 251;
+        if(profilePage)return 286;
         float quotation=SentenceStyle(14).CalcHeight(new GUIContent(reports[reportTab].Quote),width-30);
         return 246+Mathf.Max(22,Mathf.Ceil(quotation));
     }

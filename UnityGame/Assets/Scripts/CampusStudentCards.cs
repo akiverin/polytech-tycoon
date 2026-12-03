@@ -14,7 +14,6 @@ public sealed partial class CampusStudentCards : MonoBehaviour
     static readonly string[] names={"Анна","Михаил","Алина","Артём","Вера","Максим","Кира","Антон","Нина","Илья","Ася","Денис","Ира","Фёдор","Лиза","Марк",
         "Вика","Матвей","Юля","Глеб","Соня","Лев","Дарья","Тимур"};
     static readonly string[] surnames={"Орлов","Мельников","Белов","Фомин","Романов","Лавров","Серов","Корнеев","Попов","Лунин","Тихонов","Игнатов","Соколов","Никитин","Котов","Макаров"};
-    static readonly string[] study={"Хочу больше практики на следующей паре.","С идеей всё понятно, а формулу ещё разбираю.","После семинара хочется обсудить проект с группой.","Больше всего запоминаются примеры преподавателя."};
     static readonly string[] campus={"На перемене люблю дойти до пруда.","Люблю видеть из окон деревья у берега.","Моё любимое место в кампусе — библиотека.","Когда тепло, готовлюсь к парам на скамейке."};
     void Awake(){instance=this;}
 
@@ -57,9 +56,27 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         if(focusedRenderer)focusedRenderer.sharedMaterial=previousMaterial;
         focusedRenderer=null;previousMaterial=null;
     }
-    void Close(){ClearHighlight();selected=null;observing=false;closedFrame=Time.frameCount;}
+    void Close(){ClearHighlight();selected=null;observing=false;outsidePress=false;cardBounds=default;closedFrame=Time.frameCount;}
     void OnDestroy(){ClearHighlight();if(focusMaterial)Destroy(focusMaterial);if(instance==this)instance=null;}
-    void Update(){if(!Input.GetKeyDown(KeyCode.Escape))return;if(selected)Close();else mapReport=null;}
+    Rect cardBounds;
+    bool outsidePress;
+    Vector2 pressPoint;
+    void Update()
+    {
+        if(Input.GetKeyDown(KeyCode.Escape)){if(selected)Close();else mapReport=null;return;}
+        if(!selected || Input.touchCount>1 || CampusOptions.Blocked){outsidePress=false;return;}
+        var p=(Vector2)Input.mousePosition;
+        if(Input.GetMouseButtonDown(0)){
+            pressPoint=p;outsidePress=cardBounds.width>0 && !ContainsScreenPoint(p);
+        }
+        if((p-pressPoint).sqrMagnitude>100*CampusOptions.InterfaceScale*CampusOptions.InterfaceScale)outsidePress=false;
+        if(Input.GetMouseButtonUp(0)){
+            if(outsidePress && !ContainsScreenPoint(p))Close();
+            outsidePress=false;
+        }
+    }
+
+    bool ContainsScreenPoint(Vector2 p)=>cardBounds.Contains(new Vector2(p.x,Screen.height-p.y)/CampusOptions.InterfaceScale);
     void LateUpdate(){
         if(!Observed)return;
         if(!floors)floors=GetComponent<CampusFloors>();
@@ -120,7 +137,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
             default:
                 title="СТУДЕНЧЕСКИЙ БИЛЕТ";
                 name=names[look%names.Length]+" "+surnames[(number+look*3)%surnames.Length]+(look%2==0?"а":"");
-                experience=study[(look+number)%study.Length];break;
+                experience="";break;
         }
         bool student=person.Job==CampusJob.Student;
         bool employee=person.Job==CampusJob.Faculty || person.Job==CampusJob.Cleaner || person.Job==CampusJob.Guard;
@@ -138,9 +155,9 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         var safe=StudentSafeRect(scale);
         bool compact=safe.height<335;
         float width=Mathf.Min(414,safe.width-16);
-        float wanted=observing?132:student?(hasReports?(compact?246:ReportCardHeight(width)):196):employee?195:161;
+        float wanted=observing?132:student?(hasReports?(compact?260:ReportCardHeight(width)):260):employee?195:161;
         float height=Mathf.Min(wanted,safe.height-14);
-        var rect=Docked(safe,width,height,9);
+        var rect=Docked(safe,width,height,9);cardBounds=rect;
         var matrix=GUI.matrix;var depth=GUI.depth;
         GUI.depth=-75;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         CampusPalette.Tile(rect,CampusUI.Cream);GUI.BeginGroup(rect);
@@ -162,11 +179,11 @@ public sealed partial class CampusStudentCards : MonoBehaviour
             CampusUI.Label(new Rect(17,74,width-31,23),activity,12,CampusUI.Ink,true);
         }
         if(hasReports){
-            bool tabs=height>=225;
+            bool tabs=height>=151;
             if(tabs){DrawReportTabs(width,next);next+=37;}
             if(!profilePage || !tabs)DrawStudentReport(width,next,height-8,compact);
-            else DrawStudentProfile(width,next,height-8,experience,opinion,person,state);
-        }else if(student)DrawStudentProfile(width,next,height-7,experience,opinion,person,state);
+            else DrawStudentProfile(width,next,height-8,person,state,number);
+        }else if(student)DrawStudentProfile(width,next,height-7,person,state,number);
         else{
             Wrap(new Rect(13,next,width-26,33),opinion,13,CampusUI.Ink);
             if(!observing){
@@ -178,14 +195,52 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         GUI.EndGroup();GUI.matrix=matrix;GUI.depth=depth;
     }
 
-    void DrawStudentProfile(float width,float y,float bottom,string experience,string opinion,CampusActor person,AcademicState state)
+    static readonly string[] Traits={"Наблюдатель","Изобретатель","Душа компании","Непоседа"};
+    static readonly string[] TraitVoices={
+        "У пруда замечаю столько деталей, что опаздываю на собственные зарисовки.",
+        "В пенале у меня отвёртка. У ручки тоже однажды пришлось менять пружину.",
+        "Если кто-то обедает в одиночку, у нашего стола всегда найдётся стул.",
+        "Пока все ждут лифт, я успеваю посчитать ступени до аудитории."
+    };
+    static readonly string[] Goals={"Испытать прототип","Выйти под парусом","Собрать портфолио","Получить стипендию"};
+    static readonly string[] GoalVoices={
+        "Хочу услышать, как наш электрокар впервые пройдёт поворот на полигоне.",
+        "Уже умею вязать беседочный узел. Осталось попасть в команду яхты.",
+        "В папке пока одни наброски. Хочу напечатать первый авторский тираж.",
+        "Откладываю на планшет для учёбы. Первая выплата очень бы помогла."
+    };
+    static Texture2D profileIcons;
+    Vector2 profileScroll;
+
+    void DrawStudentProfile(float width,float y,float bottom,CampusActor person,AcademicState state,int identity)
     {
-        bool compact=bottom-y<80;
-        CampusUI.Label(new Rect(13,y,width-26,17),"О ЗАНЯТИЯХ",10,CampusUI.Green,true);
-        Wrap(new Rect(13,y+18,width-26,33),experience,13,CampusUI.Ink);
-        var award=person.IsEnrolled?state.StudentScholarshipAmount(person.Profile):0;
-        if(bottom-y<58)return;
-        if(award>0)CampusUI.Label(new Rect(13,bottom-27,width-26,23),"Стипендия · "+award.ToString("N0")+" ₽",13,CampusUI.Green,true);
-        else Wrap(new Rect(13,y+(compact?46:50),width-26,bottom-y-45),opinion,12,CampusUI.Ink);
+        // Base everything on the student's persistent profile, including during indoor/outdoor handoffs.
+        uint hash=unchecked((uint)(identity+1)*2654435761u);
+        int trait=(int)(hash>>30),goal=(int)((hash>>18)&3);
+        int award=person.IsEnrolled?state.StudentScholarshipAmount(person.Profile):0;
+        string ambition=goal==3 && award>0?"Стипендия пришла! Уже выбираю планшет для конспектов.":GoalVoices[goal];
+        float viewHeight=Mathf.Max(1,bottom-y);
+        float inner=width-24;
+        float Content(float w)=>ProfileRowHeight(w,TraitVoices[trait])+ProfileRowHeight(w,ambition)+(award>0?27:0);
+        bool scroll=Content(inner)>viewHeight;
+        if(scroll)inner-=17;
+        profileScroll=GUI.BeginScrollView(new Rect(10,y,width-20,viewHeight),profileScroll,new Rect(0,0,inner,Content(inner)),false,false);
+        float line=ProfileRow(inner,0,trait,"Характер",Traits[trait],TraitVoices[trait]);
+        line+=ProfileRow(inner,line,4+goal,"Цель",Goals[goal],ambition);
+        if(award>0)CampusUI.Label(new Rect(4,line,inner-8,25),"Стипендия · "+award.ToString("N0")+" ₽",13,CampusUI.Green,true);
+        GUI.EndScrollView();
+    }
+
+    float ProfileRowHeight(float width,string voice)=>30+SentenceStyle(13).CalcHeight(new GUIContent(voice),Mathf.Max(15,width-54));
+
+    float ProfileRow(float w,float y,int cell,string label,string title,string voice)
+    {
+        float h=ProfileRowHeight(w,voice);
+        if(!profileIcons)profileIcons=Resources.Load<Texture2D>("CampusArt/student-profile-icons");
+        if(profileIcons)GUI.DrawTextureWithTexCoords(new Rect(4,y+4,35,35),profileIcons,
+            new Rect((cell%4)*.25f,cell<4?.5f:0,.25f,.5f));
+        CampusUI.Label(new Rect(47,y+1,w-49,22),label+" · "+title,13,CampusPalette.Teal,true);
+        Wrap(new Rect(47,y+23,w-54,h-22),voice,13,CampusUI.Ink);
+        return h;
     }
 }

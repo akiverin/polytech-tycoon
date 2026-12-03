@@ -435,7 +435,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void DrawDesk()
     {
         CampusPalette.ModalBackground(Width,Height);
-        float contentHeight=desk==DeskTab.Guide?300:desk==DeskTab.Staff?FacultyDeskHeight:desk==DeskTab.Finance?FinanceContentHeight:LeaguePanelHeight;
+        float contentHeight=desk==DeskTab.Guide?GuideHeight(Mathf.Min(470,Width-16)-36):desk==DeskTab.Staff?FacultyDeskHeight:desk==DeskTab.Finance?FinanceContentHeight:LeaguePanelHeight;
         float w=Mathf.Min(470,Width-16),h=Mathf.Min(desk==DeskTab.Finance?644:contentHeight+136,Height-16);
         var sheet=new Rect((Width-w)/2,(Height-h)/2,w,h);
         GUI.BeginGroup(sheet);
@@ -475,48 +475,62 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(!active && GUI.Button(r,GUIContent.none,GUIStyle.none))Desk(tab);
     }
 
-    void GuideItem(float w,int index,string gate,string title,string text,bool ready)
-    {
-        float y=index*59;
-        Fill(new Rect(0,y+3,47,19),ready?Teal:Mint,5);
-        Label(new Rect(0,y+3,47,19),gate,10,true,true,ready?Cream:Slate);
-        Label(new Rect(56,y,w-56,20),title,15,true);
-        Label(new Rect(56,y+19,w-58,35),text,13,false,false,Slate,true);
-        Fill(new Rect(0,y+56,w,1),Trim);
-    }
+    static readonly string[] GuideTopics={"Учёба","Бюджет","Службы","Проекты","Мастерские","Карта"};
+    static readonly CampusIcon[] GuideIcons={CampusIcon.Graduate,CampusIcon.Wallet,CampusIcon.Guard,
+        CampusIcon.Projects,CampusIcon.Design,CampusIcon.Map};
+
+    static readonly (string title,string body)[][] GuideNotes={
+        new[]{("Как начать первую пару","В первом корпусе откройте аудиторию 1301. Вместе с ней появится своя группа. В карточке комнаты можно назначить преподавателя."),
+            ("Куда уходят студенты","Пары длятся 90 минут. Большой обед идёт с 13:50 до 14:30. Группы заканчивают день после четырёх, пяти или шести пар."),
+            ("Когда открываются кафедры","После открытия восьми аудиторий ищите преподавателей по этажам в Ректорате. Можно улучшать кафедру и её преподавателей.")},
+        new[]{("Когда приходят деньги","Учебную выручку начисляют после завершения пары. Доходы от контрактов, проектов и расходы по статьям видны в Бухгалтерии."),
+            ("Как назначить стипендию","Откройте «Бухгалтерия → Стипендии», выберите план и оставьте в бюджете сумму из ведомости. Один расчётный месяц длится три игровых дня."),
+            ("Как работает возврат","В конце двенадцатого расчётного месяца государство возмещает выплаченные стипендии. История ведомостей показывает, какие месяцы оплачены.")},
+        new[]{("К кому обратиться","На карте откройте «Службы». Там можно нанять уборщиков, охранников и фельдшера. Кнопка в карточке сотрудника покажет его на карте."),
+            ("Где медпункт","На первом этаже первого корпуса, рядом с охраной. Наймите фельдшера, затем улучшайте кабинет и квалификацию специалиста."),
+            ("Как разобраться с жалобой","Нажмите на студента, откройте «Ситуации» и выберите «Показать на карте». На месте появится подсказка о нужном улучшении.")},
+        new[]{("Что открыть у пруда","В меню «Проекты» доступны яхт-клуб, рыбалка, спорт и парк. Нажатие на площадку на карте тоже открывает её карточку."),
+            ("Когда яхты выходят сами","Последнее улучшение яхт-клуба включает бесплатный автоматический спуск. Рейсы идут в сухую погоду с 08:30 до 20:45."),
+            ("Как автоматизировать полигон","Развейте полигон до уровня 3 и купите автозаезды. До трёх контрактов в день стартуют с 09:00, 13:00 и 17:00. Автозаезд бесплатен.")},
+        new[]{("Где искать мастерские","Во втором корпусе у каждой мастерской свои требования. Начните с макетной 1307, затем откройте типографию 1207."),
+            ("Звук, кино и роботы","Студии звука нужен уровень 3. Кинопавильону нужна студия звука. Робототехнике нужны уровень 4 и обученный преподаватель."),
+            ("Как открыть этаж","Внутри корпуса откройте «Этажи». У закрытых этажей указаны цена и число проведённых пар. Выберите доступный этаж, чтобы осмотреть его.")},
+        new[]{("Как вернуться на улицу","На любом этаже нажмите «На улицу» в нижнем меню. Эта же команда есть над списком этажей."),
+            ("Как изучать кампус","Пальцем двигайте карту, двумя пальцами меняйте масштаб. Нажмите на корпус, чтобы войти, или на студента, чтобы увидеть его цель."),
+            ("Как закрыть карточку студента","Коснитесь карты за пределами карточки. Это также завершает наблюдение за сотрудником. На клавиатуре работает Esc.")}
+    };
 
     void DrawGuide(float w)
     {
-        if(guidePage==0){
-            GuideItem(w,0,"Старт","Первый поток","Откройте 1301. Группа и преподаватель появятся автоматически.",true);
-            GuideItem(w,1,"Ур. 1","Столовая и очередь","Откройте столовую и запасите порции к перемене.",true);
-            GuideItem(w,2,"8 ауд.","Кафедры по этажам","Когда открыто восемь аудиторий, кадры делятся на кафедры.",State.DepartmentMode);
-            GuideItem(w,3,"Пары","Новые группы","Каждая открытая аудитория получает группу и преподавателя.",true);
-        }else if(guidePage==1){
-            GuideItem(w,0,"Ур. 3–4","Новые специалисты","Медиатехнологии, архитектура и робототехника.",State.Level>=3);
-            GuideItem(w,1,"Пары","Этажи корпуса I","Первые три этажа доступны сразу. Условия остальных указаны в меню этажей.",State.lessons>=2);
-            GuideItem(w,2,"10 пар","Полномочия ректора","Можно выкупить первый этаж корпуса II.",State.lessons>=10);
-            GuideItem(w,3,"Цикл","Уровень и время","Развивайте учебные комнаты и кампус. Ориентиры и условия роста смотрите в лиге.",true);
-        }else if(guidePage==2){
-            GuideItem(w,0,"Кадры","Рост квалификации","Курсы для преподавателей и развитие кафедр повышают выручку за пары.",true);
-            GuideItem(w,1,"Бюджет","Бухгалтерия","Ведомости доходов и расходов. Стипендии настраиваются здесь же.",true);
-            GuideItem(w,2,"Уход","Чистота и доход","Мусор после пар и обедов снижает тариф. Уборщиков нанимают в службе кампуса.",true);
-            GuideItem(w,3,"Вход","Охрана и гардероб","Наймите охрану и оборудуйте вестибюль. Безопасность влияет на настроение и рейтинг.",true);
-        }else if(guidePage==3){
-            GuideItem(w,0,"Карта","Кампусные проекты","В «Проектах» можно открыть клубы, спортплощадку и транспортную сеть.",true);
-            GuideItem(w,1,"Пруд","Яхты и рыбалка","Клубы у воды открываются и улучшаются отдельно.",true);
-            GuideItem(w,2,"Дорога","Опоздания на первую пару","Откройте остановки, автобус и трамвай. Каждый этап сокращает утренние опоздания.",true);
-            GuideItem(w,3,"Кадры","Кафедра и преподаватель","Учебный доход зависит от обоих уровней подготовки.",State.DepartmentMode);
-        }else{
-            GuideItem(w,0,"II · 2","1207 · Типография","Для печатной линии сначала откройте макетную 1307.",State.Get("2-3-1307")!=null);
-            GuideItem(w,1,"II · 3","1307 · Макеты   /   1313 · Звук","Макетная открывается за 10 пар, студия звука требует 3-й уровень.",State.lessons>=10);
-            GuideItem(w,2,"II · 4","1407 · Кино   /   1417 · Роботы","Кинопавильону нужна студия звука. Роботам — 4-й уровень и обученный педагог.",State.lessons>=10);
-            GuideItem(w,3,"Пары","Практика в мастерской","У мастерских свои условия открытия, оборудование и тариф за занятие.",State.timetableEnabled || State.lessons>=10);
+        const int cols=3;
+        float slot=w/cols;
+        for(int i=0;i<GuideTopics.Length;i++){
+            var tab=new Rect(i%cols*slot,i/cols*43,slot-2,41);
+            if(CampusPalette.Nav(tab,GuideIcons[i],GuideTopics[i],CampusPalette.Mint,guidePage==i))guidePage=i;
         }
-        if(Button(new Rect(0,241,50,32),"‹",false,guidePage>0)){guidePage--;guideScroll=Vector2.zero;}
-        Label(new Rect(55,241,w-110,32),"Страница "+(guidePage+1)+" / 5",13,true,true);
-        if(Button(new Rect(w-50,241,50,32),"›",false,guidePage<4)){guidePage++;guideScroll=Vector2.zero;}
+        float y=93;
+        foreach(var note in GuideNotes[guidePage]){
+            float body=GuideBodyHeight(w,note.body);
+            Fill(new Rect(0,y,w,body+32),CampusUI.Soft,5);
+            Fill(new Rect(0,y+7,3,17),Teal,1);
+            Label(new Rect(10,y+3,w-20,22),note.title,14,true);
+            Label(new Rect(10,y+25,w-20,body),note.body,13,false,false,Slate,true);
+            y+=body+38;
+        }
+    }
 
+    GUIStyle guideBody;
+    float GuideBodyHeight(float width,string text)
+    {
+        guideBody??=new GUIStyle(GUI.skin.label){font=CampusWorld.Typeface,fontSize=13,wordWrap=true};
+        return Mathf.Ceil(guideBody.CalcHeight(new GUIContent(text),Mathf.Max(40,width-24)))+4;
+    }
+
+    float GuideHeight(float w)
+    {
+        float height=93;
+        foreach(var note in GuideNotes[guidePage])height+=GuideBodyHeight(w,note.body)+38;
+        return height;
     }
 
     string RoomCode(RoomProgress room)
@@ -535,7 +549,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         var bar=new Rect((Width-width)/2,Height-47,width,43);
         Plate(bar,CampusPalette.Navy,8);
         float bw=bar.width/4;
-        string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Ректорат"};
+        string[] labels={"На улицу","Комнаты","Этажи · "+plan.level,"Ректорат"};
         CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff};
         Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint};
         for(int i=0;i<labels.Length;i++){
@@ -671,7 +685,8 @@ public sealed partial class CampusFloors : MonoBehaviour
         float contentH=Mathf.Ceil(count/(float)cols)*32;
         float h=Mathf.Min(Height*.57f,contentH+39);
         var sheet=new Rect(Width-w-9,Height-h-48,w,h);Plate(sheet,Cream);
-        Label(new Rect(sheet.x+11,sheet.y+4,w-18,23),floors?"Этажи корпуса "+plan.building:"Помещения · этаж "+plan.level,15,true);
+        if(floors && Button(new Rect(sheet.xMax-89,sheet.y+3,84,25),"На улицу")){Exit();return;}
+        Label(new Rect(sheet.x+11,sheet.y+4,w-(floors?103:18),23),floors?"Этажи корпуса "+plan.building:"Помещения · этаж "+plan.level,15,true);
         var view=new Rect(sheet.x+7,sheet.y+31,w-14,h-35);
         float contentW=view.width-(contentH>view.height?18:0);
         scroll=GUI.BeginScrollView(view,scroll,new Rect(0,0,contentW,contentH),false,false);

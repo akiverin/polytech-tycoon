@@ -350,6 +350,7 @@ internal sealed class CampusProjects : MonoBehaviour
                 }
             }
         }
+        state.DispatchDueTrial();
         double due=state.trialReturn;
         bool running=due>0;
         float progress=running?1-Mathf.Clamp01((float)(due-CampusClock.OpenSeconds)/AcademicState.TrialDuration):0;
@@ -504,7 +505,7 @@ internal sealed class CampusProjects : MonoBehaviour
             return;
         }
 
-        CampusUI.Label(new Rect(13,titleY+34,width-26,19),Upgrades[idx][Mathf.Clamp(tier,0,max)],13,CampusPalette.Quiet);
+        CampusUI.Label(new Rect(13,titleY+34,width-26,19),selection==CampusVenue.Circuit && tier==3?"Автозаезды без взноса · 09:00, 13:00, 17:00":Upgrades[idx][Mathf.Clamp(tier,0,max)],13,CampusPalette.Quiet);
         bool unlocked=state.VenueReady(selection);
         string info=unlocked?ProjectEffect(tier):selection==CampusVenue.Circuit?
             "Ур. 4, обученный педагог и оборудование 2/3":"Доступно с уровня 2";
@@ -514,6 +515,15 @@ internal sealed class CampusProjects : MonoBehaviour
             string status=CampusClock.Raining?"В дождь занятий нет":
                 LeisureOutside()?"Открыто для студентов":"Студенты придут на перемене";
             CampusUI.Label(new Rect(13,titleY+73,width-26,17),status,12,CampusPalette.Quiet);
+        }
+        if(selection==CampusVenue.Circuit && tier==3){
+            bool owned=state.circuitDispatchBought;
+            bool available=owned || state.CanAfford(AcademicState.DispatchPrice);
+            string label=owned?(state.AutomaticTrials?"Приостановить автозаезды":"Возобновить автозаезды"):
+                "Автозаезды · "+Cash(AcademicState.DispatchPrice);
+            if(CampusUI.Button(new Rect(9,height-38,width-18,32),label,available?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
+                available && state.ConfigureDispatch())CampusSound.Play(owned?"tap":"upgrade");
+            return;
         }
         int cost=state.VenueCost(selection);
         bool buy=unlocked && cost>0 && state.CanAfford(cost) && (selection!=CampusVenue.Circuit || state.trialReturn<=0);
@@ -536,8 +546,9 @@ internal sealed class CampusProjects : MonoBehaviour
     {
         string run=state.trialReturn>0?"Идёт заезд  ·  "+Mathf.CeilToInt((float)(state.trialReturn-CampusClock.OpenSeconds))+" с":
             state.TodayTrials>=state.TrialLimit?"Лимит на сегодня исчерпан":
+            state.AutomaticTrials?"Авто · следующий старт с "+(9+state.TodayTrials*4)+":00":
             !state.CanRunTrial?"Заезды с 08:36 до 21:00":"Заезд −45 000 ₽  ·  Контракт +"+Cash(state.TrialAward);
-        bool ready=state.CanRunTrial && state.CanAfford(45000);
+        bool ready=!state.AutomaticTrials && state.CanRunTrial && state.CanAfford(45000);
         if(CampusUI.Button(rect,run,ready?CampusPalette.Teal:CampusUI.Soft,
             ready?CampusPalette.Paper:CampusPalette.Quiet,12)&&ready&&state.StartTrial())CampusSound.Play("bell");
     }

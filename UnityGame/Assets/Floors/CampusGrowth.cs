@@ -6,6 +6,27 @@ internal sealed partial class AcademicState
     public int courtLevel, fishingLevel;
     public int transitDay, transitArrived, transitDeparted, trialDay, trialsToday;
     public double trialReturn;
+    public bool circuitDispatchBought, circuitDispatchPaused;
+    internal const int DispatchPrice=8400000;
+    internal bool AutomaticTrials=>engineeringLevel>=3 && circuitDispatchBought && !circuitDispatchPaused;
+
+    internal bool ConfigureDispatch()
+    {
+        if(engineeringLevel<3)return false;
+        if(circuitDispatchBought)circuitDispatchPaused=!circuitDispatchPaused;
+        else{
+            if(!Spend(CashLine.Construction,DispatchPrice))return false;
+            circuitDispatchBought=true;
+        }
+        Save();
+        return true;
+    }
+
+    internal void DispatchDueTrial()
+    {
+        // Spread the three contracts across the day; a manual start uses the same quota.
+        if(AutomaticTrials && CanRunTrial && CampusClock.Hour>=9+TodayTrials*4)StartTrial();
+    }
 
     internal const int ParkUnlock=2, EngineeringUnlock=4;
     internal int ParkCost=>parkLevel switch {0=>260000,1=>480000,2=>850000,_=>-1};
@@ -55,7 +76,7 @@ internal sealed partial class AcademicState
         CampusClock.Hour>=8.6f && CampusClock.Hour<21f;
     internal bool StartTrial()
     {
-        if(!CanRunTrial || !Spend(CashLine.Operations,45000))return false;
+        if(!CanRunTrial || (!AutomaticTrials && !Spend(CashLine.Operations,45000)))return false;
         trialsToday=TodayTrials;
         trialDay=CampusClock.DayIndex;trialReturn=CampusClock.OpenSeconds+TrialDuration;
         Save();return true;
