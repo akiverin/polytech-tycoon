@@ -13,7 +13,7 @@ internal sealed class CampusProjects : MonoBehaviour
     static readonly Color32[] Accents={CampusPalette.Mint,CampusPalette.Peach,new Color32(137,214,255,255),CampusPalette.Violet,CampusPalette.Sun};
     static readonly CampusIcon[] Icons={CampusIcon.Tree,CampusIcon.Ball,CampusIcon.Fish,CampusIcon.Sail,CampusIcon.RaceCar};
     static readonly string[][] Upgrades={
-        new[]{"Дорожки и первые скамейки","Читальная беседка и места для отдыха","Клумбы и новые посетители","В парке открыты все зоны отдыха"},
+        new[]{"Входная арка и первые скамейки","Читальная беседка и места для отдыха","Клумбы и новые посетители","В парке открыты все зоны отдыха"},
         new[]{"Разметка, покрытие и ворота","Тренажёры и тренировочный инвентарь","Трибуна, табло и освещение","Площадка готова к соревнованиям"},
         new[]{"Деревянный причал и места для рыбалки","Домик с прокатом снастей","Навес и дополнительные места","Клуб полностью обустроен"},
         new[]{"Понтон и первая яхта","Прокат и усиленная команда","Регаты и новые возможности флота","Вложение в автоматический спуск","Автоматический спуск работает"},
@@ -83,14 +83,19 @@ internal sealed class CampusProjects : MonoBehaviour
         const string steel="596763",timber="A17B5B",paper="DCC09A";
         string[] leaf={"..XX.",".XXX.","XXXXX","..X..","..X.."};
         string[] wrench={"...X.","..XX.","..XX.",".XXX.","XX..."};
-        for(int i=-2;i<=2;i++){
-            float x=i*.49f;
-            lot.Box(x,.36f,.25f,.044f,.53f,.125f,steel);
-            lot.Box(x,.58f,.25f,.091f,.035f,.138f,"7D8B7D");
+        if(engineering){
+            for(int i=-2;i<=2;i++){
+                float x=i*.49f;
+                lot.Box(x,.36f,.25f,.044f,.53f,.125f,steel);
+                lot.Box(x,.58f,.25f,.091f,.035f,.138f,"7D8B7D");
+            }
+            lot.Box(0,.34f,.25f,2.13f,.106f,.087f,"B77559");
+            lot.Box(0,.47f,.25f,2.13f,.074f,.093f,paper);
+        }else{
+            // The project notice sits on the lawn beside the flared entrance.
+            lot.Place(new Vector3(2.0f,CampusBenches.Lawn,-4.18f),Quaternion.Euler(0,-16,0));
         }
-        lot.Box(0,.34f,.25f,2.13f,.106f,.087f,engineering?"B77559":timber);
-        lot.Box(0,.47f,.25f,2.13f,.074f,.093f,paper);
-        lot.Box(0,.50f,-.21f,.075f,.81f,.104f,steel);
+        lot.Box(0,.50f,-.21f,.075f,.81f,.104f,engineering?steel:timber);
         lot.Box(0,.093f,-.21f,.22f,.13f,.24f,"8B9380");
         Sign(lot,0,.92f,-.21f,engineering?wrench:leaf,engineering?"674F48":"486861",paper);
         return lot.Build(transform,engineering?"Участок будущего полигона":"Участок прогулочного парка",ink,origin);
@@ -100,11 +105,7 @@ internal sealed class CampusProjects : MonoBehaviour
     {
         closedPark=ProjectSite(Park,false);
         var clearing=new CampusPropMesh();
-        Ring(clearing,3.55f,3.25f,.62f,.108f,"A18D73","B79774");
-        Ring(clearing,3.55f,3.25f,.52f,.121f,"C8AD83","DBC298");
         foreach(float side in new[]{-1f,1f}){
-            float margin=side*.50f;
-            Ring(clearing,3.55f+margin,3.25f+margin,.038f,.134f,"B5A285","E7D0A7");
             clearing.Place(new Vector3(side*4.64f,CampusBenches.Lawn,0),Quaternion.Euler(0,side*-90,0));
             CampusBenches.Append(clearing,0,0,0);
             clearing.Place(Vector3.zero,Quaternion.identity);
@@ -361,7 +362,7 @@ internal sealed class CampusProjects : MonoBehaviour
     internal void Open()=>Open(selection);
 
     static readonly Bounds[] VenuePlots={
-        new(Park+Vector3.up*1.1f,new Vector3(8.7f,2.4f,8.7f)),
+        new(Park+new Vector3(0,1.1f,-.27f),new Vector3(9.8f,2.4f,9.3f)),
         new(CampusRecreation.Court+Vector3.up*1.1f,new Vector3(10.9f,2.4f,8.2f)),
         new(CampusRecreation.Fishing+new Vector3(.5f,.85f,.55f),new Vector3(7.7f,1.9f,5.1f)),
         new(new Vector3(6.6f,.60f,-12.1f),new Vector3(6.6f,2.1f,9.0f)),

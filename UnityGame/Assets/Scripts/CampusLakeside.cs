@@ -28,15 +28,20 @@ internal static class CampusLakeside
     static readonly Vector3[] UpperEast=Curve(SharedEast[^1],P(13.82f,17.1f),P(13.62f,21.88f),P(12.30f,22.07f),P(6.1f,22.40f));
     internal static readonly Vector3[] NorthGate=Curve(UpperEast[^1],P(6.1f,23.5f),P(6.1f,24.40f));
 
-    static readonly Vector3[] EastPark=Curve(EastGate[^1],P(17.85f,14.4f),P(17.91f,21.30f),P(18.86f,26.8f),
-        P(20.20f,28.94f),P(23f,30.70f));
+    const float ParkHalfWidth=1.04f, ParkMouthZ=-4.8f;
+    const float ParkRadiusX=4.17f, ParkRadiusZ=3.87f;
+    static Vector3 ParkMouth=>P(CampusProjects.Park.x,CampusProjects.Park.z+ParkMouthZ);
+    static readonly Vector3[] EastPark=Join(Curve(EastGate[^1],P(17.85f,14.4f),P(17.91f,21.30f)),
+        Bezier(P(17.91f,21.30f),P(17.95f,25.4f),ParkMouth-Vector3.forward*3.1f,ParkMouth));
     static readonly Vector3[] Engineering=Curve(EastGate[^1],P(19.5f,11.87f),P(22.64f,12.42f),P(24.23f,13.43f));
     static readonly Vector3[] FishFork=Curve(P(20.6f,-3.59f),P(22.46f,-4.31f),P(23.04f,-5.55f));
     static readonly Vector3[] WestGarden=Curve(P(-13f,-4.70f),P(-13.65f,-1.65f),
-        P(-13.4f,5.25f),P(-12.2f,11.1f),P(-12.6f,16.75f),P(-12.62f,22.54f),P(-10.7f,26.56f),P(-7.3f,28.8f),P(1.7f,29.21f));
+        P(-13.4f,5.25f),P(-12.2f,11.1f),P(-13.08f,16.75f),P(-13.55f,20.80f));
     static readonly Vector3[] GardenBridge=Curve(P(-12.56f,9.47f),P(-9.8f,9.62f),P(-4.3f,9.72f),P(-.28f,9.63f),
         P(6.08f,8.94f),P(10.03f,8.58f),P(13.75f,9.25f));
-    static readonly Vector3[] CourtLoop=Curve(NorthGate[^1],P(1.0f,24.6f),P(-5.38f,25.55f),P(-10.7f,26.56f));
+    const float RearEntryZ=26.80f;
+    static readonly Vector3[] CourtLoop=Bezier(P(CampusStreet.SidewalkEdgeX(RearEntryZ),RearEntryZ),
+        P(-6.74f,26.02f),P(-.12f,24.4f),NorthGate[^1],denseStart:true);
     static readonly Vector3[] EastFromTerrace=Join(Part(ShoreEast,P(12.9f,-3.86f)),SharedEast);
 
     internal static readonly Vector3[] ToPark=Join(EastFromTerrace,EastGate,EastPark);
@@ -53,6 +58,22 @@ internal static class CampusLakeside
     internal static readonly Vector3[] LampPositions={
         new(-18f,-.01f,-5.12f),new(-10f,-.01f,-3.72f),new(-3f,-.01f,-6.92f),new(6f,-.01f,-6.37f),new(14f,-.01f,-5.52f)
     };
+
+    static Vector3 Cubic(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float t)
+    {
+        float u=1-t;
+        return u*u*u*a+3*u*u*t*b+3*u*t*t*c+t*t*t*d;
+    }
+
+    static Vector3[] Bezier(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool denseStart=false)
+    {
+        var path=new Vector3[33];
+        for(int i=0;i<path.Length;i++){
+            float t=i/(float)(path.Length-1);
+            path[i]=Cubic(a,b,c,d,denseStart?t*t:t);
+        }
+        return path;
+    }
 
     static Vector3[] Curve(params Vector3[] points)
     {
@@ -134,6 +155,16 @@ internal static class CampusLakeside
     {
         // Leave the cycle lanes and the Yacht Club terrace clear of trunks and shrubs.
         if(point.x>4.5f && point.x<9.0f && point.z< -5.7f && point.z> -9.0f)return false;
+        // Keep the new mouths clear even where they flare beyond the ordinary path width.
+        float roadside=point.x-CampusStreet.SidewalkEdgeX(point.z);
+        if(roadside> -2.35f-margin && roadside<margin)return false;
+        if(Mathf.Abs(point.z-RearEntryZ)<2.6f+margin && roadside>=0 && roadside<2f+margin)return false;
+        if(point.x<BankSeamX && roadside>=0 && Mathf.Abs(point.z-BankWaterEdge(point.x)-.45f)<1f+margin)return false;
+        var park=point-CampusProjects.Park;
+        // Leave the shrub crowns clear of the outside curve as well as their stems.
+        float ellipseX=park.x/(ParkRadiusX+margin+.35f),ellipseZ=park.z/(ParkRadiusZ+margin+.35f);
+        if(ellipseX*ellipseX+ellipseZ*ellipseZ<=1)return false;
+        if(Mathf.Abs(park.x)<2.16f+margin && park.z<0 && park.z>ParkMouthZ-margin)return false;
         Vector2 at=Flat(point);
         for(int route=0;route<GroundPaths.Length;route++){
             var path=GroundPaths[route];
@@ -166,62 +197,164 @@ internal static class CampusLakeside
     {
         if(texture!=14)return triangles;
         var remaining=new List<int>(triangles.Length);
-        // Original paths were overlapping boxes. Their caps and sides share this height
-        // interval; the stone shore, beach, and the circular park plaza stay in place.
+        // Retire the exported paths, the park ring and only the west end of the bank paving.
         bool PathVertex(int i)=>Mathf.Abs(Mathf.Abs(vertices[i].y)-.0375f)<.001f;
         for(int i=0;i<triangles.Length;i+=3){
             int a=triangles[i],b=triangles[i+1],c=triangles[i+2];
             if(PathVertex(a) && PathVertex(b) && PathVertex(c))continue;
+            if(Mathf.Abs(vertices[a].y-.066f)<.0001f)continue;
+            if(Mathf.Abs(vertices[a].y+.07f)<.0001f && Mathf.Max(vertices[a].x,Mathf.Max(vertices[b].x,vertices[c].x))<=BankSeamX)continue;
             remaining.Add(a);remaining.Add(b);remaining.Add(c);
         }
         return remaining.ToArray();
     }
 
-    internal static void Build(Transform parent,Shader shader)
+    const float BankSeamX=-11f;
+    static float BankWaterEdge(float x)=>-8.3f+.10f*x-.45f*Mathf.Sin(x*.13f)+.03f;
+
+    static float Flare(float distance,float radius)
     {
-        var vertices=new List<Vector3>();
-        var uvs=new List<Vector2>();
-        var paint=new List<Color32>();
-        var triangles=new List<int>();
-        void Face(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color32 hue){
+        // The circular return meets the sidewalk tangentially and narrows into the trail.
+        float t=Mathf.Clamp01(1-distance/radius);
+        return radius*(1-Mathf.Sqrt(1-t*t));
+    }
+
+    sealed class Paving
+    {
+        readonly List<Vector3> vertices=new();
+        readonly List<Vector2> uvs=new();
+        readonly List<Color32> colors=new();
+        readonly List<int> triangles=new();
+        static readonly Color32 Stone=new(255,255,255,255),Edge=new(207,195,172,255);
+
+        void Vertex(Vector3 p,Color32 color)
+        {
+            vertices.Add(p);uvs.Add(Flat(p)*.25f);colors.Add(color);
+        }
+
+        internal void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool edge=false)
+        {
             int first=vertices.Count;
-            foreach(var point in new[]{a,b,c,d}){
-                vertices.Add(point);uvs.Add(Flat(point)*.32f);paint.Add(hue);
-            }
+            Color32 color=edge?Edge:Stone;
+            Vertex(a,color);Vertex(b,color);Vertex(c,color);Vertex(d,color);
             triangles.Add(first);triangles.Add(first+1);triangles.Add(first+2);
             triangles.Add(first);triangles.Add(first+2);triangles.Add(first+3);
         }
+
+        internal void Strip(Vector3 left,Vector3 right,Vector3 nextLeft,Vector3 nextRight)
+        {
+            Quad(left,nextLeft,nextRight,right);
+            var down=Vector3.down*.26f;
+            Quad(left,left+down,nextLeft+down,nextLeft,true);
+            Quad(right,nextRight,nextRight+down,right+down,true);
+        }
+
+        internal void Install(Transform parent,string name,Material material)
+        {
+            var mesh=new Mesh{name=name};
+            mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uvs);mesh.SetTriangles(triangles,0);
+            mesh.UploadMeshData(true);
+            var obj=new GameObject(name){layer=8};
+            obj.transform.SetParent(parent,false);
+            obj.AddComponent<MeshFilter>().sharedMesh=mesh;
+            obj.AddComponent<MeshRenderer>().sharedMaterial=material;
+        }
+    }
+
+    static Material StoneMaterial(Shader shader)
+    {
+        var material=new Material(shader){mainTexture=Resources.Load<Texture2D>("CampusModel/surface14")};
+        material.EnableKeyword("CAMPUS_PAVING");
+        return material;
+    }
+
+    static Vector3 MeetSidewalk(Vector3 p)
+    {
+        float edge=CampusStreet.SidewalkEdgeX(p.z),distance=p.x-edge;
+        // Collapse the concealed part of the strip exactly onto the landward edge.
+        p.x=Mathf.Max(p.x,edge);
+        p.y=Mathf.SmoothStep(CampusStreet.SidewalkY,p.y,Mathf.Clamp01(distance/1.35f));
+        return p;
+    }
+
+    static void BankJunction(Paving paving)
+    {
+        Vector3 Point(float t,bool land){
+            // Solve the intersection of each bank contour with the diagonal sidewalk.
+            float start=-17f;
+            float lip=land?.82f:0,rounding=land?1.42f:.38f;
+            for(int i=0;i<4;i++)start=CampusStreet.SidewalkEdgeX(BankWaterEdge(start)+lip+(land?rounding:-rounding));
+            float x=Mathf.Lerp(start,BankSeamX,t);
+            float z=BankWaterEdge(x)+lip+(land?1:-1)*Flare(x-start,rounding);
+            return new Vector3(x,Mathf.SmoothStep(CampusStreet.SidewalkY,-.07f,t),z);
+        }
+        Vector3 land=Point(0,true),water=Point(0,false);
+        for(int i=1;i<=32;i++){
+            // Denser samples at the fillet where its tangent is nearly vertical.
+            float t=i/32f;t*=t;
+            var a=Point(t,true);var b=Point(t,false);
+            paving.Strip(land,water,a,b);land=a;water=b;
+        }
+    }
+
+    internal static void Build(Transform parent,Shader shader)
+    {
+        var paving=new Paving();
         for(int route=0;route<GroundPaths.Length;route++){
             var path=GroundPaths[route];
-            var left=new Vector3[path.Length];var right=new Vector3[path.Length];
+            Vector3 left=default,right=default;
             for(int i=0;i<path.Length;i++){
                 Vector3 p=path[i];
                 Vector3 direction=path[Mathf.Min(path.Length-1,i+1)]-path[Mathf.Max(0,i-1)];
                 var normal=new Vector3(-direction.z,0,direction.x).normalized;
-                float lift=route==1?0:route*.00075f;
-                p.y+=lift;
-                left[i]=p+normal*HalfWidth(route);right[i]=p-normal*HalfWidth(route);
-            }
-            var edge=new Color32(215,204,182,255);
-            for(int i=1;i<path.Length;i++){
-                var a=left[i-1];var b=left[i];var c=right[i];var d=right[i-1];
-                Face(a,b,c,d,new Color32(255,255,255,255));
-                const float skirt=.26f;
-                Face(a,a-Vector3.up*skirt,b-Vector3.up*skirt,b,edge);
-                Face(c,c-Vector3.up*skirt,d-Vector3.up*skirt,d,edge);
+                if(path==EastPark && i==path.Length-1)normal=Vector3.left;
+                if(path==CourtLoop && i==0)normal=new Vector3(CampusTraffic.Slope,0,1).normalized;
+                p.y+=route==1?0:route*.00075f;
+                float width=HalfWidth(route);
+                if(path==CourtLoop)width+=Flare(Vector2.Distance(Flat(p),Flat(path[0])),1.45f);
+                var a=p+normal*width;var b=p-normal*width;
+                if(path==CourtLoop || path==WestGarden || path==CrosswalkBranch || path==Shore){
+                    a=MeetSidewalk(a);b=MeetSidewalk(b);
+                }
+                if(i>0)paving.Strip(left,right,a,b);
+                left=a;right=b;
             }
         }
-        var mesh=new Mesh{name="Плавные дорожки кампуса"};
-        mesh.SetVertices(vertices);mesh.SetColors(paint);mesh.SetUVs(0,uvs);mesh.SetTriangles(triangles,0);
-        mesh.UploadMeshData(true);
-        var pavement=new GameObject(mesh.name){layer=8};
-        pavement.transform.SetParent(parent,false);
-        pavement.AddComponent<MeshFilter>().sharedMesh=mesh;
-        var paving=new Material(shader){
-            mainTexture=Resources.Load<Texture2D>("CampusModel/surface14")
-        };
-        paving.EnableKeyword("CAMPUS_PAVING");
-        pavement.AddComponent<MeshRenderer>().sharedMaterial=paving;
+        BankJunction(paving);
+        ParkJunction(paving);
+        paving.Install(parent,"Плавные дорожки кампуса",StoneMaterial(shader));
         CampusPondScenery.Build(parent,shader);
+    }
+
+    static void ParkJunction(Paving loop)
+    {
+        Vector3 mouth=ParkMouth;
+        mouth.y+=System.Array.IndexOf(GroundPaths,EastPark)*.00075f;
+        Vector3 center=new(CampusProjects.Park.x,mouth.y,CampusProjects.Park.z);
+        const int steps=96, throat=3, join=10;
+        const float rx=ParkRadiusX,rz=ParkRadiusZ;
+        Vector3 Outside(int i){
+            float angle=i*2*Mathf.PI/steps;
+            var oval=center+new Vector3(rx*Mathf.Sin(angle),0,-rz*Mathf.Cos(angle));
+            int k=Mathf.Abs(i);
+            if(k>=join)return oval;
+            float side=Mathf.Sign(i);
+            if(k<=throat)return mouth+Vector3.right*(i*ParkHalfWidth/throat);
+            float a=join*2*Mathf.PI/steps;
+            var target=center+new Vector3(side*rx*Mathf.Sin(a),0,-rz*Mathf.Cos(a));
+            var tangent=new Vector3(side*rx*Mathf.Cos(a),0,rz*Mathf.Sin(a)).normalized;
+            var start=mouth+Vector3.right*(side*ParkHalfWidth);
+            return Cubic(start,start+Vector3.forward*.78f,target-tangent*.76f,target,(k-throat)/(float)(join-throat));
+        }
+        Vector3 Inner(int i){
+            float a=i*2*Mathf.PI/steps;
+            return center+new Vector3(2.93f*Mathf.Sin(a),0,-2.63f*Mathf.Cos(a));
+        }
+        for(int i=-steps/2;i<steps/2;i++){
+            var a=Outside(i);var b=Outside(i+1);var c=Inner(i+1);var d=Inner(i);
+            loop.Quad(a,b,c,d);
+            if(i< -throat || i>=throat)loop.Quad(a,a+Vector3.down*.26f,b+Vector3.down*.26f,b,true);
+            loop.Quad(c,c+Vector3.down*.26f,d+Vector3.down*.26f,d,true);
+        }
     }
 }
