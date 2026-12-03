@@ -43,6 +43,7 @@ public static class CampusGround
                 colors[i]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
             }
             var triangles=new int[indices];for(int i=0;i<indices;i++) triangles[i]=reader.ReadInt32();
+            triangles=CampusRoofs.RemoveExportedUnits(tex,pos,triangles);
             CampusArchitecture.RaiseMainBuilding(tex,pos);
             var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             triangles=CampusTravelArt.RemoveBakedCycles(tex,pos,colors,triangles);

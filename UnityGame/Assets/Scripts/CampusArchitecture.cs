@@ -321,18 +321,7 @@ internal static class CampusArchitecture
                     ribs.Box(pos,.45f+clamp*1.01f,.075f,.082f,.044f,.054f,"AF9985");
             }
         }
-        ribs.Place(Vector3.zero,Quaternion.identity);
-        ribs.Box(-.65f,roofY,20,20.98f,.10f,4.16f,"777B74");
-        ribs.Box(-.65f,roofY,14.565f,3.98f,.10f,6.71f,"777B74");
-        for(int i=0;i<10;i++)
-            ribs.Box(-10.10f+i*2.1f,roofY+.055f,20,.022f,.012f,4.13f,"656D67");
-        for(int i=0;i<3;i++){
-            float x=-7.65f+i*6.28f;
-            ribs.Box(x,4.566f,20.31f,1.16f,.245f,.68f,"A5A496");
-            ribs.Box(x,4.701f,20.31f,1.20f,.06f,.72f,"BCB8A7");
-            for(int vent=0;vent<7;vent++)
-                ribs.Box(x-.45f+vent*.15f,4.736f,20.31f,.043f,.018f,.48f,"686F68");
-        }
+        CampusRoofs.Build(parent,opaque,roofY+.05f);
         var shell=new Mesh{name="Кирпичные стены учебного корпуса"};
         shell.SetVertices(points);shell.SetUVs(0,uv);shell.SetColors(colors);shell.SetTriangles(triangles,0);
         var walls=new GameObject(shell.name);
