@@ -9,6 +9,19 @@ float4 _CampusLights;
 float4 _CampusSunColor;
 sampler2D _CampusWindowCircuits;
 
+// Falling rain, standing water, morning mist and the diffuse light of a distant storm.
+float4 _CampusWeather;
+half3 CampusMorningVeil(half3 ink,float3 world)
+{
+    if(_CampusWeather.z<=0)return ink;
+    float shoreWeight=1-smoothstep(3,38,abs(world.z+12));
+    float stream=sin(world.z*.31+world.x*.13+_Time.y*.075)+sin(world.x*.21-world.z*.18-_Time.y*.051)*.62;
+    float ribbon=smoothstep(-1.3,1.05,stream);
+    float low=1-smoothstep(.22,3.8+ribbon*1.6,world.y);
+    half density=_CampusWeather.z*low*(.035+shoreWeight*.105+ribbon*.092);
+    return lerp(ink,half3(.76,.80,.78),density);
+}
+
 half3 CampusGrade(half3 baseColor,half indoors)
 {
     half3 roomAmbient=lerp(half3(1.015,.989,.96),half3(.81,.85,.96),_CampusLights.y*.55);

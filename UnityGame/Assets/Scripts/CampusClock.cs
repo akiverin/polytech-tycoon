@@ -35,11 +35,13 @@ public sealed class CampusClock : MonoBehaviour
     float dawnUntil;
     bool restoringNight,speedValidated;
     CampusWorld world;
+    CampusStorm storm;
     CampusOptions options;
     void Awake()
     {
         world=GetComponent<CampusWorld>();
         options=GetComponent<CampusOptions>();
+        storm=new CampusStorm(transform);
         speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,3);
         Time.timeScale=speed;
         if(PlayerPrefs.HasKey(SaveKey))calendar=PlayerPrefs.GetFloat(SaveKey);
@@ -93,6 +95,9 @@ public sealed class CampusClock : MonoBehaviour
         float blueHour=Ramp(17.82f,18.96f,hour)*(1-Ramp(19.14f,21.5f,hour));
         var weather=LightWeather();
         float cloud=weather.x,wet=weather.y;
+        float flash=world && world.Cam?storm.Tick(wet,world.Cam):0;
+        float mist=(1-Ramp(8.12f,9,hour))*(.78f+.22f*Ramp(8,8.12f,hour));
+        Shader.SetGlobalVector("_CampusWeather",new Vector4(wet,SurfaceWater(),mist,flash));
         float gold=Mathf.Max(sunrise*.85f,sunset)*(1-cloud*.55f);
         float lamps=Mathf.Max(1-Ramp(8.03f,8.80f,hour),Ramp(16.55f,18.38f,hour));
         float windowLight=Ramp(16.86f,18.84f,hour);
@@ -106,6 +111,7 @@ public sealed class CampusClock : MonoBehaviour
         night=Color.Lerp(night,new Color(.57f,.55f,.79f),sunrise*.62f);
         night=Color.Lerp(night,new Color(.72f,.52f,.61f),sunset*(.64f-cloud*.27f));
         Color tint=Color.Lerp(night,daylight,Sunlight);
+        tint+=new Color(.14f,.155f,.195f,0)*flash;
         Color incoming=Color.Lerp(new Color(1,.96f,.80f),
             Color.Lerp(new Color(1,.58f,.39f),new Color(1,.65f,.24f),sunset),gold*.88f);
         incoming=Color.Lerp(incoming,new Color(.55f,.78f,1),cloud*(.76f-.45f*gold));
@@ -125,6 +131,7 @@ public sealed class CampusClock : MonoBehaviour
             Color sky=Color.Lerp(new Color32(39,51,86,255),new Color32(175,184,143,255),Sunlight);
             sky=Color.Lerp(sky,new Color32(151,133,141,255),sunrise*.31f);
             sky=Color.Lerp(sky,new Color32(193,149,116,255),sunset*.39f);
+            sky=Color.Lerp(sky,new Color(.72f,.78f,.77f),mist*.17f+flash*.18f);
             world.Cam.backgroundColor=outside?sky:
                 Color.Lerp(new Color32(118,126,150,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
         }
@@ -141,6 +148,16 @@ public sealed class CampusClock : MonoBehaviour
         return Vector2.Lerp(Tone(previous),Tone(Sky),blend);
     }
 
+    static float SurfaceWater()
+    {
+        const double period=4*SecondsPerHour;
+        double withinDay=calendar%SecondsPerDay;
+        bool previousRain=withinDay>=period && RainAt(calendar-withinDay%period-1);
+        float hours=(float)((withinDay%period)/SecondsPerHour);
+        return Raining?Ramp(0,.45f,hours):previousRain?1-Ramp(0,1.35f,hours):0;
+    }
+
+    void OnDestroy()=>storm?.Dispose();
     internal static float ShadowStrength {get;private set;}
     void OnApplicationPause(bool paused){if(paused)Store();}
     void OnApplicationQuit()=>Store();
@@ -155,15 +172,6 @@ public sealed class CampusClock : MonoBehaviour
         if(!floors || CampusOptions.Blocked || CampusStudentCards.Opened)return;
         float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float width=Screen.width/s;
-        if(Raining && !floors.IsInside && Event.current.type==EventType.Repaint){
-            var depth=GUI.depth;GUI.depth=200;var height=Screen.height/s;
-            for(int i=0;i<55;i++){
-                float y=Mathf.Repeat(i*53.7f+Time.unscaledTime*(180+i%5*11),height);
-                float x=Mathf.Repeat(i*79.3f+y*.13f,width);
-                GUI.DrawTexture(new Rect(x,y,1,5),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,new Color(.72f,.87f,.95f,.48f),0,0);
-            }
-            GUI.depth=depth;
-        }
         if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && (!CampusProjects.Blocked || CampusProjects.ShowHud) && !CampusTransitPanel.Blocked)
             Draw(width,floors.UniversityLevel>=TripleSpeedLevel);
         if(dawnUntil>Time.unscaledTime){

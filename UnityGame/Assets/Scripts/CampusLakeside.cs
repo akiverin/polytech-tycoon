@@ -147,7 +147,7 @@ internal static class CampusLakeside
                 if((at-(a+travel*t)).sqrMagnitude<span*span)return false;
             }
         }
-        return CampusBenches.IsPlantClear(point,margin);
+        return true;
     }
 
     internal static void ShiftPathPlanters(int texture,Vector3[] points)
@@ -217,9 +217,11 @@ internal static class CampusLakeside
         var pavement=new GameObject(mesh.name){layer=8};
         pavement.transform.SetParent(parent,false);
         pavement.AddComponent<MeshFilter>().sharedMesh=mesh;
-        pavement.AddComponent<MeshRenderer>().sharedMaterial=new Material(shader){
+        var paving=new Material(shader){
             mainTexture=Resources.Load<Texture2D>("CampusModel/surface14")
         };
+        paving.EnableKeyword("CAMPUS_PAVING");
+        pavement.AddComponent<MeshRenderer>().sharedMaterial=paving;
         CampusPondScenery.Build(parent,shader);
     }
 }

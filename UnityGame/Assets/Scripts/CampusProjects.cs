@@ -105,10 +105,8 @@ internal sealed class CampusProjects : MonoBehaviour
         foreach(float side in new[]{-1f,1f}){
             float margin=side*.50f;
             Ring(clearing,3.55f+margin,3.25f+margin,.038f,.134f,"B5A285","E7D0A7");
-            clearing.Place(new Vector3(side*4.74f,0,.64f),Quaternion.Euler(0,side*-88,0));
-            clearing.Box(0,.082f,.16f,2.16f,.18f,1.14f,"B5A68B");
-            clearing.Box(0,.174f,.16f,2.12f,.023f,1.10f,"C8B99D");
-            CampusBenches.Append(clearing,0,.182f,0);
+            clearing.Place(new Vector3(side*4.64f,CampusBenches.Lawn,0),Quaternion.Euler(0,side*-90,0));
+            CampusBenches.Append(clearing,0,0,0);
             clearing.Place(Vector3.zero,Quaternion.identity);
             clearing.Box(side*1.21f,.54f,-2.61f,.28f,.91f,.28f,"858271");
             clearing.Box(side*1.21f,1.32f,-2.61f,.124f,2.45f,.156f,"425955");
@@ -155,7 +153,9 @@ internal sealed class CampusProjects : MonoBehaviour
             float x=-1.22f+i*.40f;
             pavilion.Box(x,1.38f,1.14f,.073f,1.82f,.071f,"688079");
         }
-        CampusBenches.Append(pavilion,0,.29f,-.21f);
+        pavilion.Place(new Vector3(0,.298f,.22f),Quaternion.Euler(0,180,0));
+        CampusBenches.Append(pavilion,0,0,0);
+        pavilion.Place(Vector3.zero,Quaternion.identity);
         for(int side=-1;side<=1;side+=2){
             pavilion.Box(side*1.15f,.49f,.78f,.36f,.42f,.42f,"57726B");
             pavilion.Box(side*1.15f,.70f,.78f,.40f,.051f,.47f,"8D9A83");

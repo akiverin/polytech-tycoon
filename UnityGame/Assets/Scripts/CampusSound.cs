@@ -31,17 +31,17 @@ public sealed class CampusSound : MonoBehaviour
         music=gameObject.AddComponent<AudioSource>();
         effects=gameObject.AddComponent<AudioSource>();
         music.playOnAwake=effects.playOnAwake=false;
-        foreach(var cue in new[]{"tap","bell","elevator","buy","door","upgrade"})
+        foreach(var cue in new[]{"tap","bell","elevator","buy","door","upgrade","thunder"})
             cues[cue]=Resources.Load<AudioClip>("Sound/"+cue);
     }
 
     public static void SetLocation(bool inside)=>indoors=inside;
 
-    public static void Play(string cue)
+    public static void Play(string cue,float gain=1)
     {
         if(!instance || !instance.cues.TryGetValue(cue,out var clip) || !clip)return;
         instance.effects.volume=CampusOptions.Master*CampusOptions.Effects;
-        instance.effects.PlayOneShot(clip);
+        instance.effects.PlayOneShot(clip,gain);
     }
 
     internal static void PauseOrResume()

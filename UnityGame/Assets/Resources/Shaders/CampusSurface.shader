@@ -5,6 +5,7 @@ Shader "Campus/Pixel Surface" {
     CGPROGRAM
     #pragma vertex vert
     #pragma fragment frag
+    #pragma multi_compile_local __ CAMPUS_PAVING
     #include "UnityCG.cginc"
     #include "CampusLight.cginc"
     struct A {float4 pos:POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
@@ -14,6 +15,34 @@ Shader "Campus/Pixel Surface" {
       V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;
       o.world=mul(unity_ObjectToWorld,v.pos).xyz;return o;
     }
+    #ifdef CAMPUS_PAVING
+    float BasinSeed(float2 cell){
+      float3 h=frac(float3(cell.xyx)*float3(.1031,.1027,.1099));
+      h+=dot(h,h.yzx+27.19);return frac((h.x+h.y)*h.z);
+    }
+    half3 WetPavement(half3 ink,float2 ground){
+      float wet=_CampusWeather.y;
+      if(wet<.003)return ink;
+      float2 p=floor(ground*19)/19;
+      float2 cell=p/float2(3.2,2.4);
+      float seed=BasinSeed(floor(cell));
+      float2 q=frac(cell)-float2(.42+seed*.16,.39+frac(seed*7.7)*.22);
+      float radius=(.32+.25*seed)*(.45+wet*.55);
+      q.y+=.084*sin(q.x*9+seed*3.4);
+      float edge=length(q*float2(1.02+seed*.39,1.63+frac(seed*8.6)*.92));
+      edge+=.052*sin(p.x*4.3+p.y*2)+.053*sin(p.y*5.2-seed*7);
+      float pool=(1-smoothstep(radius-.024,radius+.022,edge))*smoothstep(.41,.70,seed)*wet;
+      float reflection=.5+.5*sin(p.y*6.2+seed*3.1+sin(p.x*1.8)*.6);
+      float rim=1-smoothstep(.008,.045,abs(edge-radius));
+      float splashAge=frac(_Time.y*.86+seed*8);
+      float rippleRadius=length(q*float2(1.22,1.6));
+      float ripple=(1-smoothstep(.009,.029,abs(rippleRadius-splashAge*.33)))*(1-splashAge)*_CampusWeather.x;
+      half3 sky=lerp(half3(.36,.52,.57),half3(.17,.28,.39),_CampusNight);
+      sky+=half3(.17,.12,.068)*_CampusLights.x*step(.79,reflection);
+      sky+=half3(.18,.23,.27)*(reflection*.26+rim*.30+ripple*.80+_CampusWeather.w*.60);
+      return lerp(ink*(1-wet*.074),sky,pool*(.42+.30*reflection));
+    }
+    #endif
     fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
       half3 shaded=CampusGrade(c.rgb,0);
       if(_CampusFacade>3.5){
@@ -51,7 +80,10 @@ Shader "Campus/Pixel Surface" {
         shaded+=hot*source*bounced*.17;
         shaded+=_CampusSunColor.rgb*_CampusAtmosphere.x*glass*(1-step(5,pane))*.09;
       }
-      return fixed4(shaded,c.a);}
+      #ifdef CAMPUS_PAVING
+      shaded=WetPavement(shaded,i.world.xz);
+      #endif
+      return fixed4(CampusMorningVeil(shaded,i.world),c.a);}
     ENDCG
    }
  }

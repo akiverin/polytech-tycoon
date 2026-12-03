@@ -3,6 +3,7 @@ using UnityEngine;
 internal sealed class CampusRecreation
 {
     internal static readonly Vector3 Court=new(6,0,26.8f), Fishing=new(23.8f,0,-6.8f);
+    internal static readonly Vector3 FishingShelter=Fishing+new Vector3(-2.80f,0,.90f);
     readonly Transform[] court=new Transform[3], fishing=new Transform[3];
     readonly Transform[] rods=new Transform[4], floats=new Transform[4];
     readonly CampusProjectVisit[] players=new CampusProjectVisit[6], anglers=new CampusProjectVisit[4];
@@ -122,6 +123,7 @@ internal sealed class CampusRecreation
         court[1]=training.Build(parent,"Тренажёры и инвентарь",ink,Court);
 
         var stand=new CampusPropMesh();
+        CampusBenches.LitterBin(stand,-3.69f,CampusBenches.Lawn,3.53f);
         var floods=new CampusPropMesh();
         for(int row=0;row<3;row++){
             float z=3.0f+row*.43f,h=.17f+row*.24f;
@@ -233,13 +235,13 @@ internal sealed class CampusRecreation
             awning.Box(x,2.21f,0,.232f,.119f,1.48f,i%2==0?"D6B87D":"8D4F46");
             awning.Box(x,2.12f,-.734f,.232f,.21f,.091f,i%2==0?"D6B87D":"8D4F46");
         }
-        awning.Box(0,.34f,.40f,2.60f,.12f,.37f,"C3976C");
-        for(int i=0;i<4;i++)
-            awning.Box(0,.532f+i*.086f,.55f,2.62f,.058f,.088f,i%2==0?"BD946B":"A77B5B");
+        awning.Place(new Vector3(0,CampusBenches.Lawn,.12f),Quaternion.Euler(0,180,0));
+        CampusBenches.Append(awning,0,0,0);
+        awning.Place(Vector3.zero,Quaternion.identity);
         awning.Box(0,2.068f,-.768f,3.35f,.054f,.089f,"D8BE89");
         for(int i=0;i<12;i++)
             awning.Box(-1.41f+i*.256f,1.971f,-.780f,.035f,.071f,.044f,"CDC198");
-        fishing[2]=awning.Build(parent,"Навес для рыболовов",ink,Fishing+new Vector3(-2.35f,0,.52f));
+        fishing[2]=awning.Build(parent,"Навес для рыболовов",ink,FishingShelter);
 
         for(int i=0;i<anglers.Length;i++){
             float x=Platforms[i];

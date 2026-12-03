@@ -5,25 +5,60 @@ using UnityEngine;
 internal static class CampusBenches
 {
     static readonly float[] OldCentres={-8,-1,8,16,-16};
-    static readonly Vector3[] Seats={
-        new(-8.23f,.40f,-3.21f),new(-3.06f,.40f,-7.74f),new(8.17f,.40f,-2.16f),
-        new(18.35f,.40f,-1.47f),new(-13.1f,.40f,-6.61f),
-        new(20.20f,.40f,22.72f),new(20.85f,.40f,26.34f)
+    // The exported lawn is at -0.14. Both steel skids bear directly on that surface.
+    internal const float Lawn=-.14f;
+    const float BinOffset=1.27f;
+    readonly struct Bay
+    {
+        internal readonly Vector3 position;
+        internal readonly Quaternion rotation;
+        internal Bay(Vector3[] path,float x,float z,float side,float setback,float ground=Lawn)
+        {
+            var sample=new Vector3(x,CampusLakeside.SurfaceY,z);
+            float best=float.PositiveInfinity;
+            Vector3 at=sample,inward=Vector3.forward;
+            for(int i=1;i<path.Length;i++){
+                var a=path[i-1];var delta=path[i]-a;
+                float length=delta.sqrMagnitude;
+                if(length<.00001f)continue;
+                var nearest=a+delta*Mathf.Clamp01(Vector3.Dot(sample-a,delta)/length);
+                float distance=(sample-nearest).sqrMagnitude;
+                if(distance>=best)continue;
+                best=distance;at=nearest;
+                inward=Vector3.Cross(Vector3.up,delta).normalized*side;
+            }
+            at-=inward*setback;
+            position=new Vector3(at.x,ground,at.z);
+            rotation=Quaternion.LookRotation(inward,Vector3.up);
+        }
+    }
+
+    static readonly Bay[] Bays={
+        new(CampusLakeside.Shore,-7.65f,-5.27f,1,1.76f),
+        new(CampusLakeside.Shore,4.99f,-4.81f,1,1.76f,CampusArchitecture.ForecourtY),
+        new(CampusLakeside.Shore,9.85f,-4.24f,1,1.76f),
+        new(CampusLakeside.Shore,18.3f,-3.69f,1,1.76f),
+        new(CampusLakeside.Shore,-12.1f,-4.81f,-1,1.69f),
+        new(CampusLakeside.ToPark,18.2f,23.1f,-1,1.56f),
+        new(CampusLakeside.ToPark,18.9f,26.8f,-1,1.56f)
     };
-    static readonly float[] Yaw={174,177,174,181,11,270,300};
-    internal static int Count=>Seats.Length;
-    internal static Vector3 Seat(int i)=>Seats[i];
-    static Quaternion Turn(int i)=>Quaternion.Euler(0,Yaw[i],0);
+    internal static int Count=>Bays.Length;
+    internal static Vector3 Seat(int i)=>Bays[i].position+Vector3.up*.49f;
+    internal static Vector3 Facing(int i)=>Bays[i].rotation*Vector3.forward;
 
     internal static bool IsPlantClear(Vector3 point,float margin)
     {
-        for(int i=0;i<Seats.Length;i++){
-            Vector3 local=Quaternion.Inverse(Turn(i))*(point-Seats[i]);
-            if(Mathf.Abs(local.x)<1.17f+margin && Mathf.Abs(local.z)<.62f+margin)return false;
+        var fishing=point-CampusRecreation.FishingShelter;
+        if(Mathf.Abs(fishing.x)<1.70f+margin && Mathf.Abs(fishing.z)<.77f+margin)return false;
+        Vector3 park=point-CampusProjects.Park;
+        if(Mathf.Abs(park.x)<1.72f+margin && Mathf.Abs(park.z)<1.66f+margin)return false;
+        if(Mathf.Abs(Mathf.Abs(park.x)-4.64f)<.60f+margin && Mathf.Abs(park.z)<1.61f+margin)return false;
+        foreach(var bay in Bays){
+            Vector3 p=Quaternion.Inverse(bay.rotation)*(point-bay.position);
+            if(p.x> -1.02f-margin && p.x<BinOffset+.29f+margin && Mathf.Abs(p.z)<.55f+margin)return false;
         }
         return true;
     }
-    internal static Vector3 Facing(int i)=>Turn(i)*Vector3.forward;
 
     internal static int[] RemoveBakedSeats(int surface,Vector3[] vertices,int[] triangles)
     {
@@ -42,24 +77,37 @@ internal static class CampusBenches
 
     internal static void Build(Transform parent,Shader shader)
     {
-        var ink=new Material(shader);
-        for(int i=0;i<Count;i++){
-            var bench=new CampusPropMesh();
-            bench.Box(0,-.055f,.06f,2.18f,.214f,1.05f,"A39579");
-            bench.Box(0,.061f,.063f,2.15f,.031f,1.025f,"D4C1A1");
-            for(int paver=-1;paver<=1;paver++)
-                bench.Box(paver*.69f,.079f,.482f,.657f,.006f,.096f,"BBAB8A");
-            Append(bench,0,.066f,0);
-            var position=Seat(i);
-            position.y=0;
-            var installed=bench.Build(parent,"Скамейка с реечным сиденьем",ink,position);
-            installed.localRotation=Turn(i);
+        var furniture=new CampusPropMesh();
+        foreach(var bay in Bays){
+            furniture.Place(bay.position,bay.rotation);
+            Append(furniture,0,0,0);
         }
+        var installed=furniture.Build(parent,"Скамейки и урны на набережной и в парке",new Material(shader),Vector3.zero);
+        installed.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
+    }
+
+    internal static void LitterBin(CampusPropMesh mesh,float x,float y,float z)
+    {
+        // Recessed mouth and an overhanging rain hood read at the isometric game scale.
+        mesh.Box(x,y+.051f,z,.286f,.099f,.284f,"36474A");
+        mesh.Box(x,y+.314f,z,.35f,.444f,.33f,"3E5556");
+        for(int i=-1;i<=1;i++){
+            mesh.Box(x+i*.102f,y+.318f,z+.170f,.080f,.38f,.019f,i==0?"B98156":"C59161");
+            mesh.Box(x+i*.102f,y+.318f,z-.170f,.080f,.38f,.019f,"AD7855");
+        }
+        mesh.Box(x,y+.544f,z,.376f,.033f,.352f,"72847D");
+        mesh.Box(x,y+.565f,z,.280f,.011f,.246f,"263D42");
+        foreach(float side in new[]{-.146f,.146f})
+            mesh.Box(x+side,y+.621f,z-.093f,.028f,.154f,.038f,"405B5B");
+        mesh.Box(x,y+.704f,z-.008f,.407f,.056f,.384f,"597270");
+        mesh.Box(x,y+.735f,z+.11f,.368f,.012f,.070f,"8B9C8A");
     }
 
     internal static void Append(CampusPropMesh mesh,float x,float y,float z)
     {
-        const string frame="40535B",edge="65737A",wood="C89869",woodDark="A87554",woodLight="E0AC75";
+        const string frame="354E54",edge="697E7C",wood="C89669",woodDark="AE7958",woodLight="E6BD83";
+        LitterBin(mesh,x+BinOffset,y,z-.05f);
+        mesh.Box(x,y+.303f,z-.165f,1.42f,.075f,.066f,frame);
         foreach(float side in new[]{-.69f,.69f}){
             float leg=x+side;
             mesh.Box(leg,y+.022f,z,.13f,.043f,.60f,"323F48");
@@ -69,12 +117,13 @@ internal static class CampusBenches
             mesh.Box(leg,y+.628f,z+.014f,.10f,.053f,.455f,edge);
             mesh.Box(leg,y+.523f,z+.207f,.071f,.19f,.077f,frame);
             mesh.Box(leg,y+.666f,z-.232f,.072f,.32f,.077f,frame);
-            mesh.Box(leg,y+.675f,z+.208f,.028f,.018f,.06f,"84928D");
+            mesh.Box(leg,y+.658f,z+.015f,.114f,.021f,.411f,"BE915F");
         }
         for(int i=0;i<5;i++){
             float slat=z-.204f+i*.097f;
             mesh.Box(x,y+.446f,slat,1.71f,.083f,.09f,i%2==0?wood:woodDark);
-            mesh.Box(x+.18f*(i%3-1),y+.49f,slat+.019f,.88f,.008f,.016f,woodLight);
+            mesh.Box(x+.18f*(i%3-1),y+.489f,slat+.019f,.88f,.007f,.016f,woodLight);
+            mesh.Box(x-.39f+i*.12f,y+.489f,slat-.019f,.18f,.007f,.012f,"936647");
         }
         for(int i=0;i<3;i++){
             float backY=y+.579f+i*.094f,backZ=z-.193f-.028f*i;

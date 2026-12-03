@@ -28,7 +28,9 @@ internal static class CampusStreet
         var layer=new GameObject(name){layer=8};
         layer.transform.SetParent(parent,false);
         layer.AddComponent<MeshFilter>().sharedMesh=mesh;
-        layer.AddComponent<MeshRenderer>().sharedMaterial=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/"+texture)};
+        var paving=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/"+texture)};
+        paving.EnableKeyword("CAMPUS_PAVING");
+        layer.AddComponent<MeshRenderer>().sharedMaterial=paving;
     }
 
     internal static Signals Build(Transform parent,Material ink,float[] campus,Transform[] stops)
@@ -220,6 +222,7 @@ internal static class CampusStreet
         }
         if(!tram){
             float back=side*.51f;
+            CampusBenches.LitterBin(stop,back-side*.10f,.213f,1.38f);
             for(int i=-1;i<=1;i+=2){
                 stop.Box(back,1.16f,-.78f+i*1.37f,.105f,1.97f,.128f,"466369");
                 stop.Box(-side*.48f,1.16f,-.78f+i*1.37f,.095f,1.97f,.11f,"466369");

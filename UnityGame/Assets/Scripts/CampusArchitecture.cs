@@ -162,9 +162,11 @@ internal static class CampusArchitecture
         panes.Build(parent,"Остекление входа",glazing,Vector3.zero);
     }
 
+    internal const float ForecourtY=.073f;
+
     static void BuildForecourt(Transform parent,Material opaque)
     {
-        const float y=.073f;
+        const float y=ForecourtY;
         var points=new[]{
             new Vector3(-5.65f,y,-.55f),new Vector3(-5.06f,y,.64f),new Vector3(5.54f,y,.98f),
             new Vector3(6.11f,y,.30f),new Vector3(6.10f,y,-3.33f),new Vector3(5.12f,y,-3.96f),
@@ -178,9 +180,11 @@ internal static class CampusArchitecture
         var court=new GameObject(mesh.name);
         court.transform.SetParent(parent,false);
         court.AddComponent<MeshFilter>().sharedMesh=mesh;
-        court.AddComponent<MeshRenderer>().sharedMaterial=new Material(opaque){
+        var paving=new Material(opaque){
             mainTexture=Resources.Load<Texture2D>("CampusModel/surface13")
         };
+        paving.EnableKeyword("CAMPUS_PAVING");
+        court.AddComponent<MeshRenderer>().sharedMaterial=paving;
     }
 
     static void BuildAirConditioners(Transform parent,Material opaque)

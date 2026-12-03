@@ -78,7 +78,9 @@ public static class CampusGround
                 float floor=p.y< -42?-.40f:-.075f;
                 var foot=CampusFence.PlantFoot(p.x,floor,p.y,kind>=8);
                 if(!CampusLakeside.IsVegetationClear(foot,kind>=8?.27f:.39f))continue;
-                int first=anchors.Count;float w=p.h*texture.width/texture.height;
+                float w=p.h*texture.width/texture.height;
+                if(!CampusBenches.IsPlantClear(foot,w*.5f+.14f))continue;
+                int first=anchors.Count;
                 byte tone=(byte)(242+Mathf.Abs(p.x*3.1f+p.y)%14);
                 for(int i=0;i<4;i++){bool right=(i&1)!=0,top=i>=2;
                     anchors.Add(foot);offsets.Add(new Vector2((right?.5f:-.5f)*w,top?p.h:0));

@@ -74,14 +74,14 @@ Shader "Campus/Painted pond" {
         if(_CampusAtmosphere.z>.5){
             float2 cell=p/1.26;
             float seed=Speckle(floor(cell));
-            float age=frac(clock*1.12+seed);
+            float age=frac(_Time.y*1.12+seed);
             float2 ripple=frac(cell)-float2(.33+seed*.29,.49+seed*.12);
             ripple.y*=1.22;
             float radius=.04+age*.25;
             float ring=1-smoothstep(.013,.029,abs(length(ripple)-radius));
             painted+=half3(.13,.25,.30)*ring*(1-age)*step(.38,seed)*.65;
         }
-        return fixed4(saturate(painted),1);
+        return fixed4(CampusMorningVeil(saturate(painted),float3(i.ground.x,-.32,i.ground.y)),1);
     }
     ENDCG
  }
