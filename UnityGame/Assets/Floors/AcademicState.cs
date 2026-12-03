@@ -231,7 +231,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool revenueImported;
     public int sailingJoy;
     public long earnedRevenue;
-    int BaseHappiness=>40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort+SecurityComfort;
+    int BaseHappiness=>40+(Cleanliness-100)/3+sailingJoy+CorridorHappiness+SanitationComfort+ParkComfort+RecreationComfort+SecurityComfort+ClinicComfort;
     public int Happiness=>Math.Clamp(BaseHappiness+ScholarshipHappiness,0,100);
     public int Education{get{int n=0;foreach(var teacher in staff)n+=Stars(teacher.faculty)+teacher.grade;return n;}}
     public int StudyGroups=>ClassroomCount;
@@ -287,7 +287,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     int OpenPrice(FloorPlan plan, CampusRoom room,int classroomCount)
     {
-        if (!Available(plan) || !room.Accessible || room.kind == "lift" || Get(room.Key) != null) return -1;
+        if (!Available(plan) || !room.Accessible || (room.kind=="lift" || room.kind=="security" || room.kind=="clinic") || Get(room.Key) != null) return -1;
         var balance=CampusEconomy.Data;
         if (room.Key == FirstRoom) return balance.firstRoomPrice;
         if (!CampusPurchasesReady) return -1;

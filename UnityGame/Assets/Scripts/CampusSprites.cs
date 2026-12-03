@@ -89,7 +89,7 @@ public static class CampusSprites
     }
 }
 
-internal enum CampusJob { Student, Faculty, Cleaner, Cook, Guard }
+internal enum CampusJob { Student, Faculty, Cleaner, Cook, Guard, Medic }
 
 [RequireComponent(typeof(SpriteRenderer))]
 public sealed class CampusActor : MonoBehaviour
@@ -107,7 +107,7 @@ public sealed class CampusActor : MonoBehaviour
     internal int Profile=-1;
     internal bool Selectable=true,IsEnrolled;
     internal string WaitingRoom;
-    internal Sprite Portrait => Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
+    internal Sprite Portrait => Job==CampusJob.Medic?CampusServices.MedicPortrait:Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
         Job==CampusJob.Cook?CampusSprites.Frame(look,0,0):CampusSprites.Portrait(look);
     public bool IsStudent {get;set;} = true;
     public string Activity {get;set;}
@@ -178,6 +178,7 @@ public sealed class CampusActor : MonoBehaviour
     }
 
     void LateUpdate(){
+        if(Job==CampusJob.Medic)return;
         if(Job==CampusJob.Cleaner || Job==CampusJob.Guard){UpdateTravelArt();return;}
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;

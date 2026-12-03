@@ -9,7 +9,11 @@ internal sealed class CampusServices : MonoBehaviour
     CampusCaretakers team;
     CampusSecurityTeam guards;
     Vector2 scroll;
-    bool securityTab;
+    CampusMedic medic;
+    static Texture2D clinicKit;
+    enum ServicePage { Cleaning, Security, Clinic }
+    static readonly string[] ServiceNames={"Уборка","Охрана","Медпункт"};
+    ServicePage servicePage;
     int securityView,guardPage;
     bool opened;
     int page,closed=-1;
@@ -20,15 +24,23 @@ internal sealed class CampusServices : MonoBehaviour
         floors=GetComponent<CampusFloors>();
         team=new CampusCaretakers(transform);
         guards=new CampusSecurityTeam(transform);
+        medic=new CampusMedic(transform);
     }
-    void OnDestroy(){team?.Dispose();guards?.Dispose();if(instance==this)instance=null;}
-    public static void Show()=>Open(false);
-    public static void ShowSecurity()=>Open(true);
+    void OnDestroy(){team?.Dispose();guards?.Dispose();medic?.Dispose();if(instance==this)instance=null;}
+    public static void Show()=>Open(ServicePage.Cleaning);
+    public static void ShowSecurity()=>Open(ServicePage.Security);
+    public static void ShowClinic()=>Open(ServicePage.Clinic);
+    internal static Sprite MedicPortrait=>instance?instance.medic.Portrait:null;
+    internal static void DrawClinicKit(Rect area){
+        if(Event.current.type!=EventType.Repaint)return;
+        if(!clinicKit)clinicKit=Resources.Load<Texture2D>("CampusArt/clinic-kit");
+        if(clinicKit)GUI.DrawTexture(area,clinicKit,ScaleMode.ScaleToFit,true);
+    }
     internal static Sprite GuardPortrait(int index)=>instance?instance.guards.Portrait(index):null;
-    static void Open(bool security){
+    static void Open(ServicePage page){
         if(!instance)return;
         instance.opened=true;
-        instance.securityTab=security;
+        instance.servicePage=page;
         instance.page=instance.guardPage=instance.securityView=0;
         instance.scroll=Vector2.zero;
         CampusSound.Play("tap");
@@ -40,12 +52,16 @@ internal sealed class CampusServices : MonoBehaviour
         if(CampusOptions.Blocked || !world.Cam)return;
         team.Tick(Time.deltaTime,floors.GameState,floors.ViewedFloor,world.Cam);
         guards.Tick(floors.GameState,floors.ViewedFloor,world.Cam);
+        medic.Tick(floors.GameState,floors.ViewedFloor,world.Cam);
     }
     static string Cash(int value)=>value.ToString("N0",CultureInfo.GetCultureInfo("ru-RU"))+" ₽";
     void OnGUI(){
         if(!opened || CampusOptions.Blocked)return;
         float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        float pw=Mathf.Min(456,w-18),content=securityTab?(securityView==0?308:126+51*AcademicState.SecurityUpgrades.Length):266;
+        float pw=Mathf.Min(456,w-18),content=servicePage switch {
+            ServicePage.Security=>securityView==0?308:126+51*AcademicState.SecurityUpgrades.Length,
+            ServicePage.Clinic=>335,_=>266
+        };
         float ph=Mathf.Min(118+content,h-12);
         var m=GUI.matrix;int depth=GUI.depth;
         GUI.depth=-72;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -54,15 +70,20 @@ internal sealed class CampusServices : MonoBehaviour
         CampusPalette.Tile(panel,CampusPalette.Paper);
         GUI.BeginGroup(panel);
         var state=floors.GameState;
-        CampusPalette.Header(pw,"Служба кампуса","Уборка и безопасность",CampusIcon.Broom,CampusPalette.Mint);
+        CampusPalette.Header(pw,"Службы кампуса","Сотрудники и оснащение",CampusIcon.Staff,CampusPalette.Mint);
         if(CampusUI.Button(new Rect(pw-40,13,29,30),"×",CampusUI.Green,CampusUI.Cream,19))Close();
-        float half=(pw-31)*.5f;
-        if(ServiceTab(new Rect(13,73,half,32),"Уборка",!securityTab) && securityTab){securityTab=false;scroll=Vector2.zero;}
-        if(ServiceTab(new Rect(18+half,73,half,32),"Охрана",securityTab) && !securityTab){securityTab=true;scroll=Vector2.zero;}
+        float tabWidth=(pw-28)/ServiceNames.Length;
+        for(int i=0;i<ServiceNames.Length;i++){
+            var tab=(ServicePage)i;
+            if(ServiceTab(new Rect(13+tabWidth*i,73,tabWidth-3,32),ServiceNames[i],tab==servicePage) && servicePage!=tab){
+                servicePage=tab;scroll=Vector2.zero;
+            }
+        }
         var viewport=new Rect(7,111,pw-14,ph-118);
         float contentWidth=viewport.width-(content>viewport.height?16:0);
         scroll=GUI.BeginScrollView(viewport,scroll,new Rect(0,0,contentWidth,content),false,false);
-        if(securityTab)DrawSecurity(state,contentWidth);
+        if(servicePage==ServicePage.Clinic)DrawClinic(state,contentWidth);
+        else if(servicePage==ServicePage.Security)DrawSecurity(state,contentWidth);
         else DrawCleaning(state,contentWidth);
         GUI.EndScrollView();
         GUI.EndGroup();GUI.matrix=m;GUI.depth=depth;
@@ -97,6 +118,39 @@ internal sealed class CampusServices : MonoBehaviour
         if(CampusUI.Button(new Rect(14,215,pw-28,38),label,can?CampusPalette.Navy:CampusUI.Soft,can?CampusPalette.Paper:CampusPalette.Quiet,15) && can){
             if(hired?state.TrainCleaner(page):state.HireCleaner())CampusSound.Play("upgrade");
         }
+    }
+
+    void DrawClinic(AcademicState state,float w)
+    {
+        DrawClinicKit(new Rect(10,4,43,43));
+        CampusUI.Label(new Rect(61,5,w-72,22),"Медпункт",18,CampusPalette.Navy,true);
+        CampusUI.Label(new Rect(61,29,w-72,18),"Корпус I · этаж 1 · рядом с охраной",12,CampusPalette.Quiet);
+        CampusUI.Fill(new Rect(10,56,w-20,79),CampusUI.Soft,7);
+        CampusStudentCards.DrawPortrait(new Rect(12,65,41,57),medic.Portrait);
+        float textWidth=w-(state.ClinicOnDuty?143:73);
+        CampusUI.Label(new Rect(57,61,textWidth,23),AcademicState.MedicName,w<292?13:16,CampusPalette.Navy,true);
+        CampusUI.Label(new Rect(57,86,w-75,17),state.ClinicOnDuty?"Фельдшер · квалификация "+state.clinicStaffLevel+" / 3":"Фельдшер · вакансия",12,CampusPalette.Quiet);
+        CampusUI.Label(new Rect(57,107,w-75,16),"Оклад "+Cash(state.ClinicOnDuty?state.MedicSalary:8500)+" / день",12,CampusPalette.Teal,true);
+        if(state.ClinicOnDuty && medic.Employee && CampusUI.Button(new Rect(w-83,61,65,28),"На карте",CampusPalette.Mint,CampusPalette.Navy,11)){
+            Close();floors.FindEmployee(medic.Employee);
+        }
+        bool canHire=state.CampusPurchasesReady && state.CanAfford(state.MedicPrice);
+        string staffAction=!state.CampusPurchasesReady?"Сначала откройте 1301":state.MedicPrice<0?"Высшая квалификация":
+            (state.ClinicOnDuty?"Обучить  ·  ":"Нанять  ·  ")+Cash(state.MedicPrice);
+        if(ServiceAction(new Rect(10,141,w-20,34),staffAction,canHire) && state.RaiseMedic())
+            CampusSound.Play("upgrade");
+        string staffBenefit=state.clinicStaffLevel==3?"Все курсы пройдены":state.ClinicOnDuty?"Обучение · +2 к довольству":"Найм · +3 к довольству";
+        CampusUI.Label(new Rect(12,178,w-24,18),staffBenefit,12,CampusPalette.Quiet);
+
+        CampusUI.Label(new Rect(11,207,w-22,22),"Оснащение кабинета",16,CampusPalette.Navy,true);
+        CampusPalette.Progress(new Rect(11,235,w-22,7),state.clinicEquipment/2f,2);
+        string gear=state.clinicEquipment==2?"Кабинет полностью оснащён":state.NextClinicEquipment+"  ·  +1 к довольству";
+        CampusUI.Label(new Rect(11,248,w-22,20),gear,12,CampusPalette.Quiet);
+        string fit=!state.ClinicOnDuty?"Сначала наймите фельдшера":state.clinicEquipment>=2?"Всё установлено":"Оснастить  ·  "+Cash(state.ClinicEquipmentPrice);
+        if(ServiceAction(new Rect(10,273,w-20,32),fit,state.ClinicOnDuty && state.CanAfford(state.ClinicEquipmentPrice)) && state.EquipClinic()){
+            CampusSound.Play("upgrade");floors.RefreshEntryService();
+        }
+        CampusUI.Label(new Rect(11,312,w-22,18),"Довольство кампуса от медпункта  +"+state.ClinicComfort,12,CampusPalette.Teal,true);
     }
 
     void DrawSecurity(AcademicState state,float w)

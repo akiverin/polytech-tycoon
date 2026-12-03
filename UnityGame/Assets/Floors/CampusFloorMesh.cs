@@ -733,21 +733,34 @@ internal sealed partial class CampusFloorMesh
 
     void Cloakroom(float w,float d,int tier,int storage)
     {
-        float rackZ=d*.31f;
-        string[] coats={"9D725B","618188","A49270","717F68","9C6F69","707B90"};
-        int count=12+4*storage;
-        for(int i=0;i<count;i++){
-            float x=(i-(count-1)*.5f)*w*.83f/count;
-            float length=i%3==0?.64f:.48f;
-            Box(x,1.07f-length*.5f,rackZ,.25f,length,.19f,coats[i%coats.Length]);
-            Box(x,.986f,rackZ,.32f,.16f,.205f,coats[i%coats.Length]);
-            Box(x,1.12f,rackZ,.023f,.12f,.024f,"CEB086");
-        }
-        Box(0,1.19f,rackZ,w*.895f,.060f,.070f,"597776");
-        for(int end=-1;end<=1;end+=2){
-            float x=end*w*.444f;
-            Box(x,.68f,rackZ,.077f,1.04f,.07f,"748F8A");
-            Box(x,.23f,rackZ,.24f,.12f,.38f,"839691");
+        string[] coats={"996952","557E83","BE9768","6E8468","9C6965","62728B"};
+        float front=d*.075f, back=d*.414f, mid=(front+back)*.5f;
+        int perRack=3+storage;
+        for(int rack=0;rack<6;rack++){
+            float x=(rack-2.5f)*w*.15f;
+            for(int end=0;end<2;end++){
+                float z=end==0?front:back;
+                Box(x,.204f,z,.44f,.083f,.12f,"607C78");
+                Box(x,.688f,z,.054f,.90f,.054f,"74928B");
+            }
+            Box(x,1.14f,mid,.069f,.056f,back-front+.086f,"647F79");
+            for(int hook=0;hook<perRack;hook++){
+                float z=Mathf.Lerp(front+.082f,back-.08f,(hook+.5f)/perRack);
+                int pattern=rack*3+hook;
+                float length=.43f+.055f*(pattern%3);
+                string cloth=coats[(rack+hook*2)%coats.Length];
+                Box(x,1.081f,z,.026f,.089f,.024f,"CFB087");
+                Box(x,1.035f,z,.30f,.032f,.037f,"B79C73");
+                Box(x,1.026f-length*.5f,z,.30f,length,.093f,cloth);
+                Box(x-.161f,.888f,z,.075f,.22f,.087f,cloth,-6);
+                Box(x+.165f,.885f,z,.074f,.228f,.087f,cloth,6);
+                Box(x+.022f,.858f,z-.050f,.021f,.23f,.014f,"796F62");
+            }
+            if(tier>=2){
+                Box(x,1.215f,front,.17f,.11f,.05f,"4B827D");
+                for(int mark=0;mark<1+rack%3;mark++)
+                    Box(x-.036f+mark*.037f,1.219f,front-.029f,.017f,.049f,.016f,"E3C990");
+            }
         }
 
         for(int side=-1;side<=1;side+=2){
@@ -757,13 +770,8 @@ internal sealed partial class CampusFloorMesh
             Box(x,.57f,z-.285f,w*.31f,.074f,.023f,"D7C498");
             Box(x+side*.30f,.988f,z,.28f,.021f,.22f,"E8D5A9");
             if(tier>=1){
-                Box(x,.392f,d*.03f,w*.24f,.10f,.32f,"C09D72");
-                Box(x,.27f,d*.03f,w*.18f,.16f,.22f,"678583");
-            }
-            if(tier>=2){
-                Box(x,1.35f,rackZ,w*.28f,.11f,.194f,"6A8F88");
-                for(int i=0;i<5;i++)
-                    Box(x+(i-2)*.24f,1.42f,rackZ,.13f,.057f,.17f,"D8BE90");
+                Box(x,.392f,-d*.073f,w*.23f,.10f,.26f,"C09D72");
+                Box(x,.27f,-d*.073f,w*.17f,.16f,.16f,"678583");
             }
         }
         Mat(0,-d*.16f,.76f,.58f,"9EAB92");
@@ -1115,7 +1123,7 @@ internal sealed partial class CampusFloorMesh
     void Flooring(CampusRoom r,bool opened,int tier,int floor)
     {
         float w=r.width,d=r.depth;
-        bool tile=r.kind=="wc" || r.kind=="canteen" || r.kind=="lift" ||
+        bool tile=r.kind=="wc" || r.kind=="clinic" || r.kind=="canteen" || r.kind=="lift" ||
             (r.kind=="class" && Specialty(r,floor)==Studio.Engineering);
         string surface=opened?(tile?"BDCCBB":tier>0?"DAB589":"D6B38C"):"C5C3B5";
         string seam=opened?(tile?"A0B2A4":"C19D75"):"B9B9AB";
@@ -1162,7 +1170,7 @@ internal sealed partial class CampusFloorMesh
             section=r;
             if(r.kind=="lobby"){Lobby(r);continue;}
             var rec=state.Get(r.Key);
-            bool opened=rec!=null || r.kind=="lift" || r.kind=="security";
+            bool opened=rec!=null || r.kind=="lift" || r.kind=="security" || r.kind=="clinic";
             const string edge="AC997F";
             Box(0,.082f,0,r.width,.091f,r.depth,edge);
             if(r.bend!=0)BendBand(new BendExtension(r),.128f,edge);
@@ -1171,6 +1179,7 @@ internal sealed partial class CampusFloorMesh
             Walls(r,opened,plan.level);
             wallIndex=0;
             if(r.kind=="security")SecurityOffice(r,state);
+            else if(r.kind=="clinic")ClinicFixtures(state);
             else Fixtures(r,rec,plan.level);
         }
         if(plan.building==1 && plan.level==1)Checkpoint(state);

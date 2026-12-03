@@ -608,7 +608,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         var r=chosen;var rec=State.Get(r.Key);
         if(r.kind=="class"){DrawClassroomCard(r,rec);return;}
-        if(r.kind=="cloak" || r.kind=="security"){DrawEntryServiceCard(r,rec);return;}
+        if(r.kind=="cloak" || r.kind=="security" || r.kind=="clinic"){DrawEntryServiceCard(r,rec);return;}
         if(showingRoom!=r.Key){showingRoom=r.Key;orderRecipe=rec==null?0:rec.menu;}
         bool allowed=State.Available(plan),canteen=r.kind=="canteen";
         int cost=State.OpenPrice(plan,r);

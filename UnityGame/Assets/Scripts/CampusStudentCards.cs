@@ -129,6 +129,8 @@ public sealed partial class CampusStudentCards : MonoBehaviour
             case CampusJob.Cleaner:
                 title="СЛУЖБА КАМПУСА";name=AcademicState.CleanerNames[person.EmployeeId];
                 experience="Уборка учебных этажей";break;
+            case CampusJob.Medic:
+                title="МЕДПУНКТ";name=AcademicState.MedicName;experience="Дежурный фельдшер кампуса";break;
             case CampusJob.Guard:
                 title="ОХРАНА КАМПУСА";name=AcademicState.GuardNames[person.EmployeeId];
                 experience="Дежурный корпуса 1";break;
@@ -140,7 +142,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
                 experience="";break;
         }
         bool student=person.Job==CampusJob.Student;
-        bool employee=person.Job==CampusJob.Faculty || person.Job==CampusJob.Cleaner || person.Job==CampusJob.Guard;
+        bool employee=person.Job==CampusJob.Faculty || person.Job==CampusJob.Cleaner || person.Job==CampusJob.Guard || person.Job==CampusJob.Medic;
         bool outside=person.gameObject.layer==8;
         var plan=outside?null:floors.ViewedFloor;
         int building=outside?0:employee?person.Building:plan?.building??0;
@@ -150,6 +152,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         UpdateReports(person,plan,seed);
         var state=floors.GameState;
         var mood=Sentiment(state,building,floor,seed,activity,person,out var opinion);
+        if(person.Job==CampusJob.Medic)opinion="Если устали после пар, заходите. Здесь можно отдохнуть и поговорить.";
         bool hasReports=student && reports.Count>0;
         float scale=CampusOptions.InterfaceScale;
         var safe=StudentSafeRect(scale);

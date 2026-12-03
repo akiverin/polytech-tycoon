@@ -14,7 +14,7 @@
         {"id":"1-1-2107","bend":1,"code":"2107","name":"Аудитория 2107","kind":"class","x":-1.2342,"z":-2.8103,"width":2.58,"depth":3,"yaw":-22.3454},
         {"id":"1-1-service","bend":0,"code":"service","name":"Гардероб","kind":"cloak","x":7.65,"z":2.13,"width":8.4,"depth":3,"yaw":0},
         {"id":"1-1-lobby","code":"entry","name":"Главный вход","kind":"lobby","x":2.02,"z":2.29,"width":2.72,"depth":3.32,"yaw":0},
-        {"id":"1-1-blank11","code":"blank11","name":"Служебное помещение","kind":"blank","x":6.2236,"z":-2.13,"width":5.1006,"depth":3,"yaw":0},
+        {"id":"1-1-clinic","code":"clinic","name":"Медпункт","kind":"clinic","x":6.2236,"z":-2.13,"width":5.1006,"depth":3,"yaw":0},
         {"id":"1-1-security","code":"post","name":"Пост охраны","kind":"security","x":11.3612,"z":-2.13,"width":5.1006,"depth":3,"yaw":0},
         {"id":"1-1-wc","code":"wc","name":"Санузел","kind":"wc","x":13,"z":2.13,"width":1.86,"depth":3,"yaw":0},
         {"id":"1-1-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.29,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},
