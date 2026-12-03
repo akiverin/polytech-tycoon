@@ -29,7 +29,7 @@ internal sealed class CampusProjects : MonoBehaviour
     int closed=-1,parkTier=-1,circuitTier=-1;
     readonly Transform[] park=new Transform[3], track=new Transform[3], cars=new Transform[3];
     Transform closedPark,closedTrack;
-    CampusActor[] walkers;
+    readonly CampusProjectVisit[] walkers=new CampusProjectVisit[7];
     Material ink;
 
     internal void Init(CampusWorld view,AcademicState game)
@@ -182,9 +182,17 @@ internal sealed class CampusProjects : MonoBehaviour
             }
         }
         park[2]=garden.Build(transform,"Клумбы и злаки",ink,Park+new Vector3(0,0,4.0f));
-        walkers=new CampusActor[7];
-        for(int i=0;i<walkers.Length;i++)
-           walkers[i]=CampusSprites.Student(park[0],CampusSprites.LookCount-1-i,Park,1.24f+(i%3)*.08f);
+        var southGate=CampusLakeside.ToPark[^1];
+        for(int i=0;i<walkers.Length;i++){
+            // Each loop starts and finishes at the entrance. Leave space between walking lanes.
+            var points=new Vector3[33];
+            for(int j=0;j<points.Length;j++){
+                float angle=-Mathf.PI*.5f+(i%2==0?1:-1)*Mathf.PI*2*j/(points.Length-1);
+                points[j]=Park+Loop(angle,3.55f+(i%2-.5f)*.42f,3.25f+(i%2-.5f)*.42f,.14f);
+            }
+            walkers[i]=new CampusProjectVisit(transform,CampusVenue.Park,i,CampusSprites.LookCount-1-i,
+                new CampusFootpath(southGate,points[0]),new CampusFootpath(points));
+        }
     }
 
     void BuildTrack()
@@ -325,7 +333,6 @@ internal sealed class CampusProjects : MonoBehaviour
             track[i].gameObject.SetActive(i<circuitTier);
             cars[i].gameObject.SetActive(i<circuitTier);
         }
-        for(int i=0;i<walkers.Length;i++)walkers[i].gameObject.SetActive(i<parkTier*2+1);
     }
     void Update()
     {
@@ -333,23 +340,9 @@ internal sealed class CampusProjects : MonoBehaviour
         if(state==null)return;
         if(open && Input.GetKeyDown(KeyCode.Escape))Close();
         if(state.engineeringLevel!=circuitTier || state.parkLevel!=parkTier)Sync();
-        bool leisure=LeisureOutside();
-        recreation.Update(state,world.Cam,leisure);
-        if(parkTier>0){
-            for(int i=0;i<walkers.Length && i<parkTier*2+1;i++){
-                float a=Time.time*(.15f+(i%2)*.018f)+i*2.3f;
-                var walker=walkers[i];
-                walker.gameObject.SetActive(leisure);
-                if(!leisure)continue;
-                if(i<2){
-                    walker.transform.position=Park+new Vector3(i==0?-1.7f:1.7f,.39f,2.42f);
-                    walker.SetSeated(false,(int)Time.time,Vector3.back);walker.Activity="Отдыхает в парке";
-                }else{
-                    var p=Park+Loop(a,3.53f+(i%2)*.19f,3.30f,.13f);
-                    CampusCommute.Step(walker,p,"Гуляет в парке",world.Cam,true);
-                }
-            }
-        }
+        recreation.Update(state,world.Cam);
+        for(int i=0;i<walkers.Length;i++)
+            walkers[i].Tick(parkTier>0 && i<parkTier*2+1,world.Cam,Time.deltaTime);
         state.DispatchDueTrial();
         double due=state.trialReturn;
         bool running=due>0;
@@ -361,17 +354,6 @@ internal sealed class CampusProjects : MonoBehaviour
         }
         if(running && due<=CampusClock.OpenSeconds)state.CompleteTrial();
     }
-    bool LeisureOutside()
-    {
-        float minute=(float)(CampusClock.CampusMinutes%1440);
-        if(minute<505 || minute>1260)return false;
-        if(state.ClassroomCount==0)return true;
-        if(state.TimetableRunning && minute>=AcademicState.GroupEndMinute(0))return true;
-        foreach(int start in AcademicState.TimetableStarts)
-            if(minute>=start && minute<start+90)return false;
-        return true;
-    }
-
     internal static void OpenMarina()
     {
         if(instance)instance.Open(CampusVenue.Marina);
@@ -512,8 +494,7 @@ internal sealed class CampusProjects : MonoBehaviour
         CampusUI.Label(new Rect(13,titleY+54,width-26,17),info,width<330?11:12,CampusPalette.Teal,true);
         if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-66,width-18,27));
         else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0){
-            string status=CampusClock.Raining?"В дождь занятий нет":
-                LeisureOutside()?"Открыто для студентов":"Студенты придут на перемене";
+            string status=recreation.Attendance(selection);
             CampusUI.Label(new Rect(13,titleY+73,width-26,17),status,12,CampusPalette.Quiet);
         }
         if(selection==CampusVenue.Circuit && tier==3){

@@ -18,6 +18,16 @@ public sealed class CampusLife : MonoBehaviour
         internal Activity activity;
     }
     readonly List<Visitor> visitors=new();
+    readonly List<CampusActor> clubMembers=new();
+    internal void RegisterClubMember(CampusActor actor)=>clubMembers.Add(actor);
+
+    internal bool ClubPathClear(CampusActor walker,Vector3 start,Vector3 next,bool joining)
+    {
+        var before=Ground(start);
+        var end=Ground(next);
+        return (!commute || !commute.CrowdAhead(walker,before,end,WalkGap,joining)) &&
+            !CrowdAhead(before,end,WalkGap,joining,walker);
+    }
     CampusCommute commute;
     CampusFloors school;
     Mesh shadowShape;
@@ -63,6 +73,7 @@ public sealed class CampusLife : MonoBehaviour
             visitor.lateral=visitor.direction*visitor.lane;
             visitor.position=visitor.path.At(visitor.distance,visitor.lateral);
             if(i<3 && i<occupied.Length){
+                visitor.path=shore;visitor.venue=null;
                 occupied[i]=true;visitor.chair=i;visitor.position=CampusBenches.Seat(i);
                 visitor.distance=shore.Nearest(visitor.position);
                 visitor.activity=Activity.Bench;visitor.pause=7f+i*2.8f;
@@ -149,6 +160,9 @@ public sealed class CampusLife : MonoBehaviour
 
     internal bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining,CampusActor except=null,bool rolling=false)
     {
+        foreach(var member in clubMembers)
+            if(member!=except && member.gameObject.activeSelf &&
+                CampusPathTraffic.Blocks(Ground(member.transform.position),from,next,gap,joining,rolling))return true;
         foreach(var visitor in visitors)
             if(visitor.actor!=except && CampusPathTraffic.Blocks(Ground(visitor.position),from,next,gap,joining,rolling))return true;
         return false;
@@ -157,7 +171,7 @@ public sealed class CampusLife : MonoBehaviour
     void Update()
     {
         var camera=CampusWorld.ActiveCamera;
-        if(!camera || (camera.cullingMask & (1<<8))==0)return;
+        if(!camera)return;
         float dt=Mathf.Min(Time.deltaTime,.10f);
         foreach(var visitor in visitors){
             switch(visitor.activity){
@@ -224,7 +238,7 @@ public sealed class CampusLife : MonoBehaviour
         CampusRide ride=onShore && !verge && !CampusClock.Raining && visitor.number%4==0?
             CampusTravelArt.RideFor(visitor.actor.Look,CampusClock.DayIndex):CampusRide.OnFoot;
         bool rolling=ride!=CampusRide.OnFoot;
-        if(onShore && !rolling && TryBench(visitor,dt,camera))return;
+        if(!rolling && TryBench(visitor,dt,camera))return;
         visitor.actor.SetRide(ride);
         float multiplier=ride==CampusRide.Bicycle?1.98f:ride==CampusRide.Scooter?1.72f:1;
         bool junctionZone=onShore && Mathf.Abs(visitor.distance-junction)<1.9f;
@@ -303,7 +317,7 @@ public sealed class CampusLife : MonoBehaviour
         if(visitor.chair<0 && Time.time>=visitor.nextVisit && (visitor.number+visitor.visit)%4==0){
             for(int i=0;i<occupied.Length;i++){
                 var spot=CampusBenches.Seat(i);
-                if(occupied[i] || (Ground(spot)-Ground(visitor.position)).sqrMagnitude>1.45f)continue;
+                if(occupied[i] || (Ground(spot)-Ground(visitor.position)).sqrMagnitude>3.24f)continue;
                 occupied[i]=true;visitor.chair=i;
                 visitor.nextVisit=Time.time+26;
                 break;

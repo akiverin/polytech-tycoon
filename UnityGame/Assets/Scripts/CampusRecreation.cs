@@ -5,7 +5,7 @@ internal sealed class CampusRecreation
     internal static readonly Vector3 Court=new(6,0,26.8f), Fishing=new(23.8f,0,-6.8f);
     readonly Transform[] court=new Transform[3], fishing=new Transform[3];
     readonly Transform[] rods=new Transform[4], floats=new Transform[4];
-    readonly CampusActor[] players=new CampusActor[6], anglers=new CampusActor[4];
+    readonly CampusProjectVisit[] players=new CampusProjectVisit[6], anglers=new CampusProjectVisit[4];
     readonly Transform ball;
     readonly Transform closedCourt,closedFishing;
     static readonly float[] Platforms={-2.64f,-.89f,.88f,2.63f};
@@ -151,7 +151,16 @@ internal sealed class CampusRecreation
         round.Box(0,.035f,0,.135f,.16f,.158f,"FAEDD2");
         round.Box(-.046f,.054f,-.049f,.059f,.068f,.065f,"494759");
         round.Box(.061f,.037f,.043f,.03f,.056f,.062f,"535267");
-        for(int i=0;i<players.Length;i++)players[i]=CampusSprites.Student(court[0],14-i,Court,1.22f+(i%3)*.07f);
+        for(int i=0;i<players.Length;i++){
+            float side=(i%2==0?-1:1)*1.8f,z=(i/2-1)*1.30f;
+            var lap=new Vector3[17];
+            for(int j=0;j<lap.Length;j++){
+                float a=j*Mathf.PI*2/(lap.Length-1);
+                lap[j]=Court+new Vector3(side+Mathf.Sin(a)*1.05f,.21f,z-Mathf.Cos(a)*.37f);
+            }
+            players[i]=new CampusProjectVisit(parent,CampusVenue.Court,i,14-i,
+                new CampusFootpath(CampusLakeside.ToCourt[^1],Court+new Vector3(0,.21f,-1.96f),lap[0]),new CampusFootpath(lap));
+        }
         return round.Build(court[0],"Футбольный мяч",ink,Vector3.up*.29f);
     }
 
@@ -234,7 +243,10 @@ internal sealed class CampusRecreation
 
         for(int i=0;i<anglers.Length;i++){
             float x=Platforms[i];
-            anglers[i]=CampusSprites.Student(fishing[0],3+i*3,Fishing+new Vector3(x,.41f,-2.50f),1.18f);
+            anglers[i]=new CampusProjectVisit(parent,CampusVenue.Fishing,i,3+i*3,new CampusFootpath(
+                CampusLakeside.ToFishing[^1],Fishing+new Vector3(0,.19f,1.04f),
+                Fishing+new Vector3(0,.19f,-2.73f),Fishing+new Vector3(x,.19f,-2.73f),
+                Fishing+new Vector3(x,.43f,-2.46f)));
             var pole=new CampusPropMesh();
             pole.Face(new Color32(106,72,48,255),new(0,0,0),new(.038f,.036f,0),new(.044f,.47f,-1.28f),new(.019f,.46f,-1.28f));
             pole.Face(new Color32(210,172,111,255),new(.015f,.46f,-1.28f),new(.039f,.47f,-1.28f),new(.041f,.61f,-2.02f),new(.026f,.61f,-2.02f));
@@ -249,35 +261,40 @@ internal sealed class CampusRecreation
         }
     }
 
-    internal void Update(AcademicState state,Camera camera,bool leisure)
+    internal string Attendance(CampusVenue venue)
+    {
+        if(CampusClock.Raining)return "Занятия на улице прерваны дождём";
+        var visitors=venue==CampusVenue.Court?players:anglers;
+        int there=0,enRoute=0;
+        foreach(var visitor in visitors){
+            if(visitor.Participating)there++;
+            if(visitor.Approaching)enRoute++;
+        }
+        if(there>0)return "На площадке · "+there;
+        return enRoute>0?"В пути · "+enRoute:"Свободно · гости приходят после занятий";
+    }
+
+    internal void Update(AcademicState state,Camera camera)
     {
         int sport=state.courtLevel, fish=state.fishingLevel;
-        bool play=sport>0 && leisure && !CampusClock.Raining, cast=fish>0 && leisure && !CampusClock.Raining;
         closedCourt.gameObject.SetActive(sport==0);
         closedFishing.gameObject.SetActive(fish==0);
         for(int i=0;i<3;i++){court[i].gameObject.SetActive(i<sport);fishing[i].gameObject.SetActive(i<fish);}
-        ball.gameObject.SetActive(play);
         float time=Time.time;
+        bool play=false;
         for(int i=0;i<players.Length;i++){
-            var player=players[i];
-            bool active=play && i<sport*2;
-            player.gameObject.SetActive(active);
-            if(!active)continue;
-            float a=time*(.39f+.06f*(i%3))+i*1.52f;
-            float side=(i%2==0?-1:1)*1.44f;
-            var point=Court+new Vector3(side+Mathf.Sin(a)*1.91f,.21f,Mathf.Cos(a)*1.53f);
-            CampusCommute.Step(player,point,"Играет на спортплощадке",camera,true);
+            players[i].Tick(i<sport*2 && !CampusClock.Raining,camera,Time.deltaTime);
+            play|=players[i].Participating;
         }
+        ball.gameObject.SetActive(play);
         ball.localPosition=new Vector3(Mathf.Sin(time*.53f)*2.65f,.22f+Mathf.Abs(Mathf.Sin(time*4))*0.23f,Mathf.Cos(time*.76f)*1.4f);
         ball.Rotate(Vector3.right,Time.deltaTime*180);
         for(int i=0;i<anglers.Length;i++){
-            bool active=cast && i<=fish;
-            anglers[i].gameObject.SetActive(active);
+            anglers[i].Tick(fish>0 && i<=fish && !CampusClock.Raining,camera,Time.deltaTime);
+            bool active=anglers[i].Participating;
             rods[i].gameObject.SetActive(active);
             floats[i].gameObject.SetActive(active);
             if(!active)continue;
-            anglers[i].Activity="Рыбачит с берега";
-            anglers[i].SetSeated(false,1,Vector3.back);
             float motion=Mathf.Sin(time*1.29f+i*1.4f);
             rods[i].localRotation=Quaternion.Euler(motion*1.75f,0,0);
             var p=floats[i].localPosition;p.y=-.39f+motion*.025f;

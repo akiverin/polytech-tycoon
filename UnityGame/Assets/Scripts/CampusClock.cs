@@ -6,6 +6,7 @@ public sealed class CampusClock : MonoBehaviour
     const string SaveKey="polytech.clock.tenMinuteDay";
     const int Opening=8, Closing=22;
     const double SecondsPerHour=SecondsPerDay/(Closing-Opening);
+    internal const float MinutesPerSecond=(float)(60/SecondsPerHour);
     static double calendar;
     internal static double OpenSeconds=>calendar;
     static bool initialized;

@@ -98,6 +98,8 @@ public sealed class CampusActor : MonoBehaviour
     static Material pixelInk;
     int look,chairFrame,poseRow,poseFrame;
     CampusRide riding;
+    int facing=4, pendingFacing=-1;
+    float turnDistance, stride, lastStride=-1;
     SpriteRenderer travelArt;
     bool sitting,eating;
     Vector3 seatForward;
@@ -124,10 +126,37 @@ public sealed class CampusActor : MonoBehaviour
             return;
         }
         sitting=false;
+        if(row==4){
+            // A person who stops keeps facing the same way, with feet planted.
+            row=facing;
+            frame=Time.time-lastStride<.14f && poseRow==facing?poseFrame:0;
+        }else if(row>=0 && row<4)facing=row;
         poseRow=row;poseFrame=frame;
         display.sprite=CampusSprites.Frame(look,row,frame);
         display.flipX=flip;
     }
+    internal void TravelPose(Vector3 displacement,Camera camera,bool carrying=false)
+    {
+        displacement.y=0;
+        float metres=displacement.magnitude;
+        if(metres<.0001f || !camera){
+            if(carrying)SetPose(7,0,display.flipX);
+            else SetPose(4,0);
+            return;
+        }
+        lastStride=Time.time;
+        float x=Vector3.Dot(camera.transform.right,displacement);
+        float z=Vector3.Dot(camera.transform.forward,displacement);
+        bool lateral=Mathf.Abs(x)>Mathf.Abs(z)*(facing==1 || facing==3?.83f:1.13f);
+        int next=lateral?(x>0?3:1):(z>0?2:0);
+        if(next!=pendingFacing){pendingFacing=next;turnDistance=0;}
+        turnDistance+=metres;
+        if(facing==4 || turnDistance>=.095f)facing=next;
+        // The same foot stays down when a queue advances by a few pixels.
+        stride=Mathf.Repeat(stride+Mathf.Min(metres,.5f)*5.8f,4f);
+        SetPose(carrying?7:facing,(int)stride,carrying && facing==1);
+    }
+
     public void SetSeated(bool meal,int frame,Vector3 toward)
     {
         sitting=true;eating=meal;chairFrame=frame;seatForward=toward;
@@ -172,9 +201,8 @@ public sealed class CampusActor : MonoBehaviour
             return;
         }
 
-        float rate=riding==CampusRide.Bicycle?9f:6f;
         travelArt.flipX=poseRow==1;
-        travelArt.sprite=CampusTravelArt.Rider(riding,poseRow,(int)(Time.time*rate)+look,look);
+        travelArt.sprite=CampusTravelArt.Rider(riding,poseRow,poseFrame,look);
     }
 
     void LateUpdate(){

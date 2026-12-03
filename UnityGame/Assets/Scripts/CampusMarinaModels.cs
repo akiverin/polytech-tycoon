@@ -93,8 +93,6 @@ internal static class CampusMarinaModels
         upgrades[2]=flag.Build(pier,"Флаг и табло регаты",ink,new Vector3(1.0f,.10f,.73f));
 
         var extra=new CampusPropMesh();
-        Deck(extra,1.74f,-4.675f,.74f,5.06f);
-        for(int i=0;i<5;i++)Post(extra,1.987f,-2.16f-i*1.18f,i==0);
         extra.Box(1.25f,.148f,-2.023f,.87f,.095f,.67f,Steel);
         extra.Box(1.29f,.421f,-2.032f,.53f,.532f,.48f,Green);
         extra.Box(1.29f,.725f,-2.032f,.63f,.083f,.54f,Trim);
@@ -107,6 +105,14 @@ internal static class CampusMarinaModels
         extra.Box(1.27f,1.24f,-2.01f,.132f,.12f,.063f,Red);
         upgrades[3]=extra.Build(pier,"Автоматическая швартовочная станция",ink,Vector3.zero);
         return pier;
+    }
+
+    internal static Transform Berths(Transform pier,Material ink)
+    {
+        var deck=new CampusPropMesh();
+        Deck(deck,1.74f,-4.675f,.74f,5.06f);
+        for(int i=0;i<5;i++)Post(deck,1.987f,-2.16f-i*1.18f,i==0);
+        return deck.Build(pier,"Посадочная дорожка флотилии",ink,Vector3.zero);
     }
 
     static void Roof(CampusPropMesh mesh)

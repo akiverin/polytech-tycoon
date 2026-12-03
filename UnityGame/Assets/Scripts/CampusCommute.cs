@@ -6,7 +6,7 @@ internal sealed class CampusCommute : MonoBehaviour
     const int EveningWalk=1182, MorningHandoff=525;
     const float BoardMinutes=2.05f, PlatformPace=1.35f, Stagger=.72f;
     internal static readonly Vector3 Entrance=new Vector3(-.72f,.24f,.24f);
-    static readonly Vector3 Threshold=new Vector3(-.72f,.51f,1.93f);
+    internal static readonly Vector3 Threshold=new Vector3(-.72f,.51f,1.93f);
     static CampusFootpath publicApproach;
     static readonly CampusFootpath[] leisurePaths=new CampusFootpath[5];
     static CampusCommute instance;
@@ -68,7 +68,7 @@ internal sealed class CampusCommute : MonoBehaviour
                         eveningPlans[i]=EveningVenue(person,group);
                 }
                 var venue=eveningPlans[i];
-                float departure=venue.HasValue?leave+40+person*1.72f:leave;
+                float departure=venue.HasValue?leave+2*VisitTravelMinutes(venue.Value)+10+(person%4)*2:leave;
                 bool publicRoute=morning?MorningRide(tier,group,person,entry,out int line,out int sequence):
                     EveningRide(tier,group,person,departure,out line,out sequence);
                 CampusRide gear=publicRoute || CampusClock.Raining?CampusRide.OnFoot:CampusTravelArt.RideFor(rider.Look,day);
@@ -259,9 +259,7 @@ internal sealed class CampusCommute : MonoBehaviour
     {
         Vector3 movement=position-actor.transform.position;
         actor.transform.position=position;actor.Activity=detail;
-        if(!walking){actor.SetPose(4,(int)(Time.time*1.65f));return;}
-        float x=Vector3.Dot(camera.transform.right,movement),z=Vector3.Dot(camera.transform.forward,movement);
-        actor.SetPose(Mathf.Abs(x)>Mathf.Abs(z)?x>0?3:1:z>0?2:0,(int)(Time.time*7.9f)+actor.Look);
+        actor.TravelPose(walking?movement:Vector3.zero,camera);
     }
 
     readonly struct WalkToStop
@@ -399,7 +397,7 @@ internal sealed class CampusCommute : MonoBehaviour
         return null;
     }
 
-    static CampusFootpath LeisurePath(CampusVenue venue)
+    internal static CampusFootpath LeisurePath(CampusVenue venue)
     {
         int index=(int)venue;
         if(leisurePaths[index]!=null)return leisurePaths[index];
@@ -430,13 +428,15 @@ internal sealed class CampusCommute : MonoBehaviour
         return walking+(start-publicApproach.At(0))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(progress*8)));
     }
 
+    static float VisitTravelMinutes(CampusVenue venue)=>LeisurePath(venue).Length*CampusClock.MinutesPerSecond/1.82f;
+
     static bool SampleLeisure(CampusVenue venue,int person,float start,float end,out Vector3 spot,out bool moving)
     {
         float now=Minute;
         spot=Entrance;moving=false;
         if(now<start || now>=end)return false;
         var path=LeisurePath(venue);
-        float trip=Mathf.Min((end-start)*.42f,Mathf.Max(6f,path.Length/2.5f));
+        float trip=VisitTravelMinutes(venue);
         float distance=path.Length*Mathf.Clamp01(Mathf.Min(now-start,end-now)/trip);
         moving=distance<path.Length-.015f;
         float lane=(person%4-1.5f)*.37f*Mathf.Min(1,distance/2.3f);

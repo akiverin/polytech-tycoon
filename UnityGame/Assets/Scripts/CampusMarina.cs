@@ -8,13 +8,16 @@ public sealed class CampusMarina : MonoBehaviour
     sealed class Yacht
     {
         public Transform hull, pennant, wake;
-        public CampusActor skipper, passenger;
+        public CampusActor skipper;
+        public CampusProjectVisit passenger;
+        public float progress;
+        public bool returningInRain;
     }
     readonly Yacht[] fleet=new Yacht[AcademicState.FleetLimit];
     readonly Transform[] extensions=new Transform[4];
     static readonly string[] HullNames={"Ласточка","Чайка","Стриж","Альбатрос"};
     static readonly string[] Stripes={"D9684A","258688","9465A5","E2A33D"};
-    Transform pier;
+    Transform pier,boardingPier;
     Material palette;
     int modelTier=-1, modelCount=-1;
     string notice="";
@@ -25,6 +28,7 @@ public sealed class CampusMarina : MonoBehaviour
     public void Init(Transform exterior,CampusFloors game,CampusWorld view){
         floors=game;palette=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         pier=CampusMarinaModels.Build(exterior,palette,extensions);
+        boardingPier=CampusMarinaModels.Berths(pier,palette);
         SyncFleet();
     }
     Yacht BuildYacht(int index){
@@ -79,7 +83,11 @@ public sealed class CampusMarina : MonoBehaviour
             foam.Box(sign*(.26f+i*.12f),-.085f,-1.28f-i*.26f,.13f,.014f,.19f,"B9D7CC");
         yacht.wake=foam.Build(yacht.hull,"Кильватер",palette,Vector3.zero);
         yacht.skipper=Crew(yacht.hull,10+index,"Шкипер · "+HullNames[index],-.65f);
-        yacht.passenger=Crew(yacht.hull,(13+index)%CampusSprites.LookCount,"На прогулке с яхт-клубом",-.16f);
+        float mooringZ=-12.10f-index*1.50f;
+        Vector3 quay=index==0?new Vector3(6.76f,.14f,-11.57f):new Vector3(8.15f,.14f,mooringZ);
+        yacht.passenger=new CampusProjectVisit(pier.parent,CampusVenue.Marina,index,13+index,new CampusFootpath(
+            CampusLakeside.ToMarina[^1],new Vector3(6.65f,.15f,-7.85f),
+            new Vector3(6.65f,.15f,-11.23f),new Vector3(quay.x,.15f,-11.23f),quay));
         return yacht;
     }
     CampusActor Crew(Transform hull,int look,string activity,float z){
@@ -90,6 +98,7 @@ public sealed class CampusMarina : MonoBehaviour
     void SyncFleet(){
         modelTier=floors.YachtLevel;modelCount=floors.GameState.FleetSize;
         pier.gameObject.SetActive(modelTier>0);
+        boardingPier.gameObject.SetActive(modelCount>1 || modelTier>=4);
         for(int i=0;i<extensions.Length;i++)extensions[i].gameObject.SetActive(modelTier>i);
         for(int i=0;i<modelCount;i++){
             if(fleet[i]==null)fleet[i]=BuildYacht(i);
@@ -104,19 +113,26 @@ public sealed class CampusMarina : MonoBehaviour
         for(int i=0;i<modelCount;i++){
             double due=state.ReturnAt(i);
             if(due>0 && (CampusClock.Raining || CampusClock.OpenSeconds>=due)){
+                if(CampusClock.Raining && fleet[i].progress>.001f)fleet[i].returningInRain=true;
                 int payout=state.SettleYacht(i);
                 notice=HullNames[i]+(payout>0?" вернулась · +"+Money(payout):" вернулась из-за дождя");
             }
             if(state.DispatchYachtAutomatically(i))notice="Автоматический рейс · "+HullNames[i];
             PoseBoat(i);
+            var yacht=fleet[i];
+            bool moored=state.ReturnAt(i)<=0 && !yacht.returningInRain;
+            yacht.passenger.VisitYacht(!CampusClock.Raining,CampusWorld.ActiveCamera,yacht.hull,moored,Time.deltaTime);
         }
     }
     void PoseBoat(int index){
         var yacht=fleet[index];
         double due=floors.GameState.ReturnAt(index);
-        bool sailing=due>0;
-        float phase=sailing?1-Mathf.Clamp01((float)(due-CampusClock.OpenSeconds)/TripDuration):0;
-        float t=phase*2*Mathf.PI;
+        if(yacht.returningInRain){
+            yacht.progress=Mathf.MoveTowards(yacht.progress,yacht.progress<.5f?0:1,Time.deltaTime*.11f);
+            if(yacht.progress<=0 || yacht.progress>=1)yacht.returningInRain=false;
+        }else yacht.progress=due>0?1-Mathf.Clamp01((float)(due-CampusClock.OpenSeconds)/TripDuration):0;
+        bool sailing=due>0 || yacht.returningInRain;
+        float t=yacht.progress*2*Mathf.PI;
         // Concentric, non-intersecting courses. Even simultaneous departures keep their distance.
         float radiusX=9.0f-index*1.65f,radiusZ=7.25f-index*1.50f;
         float bob=Time.time+index*1.2f;
@@ -126,8 +142,7 @@ public sealed class CampusMarina : MonoBehaviour
         yacht.hull.localRotation=Quaternion.Euler(Mathf.Sin(bob*1.84f)*1.5f,heading,Mathf.Sin(bob*1.36f)*3.2f);
         yacht.pennant.localRotation=Quaternion.Euler(0,Mathf.Sin(bob*5)*13,0);
         yacht.wake.gameObject.SetActive(sailing);
-        yacht.passenger.gameObject.SetActive(sailing);
-        yacht.skipper.SetPose(5,(int)(bob*1.6f));yacht.passenger.SetPose(5,(int)(bob*1.55f+1));
+        yacht.skipper.SetPose(5,(int)(bob*1.6f));
     }
     static string Money(int cash)=>cash.ToString("N0",CultureInfo.GetCultureInfo("ru-RU"))+" ₽";
     internal void DrawProject(float width,float height,string upgradeHint)

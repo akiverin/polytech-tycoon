@@ -40,7 +40,7 @@ internal sealed partial class CohortJourney
                 return false;
             }
             seatedWhileWaiting=false;aheadAtDoor=null;
-            Vector3 delta=Vector3.zero;
+            Vector3 start=Position;
             float travel=Mathf.Min(dt,.18f)*3.1f;
             while(next<path.Count)
             {
@@ -50,18 +50,16 @@ internal sealed partial class CohortJourney
                 if(distance>allowed+.0001f)
                 {
                     if(allowed>.008f){
-                        delta=remaining;blockedFor=0;
+                        blockedFor=0;
                         actor.transform.position=Vector3.MoveTowards(old,target,allowed);
                     }else if(traffic!=null && (blockedFor+=dt)>.38f){
                         var segmentStart=next==0?routeOrigin:path[next-1];
                         if(traffic.Yield(this,old,segmentStart,target,travel,out var sidestep)){
                             actor.transform.position=sidestep;
-                            delta=sidestep-old;
                         }
                     }
                     break;
                 }
-                if(distance>.0001f)delta=remaining;
                 actor.transform.position=target; travel-=distance; next++;blockedFor=0;
             }
             if(next>=path.Count)
@@ -71,10 +69,7 @@ internal sealed partial class CohortJourney
                 else actor.SetPose(finalPose,(int)(animation*2f));
                 return true;
             }
-            if(delta.sqrMagnitude<.0001f){actor.SetPose(4,(int)(animation*2f));return false;}
-            float side=Vector3.Dot(camera.transform.right,delta),along=Vector3.Dot(camera.transform.forward,delta);
-            int row=Mathf.Abs(side)>Mathf.Abs(along)?(side>=0?3:1):(along>=0?2:0);
-            actor.SetPose(carrying?7:row,(int)(animation*8.2f),carrying && side<0);
+            actor.TravelPose(Position-start,camera,carrying);
             return false;
         }
     }
