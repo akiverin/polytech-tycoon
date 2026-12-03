@@ -44,7 +44,7 @@ internal static class CampusStreet
                 -End,End,Mathf.Min(a,b),Mathf.Max(a,b),SidewalkY,"surface14",4f);
         }
         var markings=new CampusPropMesh();
-        var board=new Material(ink){mainTexture=Resources.Load<Texture2D>("CampusModel/street-stop")};
+        var stopModels=new CampusStopModels(ink);
         foreach(int side in new[]{-1,1}){
             // Low masonry retains the walkway on the water side without obscuring it.
             markings.Box(side*7.05f,-.175f,0,.18f,.65f,End*2,"9A886D");
@@ -78,7 +78,10 @@ internal static class CampusStreet
 
         for(int i=0;i<4;i++){
             int side=i<2?1:-1;
-            stops[i]=AddStop(parent,ink,board,campus[i],side,(i&1)!=0);
+            bool tram=(i&1)!=0;
+            float lane=side*(tram?2.36f:5.53f);
+            Quaternion direction=side>0?Along:Along*Quaternion.Euler(0,180,0);
+            stops[i]=stopModels.Build(parent,Road(campus[i],lane,0),direction,tram);
         }
         return BuildSignals(parent,ink);
     }
@@ -203,79 +206,5 @@ internal static class CampusStreet
         picture.Box(x,y-.092f,z-.032f,.025f,.100f,.040f,tint);
         picture.Box(x,y-.093f,z+(walking?.059f:.031f),.025f,.097f,.037f,tint);
         if(walking)picture.Box(x,y-.137f,z-.073f,.025f,.030f,.063f,tint);
-    }
-
-    static Transform AddStop(Transform parent,Material ink,Material board,float z,int side,bool tram)
-    {
-        var stop=new CampusPropMesh();
-        float shoulder=side*(tram?2.36f:5.53f);
-        var site=Road(z,shoulder,0f);
-        string accent=tram?"3467A0":"408286";
-        stop.Box(0,.108f,0,tram?1.06f:1.55f,.176f,7.70f,"A99A86");
-        stop.Box(0,.199f,0,tram?1.04f:1.52f,.028f,7.63f,"DBCCAF");
-        int count=tram?18:20;
-        for(int i=0;i<count;i++){
-            float spacing=6.9f/count;
-            stop.Box(-side*(tram?.33f:.61f),.22f,-3.45f+spacing*(i+.5f),.095f,.023f,.12f,"E9B868");
-        }
-        if(!tram){
-            float back=side*.51f;
-            CampusBenches.LitterBin(stop,back-side*.10f,.213f,1.38f);
-            for(int i=-1;i<=1;i+=2){
-                stop.Box(back,1.16f,-.78f+i*1.37f,.105f,1.97f,.128f,"466369");
-                stop.Box(-side*.48f,1.16f,-.78f+i*1.37f,.095f,1.97f,.11f,"466369");
-                stop.Box(back-side*.28f,.47f,-.78f+i*.91f,.1f,.50f,.105f,"44575A");
-            }
-            stop.Box(back,1.26f,-.78f,.075f,1.51f,2.69f,"708F89");
-            stop.Box(back-side*.05f,1.53f,-1.23f,.025f,.077f,1.68f,"BBD2B5");
-            stop.Box(back-side*.05f,1.65f,-.43f,.025f,.071f,.70f,"BBD2B5");
-            for(int i=-1;i<=1;i++)
-                stop.Box(back-side*.25f+i*.11f,.68f,-.78f,.09f,.07f,1.97f,"A77152");
-            stop.Box(0,2.17f,-.78f,1.40f,.13f,3.04f,"313F48");
-            stop.Box(0,2.27f,-.78f,1.27f,.10f,2.96f,accent);
-            for(int i=-7;i<=7;i++)
-                stop.Box(0,2.33f,-.78f+i*.19f,1.09f,.028f,.037f,"6C9990");
-        }
-        float flag=side*(tram?.19f:.44f), signZ=side*2.72f;
-        stop.Box(flag,1.36f,signZ,.076f,2.28f,.086f,"52696B");
-        stop.Box(flag,2.30f,signZ,.10f,.33f,tram?.50f:.83f,accent);
-        stop.Box(flag-side*.068f,2.32f,signZ,.057f,.208f,tram?.34f:.24f,"E5E8DC");
-        stop.Box(flag-side*.1f,2.324f,signZ,.014f,.071f,tram?.207f:.174f,"324C61");
-        stop.Box(flag-side*.11f,2.258f,signZ+.064f,.014f,.034f,.044f,"293F46");
-        stop.Box(flag-side*.11f,2.258f,signZ-.064f,.014f,.034f,.044f,"293F46");
-        if(tram){
-            float face=flag-side*.108f;
-            Vector3 a=new(face,2.374f,signZ-.047f), b=new(face,2.422f,signZ), c=new(face,2.374f,signZ+.047f);
-            var stroke=Vector3.up*.015f;
-            stop.Face(new Color32(47,64,78,255),a,b,b+stroke,a+stroke);
-            stop.Face(new Color32(47,64,78,255),b,c,c+stroke,b+stroke);
-        }
-        stop.Box(flag,1.35f,signZ,.07f,.49f,.455f,tram?"DCDED3":"C9B89B");
-        for(int row=0;row<4;row++)
-            stop.Box(flag-side*.039f,1.49f-row*.092f,signZ,.01f,.021f,.285f,row==0?accent:"6A7D77");
-        string title="Прянишникова · "+(tram?"трамвай":"автобус");
-        var shelter=stop.Build(parent,title,ink,site);
-        shelter.localRotation=Along;
-        if(!tram)StopSign(shelter,board,side);
-        return shelter;
-    }
-
-    static void StopSign(Transform shelter,Material board,int side)
-    {
-        float x=-side*.673f,y=2.015f,v=.5f;
-        const float span=2.5f;
-        var mesh=new Mesh{name="Название остановки"};
-        float left=-.78f+side*span*.5f,right=-.78f-side*span*.5f;
-        mesh.vertices=new[]{
-            new Vector3(x,y,left),new Vector3(x,y,right),
-            new Vector3(x,y+.31f,right),new Vector3(x,y+.31f,left)
-        };
-        mesh.uv=new[]{new Vector2(0,v),new Vector2(1,v),new Vector2(1,v+.5f),new Vector2(0,v+.5f)};
-        mesh.colors32=new Color32[]{new(255,255,255,255),new(255,255,255,255),new(255,255,255,255),new(255,255,255,255)};
-        mesh.triangles=new[]{0,1,2,0,2,3};
-        var sign=new GameObject(mesh.name){layer=8};
-        sign.transform.SetParent(shelter,false);
-        sign.AddComponent<MeshFilter>().sharedMesh=mesh;
-        sign.AddComponent<MeshRenderer>().sharedMaterial=board;
     }
 }
