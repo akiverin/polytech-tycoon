@@ -108,7 +108,15 @@ internal sealed class CohortLift
         cabin.Box(new Vector3(0,-.02f,0),new Vector3(3.04f,.16f,1.9f),"B29A73");
         cabin.Box(new Vector3(0,.82f,.83f),new Vector3(3.01f,1.62f,.12f),"8EB0A8");
         cabin.Box(new Vector3(0,.82f,.73f),new Vector3(2.83f,.08f,.1f),"D6C597");
-        cabin.Box(new Vector3(0,1.68f,.13f),new Vector3(3.13f,.13f,1.61f),"526867");
+        // Open roof frame exposes the riders and printwork from the isometric camera.
+        foreach(float z in new[]{-.63f,.86f}){
+            cabin.Box(new Vector3(0,1.68f,z),new Vector3(3.13f,.13f,.17f),"526867");
+            cabin.Box(new Vector3(0,1.752f,z),new Vector3(3.02f,.022f,.12f),"8FA69D");
+        }
+        foreach(float x in new[]{-1.48f,1.48f}){
+            cabin.Box(new Vector3(x,1.68f,.115f),new Vector3(.17f,.13f,1.33f),"51656B");
+            cabin.Box(new Vector3(x,1.752f,.115f),new Vector3(.105f,.018f,1.31f),"92A79B");
+        }
         cabin.Box(new Vector3(0,1.59f,-.62f),new Vector3(1.7f,.045f,.055f),"F9DB91");
         foreach(float x in new[]{-1.49f,1.49f})
             cabin.Box(new Vector3(x,.79f,.24f),new Vector3(.09f,1.55f,1.05f),"738B85");

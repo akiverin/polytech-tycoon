@@ -85,9 +85,9 @@ def floor_tile(second):
     for i in range(21):
         x, y = 6+(i*19)%50, 6+(i*7)%12
         d.line((x, y, x+(i%3), y), fill=("#a5b3a0", "#728e88")[i%2])
-    for offset in (-4, 0, 4):
-        d.line((27, 13+offset//2, 31, 9+offset//2), fill="#e9d39f")
-        d.line((31, 9+offset//2, 35, 13+offset//2), fill="#e9d39f")
+    for y in (6, 12):
+        d.polygon([(26,y+4),(30,y),(33,y),(37,y+4),(34,y+4),
+                   (32,y+2),(31,y+2),(29,y+4)], fill="#e9d39f")
     d.line((10, 2, 53, 2), fill="#d79c68" if not second else "#73ac9f")
     return dimg
 
