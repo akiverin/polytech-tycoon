@@ -20,6 +20,21 @@ Shader "Campus/Pixel Canopy" {
  }
  fixed4 frag(V i):SV_Target {
    fixed4 c=tex2D(_MainTex,i.uv)*i.color;clip(c.a-.48);
+   // Keep the tree on the street and let the exposed rooms read through its crown.
+   float3 view=-UNITY_MATRIX_V[2].xyz;
+   bool activeMain=_CampusSectionCuts.x<10.1;
+   float cut=activeMain?_CampusSectionCuts.x:_CampusSectionCuts.y;
+   if((activeMain || cut<4.2) && i.world.y>cut+.35){
+     float2 onDeck=i.world.xz+view.xz*((cut+.35-i.world.y)/view.y);
+     float x=onDeck.x+.65;
+     bool overlaps=activeMain
+       ? onDeck.x>-12.5 && onDeck.x<11.3 && abs(onDeck.y-5.15-x*(x<0?4.65/11.85:-.8/11.95))<2.5
+       : (abs(x)<10.5 && abs(onDeck.y-20)<2.1) || (abs(x)<2 && onDeck.y>11.19 && onDeck.y<17.90);
+     if(overlaps){
+       float2 pixel=floor(i.pos.xy);
+       clip(frac(dot(pixel,float2(.7548777,.5698403)))-.73);
+     }
+   }
    half3 foliage=CampusGrade(c.rgb,0);
    // Edges of leaf clusters pick up the low, warm sun while trunks stay cool.
    half crown=smoothstep(.31,.77,i.uv.y)*smoothstep(.29,.64,dot(c.rgb,half3(.30,.57,.13)));

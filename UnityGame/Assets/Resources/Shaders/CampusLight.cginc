@@ -3,6 +3,7 @@
 float4 _CampusTint;
 float _CampusNight;
 float _CampusColorGrade;
+float4 _CampusSectionCuts;
 // Golden hour, lit windows, rain, and blue hour.
 float4 _CampusAtmosphere;
 // Street lamps, campus closing, and daylight reaching a room.

@@ -181,7 +181,7 @@ public sealed partial class CampusFloors
             if(!walk.initialized || owner!=walk.assignment || usesKitchen!=walk.hasCanteen)
                 BuildFacultyDay(walk,id,owner,usesKitchen);
             if(CampusCommute.Staff(walk.actor,2+id%2,(id%8)/2,world.Cam,out bool aboard)){
-                bool visible=!aboard && !IsInside && (id<AcademicState.BaseFacultyCount || CampusStudentCards.Observed==walk.actor);
+                bool visible=!aboard && (id<AcademicState.BaseFacultyCount || CampusStudentCards.Observed==walk.actor);
                 if(walk.actor.gameObject.activeSelf!=visible)walk.actor.gameObject.SetActive(visible);
             }else SampleFaculty(walk,minute);
         }
@@ -201,11 +201,11 @@ public sealed partial class CampusFloors
         var current=crossing && t>.5f?b.point:a.point;
         var actor=walk.actor;actor.Building=current.building;actor.Floor=current.floor;
         actor.gameObject.layer=current.building==0?8:0;
-        bool visible=current.building==0?plan==null:plan!=null && plan.building==current.building && plan.level==current.floor;
+        bool visible=current.building==0 || plan!=null && plan.building==current.building && plan.level==current.floor;
         if(actor.gameObject.activeSelf!=visible)actor.gameObject.SetActive(visible);
         var direction=crossing?Vector3.zero:b.point.feet-a.point.feet;
-        actor.transform.position=crossing?current.feet:Vector3.Lerp(a.point.feet,b.point.feet,t);
-        actor.transform.localScale=Vector3.one*(current.building==0?1.54f:1.10f);
+        Vector3 position=crossing?current.feet:Vector3.Lerp(a.point.feet,b.point.feet,t);
+        actor.transform.localScale=Vector3.one*(current.building==0?1.54f:.90f);
         actor.Activity=crossing?"Едет в лифте":a.activity;
         if(walk.classroom!=null && a.activity==walk.preparing && State.IsRoomTeaching(walk.assignment.id)){
             actor.Activity=walk.teaching;
@@ -214,10 +214,15 @@ public sealed partial class CampusFloors
             float stride=Mathf.Min(walk.classroom.width*.27f,walk.classroom.IsHall?1.64f:.83f);
             float shift=phase<39?0:phase<46?stride*Mathf.InverseLerp(39,46,phase):
                 phase<62?stride:stride*(1-Mathf.InverseLerp(62,69,phase));
-            actor.transform.position=TeachingPoint(walk.classroom,shift);
+            position=TeachingPoint(walk.classroom,shift);
             if(phase is >=39 and <46 or >=62 and <69)
                 direction=walk.classroom.Rotation*Vector3.right*(phase<46?1:-1);
         }
+        if(current.building!=0){
+            var space=new CampusFloorSpace(current.building,current.floor);
+            actor.transform.position=space.WorldPoint(position);
+            direction=space.WorldPoint(position+direction)-actor.transform.position;
+        }else actor.transform.position=position;
         if(!visible)return;
         float x=Vector3.Dot(world.Cam.transform.right,direction),z=Vector3.Dot(world.Cam.transform.forward,direction);
         int row=direction.sqrMagnitude<.0004f?4:Mathf.Abs(x)>Mathf.Abs(z)?x>0?3:1:z>0?2:0;
@@ -231,29 +236,33 @@ public sealed partial class CampusFloors
         chosen=null;menu=Flyout.None;loungeCard=false;
         RefreshRoomMarker();
         CampusStudentCards.Observe(actor);
-        FollowEmployee(actor);
+        FollowEmployee(actor,true);
     }
     internal void FocusFaculty(int id)
     {
         if(id>=0 && id<facultyWalks.Length)FindEmployee(facultyWalks[id]?.actor);
     }
-    internal void FollowEmployee(CampusActor actor)
+    internal void FollowEmployee(CampusActor actor,bool ease=false)
     {
-        if(actor.Building==0){if(IsInside)Exit();}
+        if(actor.Building==0){if(IsInside){Exit(false);ease=true;}}
         else if(plan==null || plan.building!=actor.Building || plan.level!=actor.Floor){
             PrepareFloorResources();
-            world.ShowExterior(false);SetFloor(actor.Building,actor.Floor);
-            if(chosen!=null){chosen=null;RefreshRoomMarker();}
+            SetFloor(actor.Building,actor.Floor);ease=true;
         }
-        world.Frame(actor.transform.position+Vector3.up*.62f,actor.Building==0?4.6f:3.35f,
-            actor.Building==0?42:-8,49);
+        var target=actor.transform.position+Vector3.up*.62f;
+        float size=actor.Building==0?4.6f:2.9f,angle=actor.Building==0?42:FloorYaw;
+        if(ease)world.Frame(target,size,angle,52);
+        else if(!world.CameraMoving)world.FrameImmediately(target,size,angle,52);
     }
 
     bool StaffSightlines(CampusActor person)
     {
+        if(person.Building!=plan.building || person.Floor!=plan.level)return false;
+        var local=FloorSpace.PlanPoint(person.transform.position);
+        var view=FloorSpace.PlanDirection(person.transform.position,-world.Cam.transform.forward);
         for(int i=0;i<plan.rooms.Length && i<staffWallHeights.Length;i++){
             var room=plan.rooms[i];var inverse=Quaternion.Inverse(room.Rotation);
-            bool blocks=CohortJourney.WallBetween(room,inverse,inverse*(-world.Cam.transform.forward),person.transform.position);
+            bool blocks=CohortJourney.WallBetween(room,inverse,inverse*view,local);
             staffWallHeights[i]=blocks?.29f:1.7f;
         }
         CampusFloorMesh.ApplyCutaways(staffWallHeights);

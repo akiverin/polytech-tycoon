@@ -5,6 +5,8 @@ public sealed class CampusWorld : MonoBehaviour
     public static Font Typeface {get; private set;}
     public Camera Cam { get; private set; }
     public static Camera ActiveCamera { get; private set; }
+    internal bool CameraMoving=>cameraTravel<1;
+    internal bool SectionMoving=>sectionTravel<1;
     CampusFloors floors;
     CampusMarina marina;
     CampusProjects projects;
@@ -12,6 +14,15 @@ public sealed class CampusWorld : MonoBehaviour
     Transform exterior,fence;
     Vector3 focus;
     float yaw,pitch;
+    Vector3 startFocus,targetFocus;
+    Vector3 startLens,targetLens;
+    float cameraTravel=1;
+    Vector4 startSection,targetSection,section;
+    float sectionTravel=1;
+    int sectionBuilding;
+    readonly BoxCollider[][] buildingHits=new BoxCollider[2][];
+    const float CameraSeconds=.48f,SectionSeconds=.38f;
+    static readonly Vector4 CompleteCampus=new(14,7,0,0);
     float lastAspect;
     Vector2 press,previous;
     bool dragging,rotating,multi,allowPick,multiOnHud;
@@ -42,10 +53,10 @@ public sealed class CampusWorld : MonoBehaviour
         exterior.gameObject.AddComponent<CampusTraffic>();
         exterior.gameObject.AddComponent<CampusDayShadows>();
         float rise=CampusArchitecture.MainElevation;
-        HitBuilding("1",new Vector3(-6.5f,4.7f+rise*.5f,2.7f),new Vector3(12.7f,9.55f+rise,4.8f),-21);
-        HitBuilding("1",new Vector3(5.3f,4.7f+rise*.5f,4.7f),new Vector3(11.9f,9.55f+rise,4.9f),4);
-        HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,20),new Vector3(21,4.7f,4.2f),0);
-        HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,14.57f),new Vector3(4,4.7f,6.76f),0);
+        buildingHits[0]=new[]{HitBuilding("1",new Vector3(-6.5f,0,2.7f),new Vector3(12.7f,9.55f+rise,4.8f),-21),
+            HitBuilding("1",new Vector3(5.3f,0,4.7f),new Vector3(11.9f,9.55f+rise,4.9f),4)};
+        buildingHits[1]=new[]{HitBuilding("2",new Vector3(CampusPassage.CenterX,0,20),new Vector3(21,4.7f,4.2f),0),
+            HitBuilding("2",new Vector3(CampusPassage.CenterX,0,14.57f),new Vector3(4,4.7f,6.76f),0)};
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
         floors.Initialize(saved);
@@ -55,7 +66,9 @@ public sealed class CampusWorld : MonoBehaviour
         projects=exterior.gameObject.AddComponent<CampusProjects>();projects.Init(this,floors.GameState);
         commute=exterior.gameObject.AddComponent<CampusCommute>();commute.Init(this,floors.GameState);
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
-        ShowExterior(true);
+        Cam.cullingMask=(1<<8)|1;
+        SetSection(0,0,0);
+        FrameImmediately(new Vector3(-1,1.8f,4.2f),Mathf.Max(17.5f,22f/Cam.aspect),25,42);
         session.Initialize(this,floors,clock,options);
     }
 
@@ -65,20 +78,39 @@ public sealed class CampusWorld : MonoBehaviour
         if(installed && !fence)fence=CampusFence.Build(exterior);
         if(fence && fence.gameObject.activeSelf!=installed)fence.gameObject.SetActive(installed);
     }
-    void HitBuilding(string id,Vector3 position,Vector3 size,float rotation)
+    BoxCollider HitBuilding(string id,Vector3 position,Vector3 size,float rotation)
     {
         var o=new GameObject(id);o.transform.SetParent(exterior);o.transform.position=position;
-        o.transform.rotation=Quaternion.Euler(0,rotation,0);o.AddComponent<BoxCollider>().size=size;
+        o.transform.rotation=Quaternion.Euler(0,rotation,0);
+        var box=o.AddComponent<BoxCollider>();box.size=size;box.center=Vector3.up*(size.y*.5f);
+        return box;
     }
-    public void ShowExterior(bool visible)
+
+    internal void SetSection(int building,int level,float cut)
     {
-        // The walking schedule keeps running while the player inspects a classroom.
-        Shader.SetGlobalFloat("_CampusInside",visible?0:1);
-        Cam.cullingMask=visible?(1<<8):1;CampusSound.SetLocation(!visible);
-        Cam.backgroundColor=visible?new Color32(179,188,153,255):new Color32(224,215,193,255);
-        if(visible)Home();
+        startSection=section;
+        targetSection=CompleteCampus;
+        if(building!=0){targetSection[building-1]=cut;targetSection.z=level<3?2:level==3?1:0;}
+        sectionTravel=sectionBuilding!=building?0:1;
+        sectionBuilding=building;
+        CampusSound.SetLocation(building!=0);
+        if(sectionTravel==1)ApplySection(targetSection);
     }
-    void Home()=>Frame(new Vector3(-1,1.8f,4.2f),Mathf.Max(17.5f,22f/Cam.aspect),25,42);
+
+    void ApplySection(Vector4 value)
+    {
+        section=value;
+        Shader.SetGlobalVector("_CampusSectionCuts",value);
+        for(int i=0;i<buildingHits.Length;i++){
+            float height=Mathf.Min(value[i],i==0?CampusArchitecture.MainRoof:4.7f);
+            foreach(var box in buildingHits[i]){
+                var size=box.size;size.y=height;box.size=size;box.center=Vector3.up*(height*.5f);
+            }
+        }
+    }
+
+    internal void Home()=>Frame(new Vector3(-1,1.8f,4.2f),Mathf.Max(17.5f,22f/Cam.aspect),25,42);
+    internal void OpenProjects()=>projects.Open();
     internal void ShowTitleView()
     {
         bool wide=CampusSession.WideMenu;
@@ -89,13 +121,39 @@ public sealed class CampusWorld : MonoBehaviour
         var center=new Vector3(-2,2,5);
         if(wide)center-=rotation*Vector3.right*(size*Cam.aspect*.42f);
         else center-=rotation*Vector3.up*(size*.13f);
-        focus=center;yaw=angle;pitch=elevation;
+        cameraTravel=1;focus=center;yaw=angle;pitch=elevation;
         Cam.orthographicSize=size;lastAspect=Cam.aspect;
         ApplyCamera();
     }
-    void Waterfront()=>Frame(new Vector3(-5.3f,1,-4.9f),Mathf.Max(5.8f,7.3f/Cam.aspect),21,31);
-    public void Frame(Vector3 target,float orthoSize,float angle,float elevation){
+    public void Frame(Vector3 target,float orthoSize,float angle,float elevation)
+    {
+        startFocus=focus;targetFocus=target;
+        startLens=new Vector3(Cam.orthographicSize,yaw,pitch);
+        targetLens=new Vector3(orthoSize,yaw+Mathf.DeltaAngle(yaw,angle),elevation);
+        cameraTravel=0;
+    }
+
+    internal void FrameImmediately(Vector3 target,float orthoSize,float angle,float elevation){
+        cameraTravel=1;
         focus=target;yaw=angle;pitch=elevation;Cam.orthographicSize=orthoSize;ConstrainCamera();
+    }
+
+    void UpdateFraming()
+    {
+        if(!CampusSession.Running)return;
+        if(sectionTravel<1){
+            sectionTravel=Mathf.Min(1,sectionTravel+Time.unscaledDeltaTime/SectionSeconds);
+            var next=Vector4.Lerp(startSection,targetSection,Mathf.SmoothStep(0,1,sectionTravel));
+            next.z=sectionTravel>.55f?targetSection.z:startSection.z;
+            ApplySection(next);
+        }
+        if(cameraTravel>=1)return;
+        cameraTravel=Mathf.Min(1,cameraTravel+Time.unscaledDeltaTime/CameraSeconds);
+        float u=Mathf.SmoothStep(0,1,cameraTravel);
+        var lens=Vector3.Lerp(startLens,targetLens,u);
+        focus=Vector3.Lerp(startFocus,targetFocus,u);
+        Cam.orthographicSize=lens.x;yaw=lens.y;pitch=lens.z;
+        ConstrainCamera();
     }
     void ApplyCamera(){
         var rotation=Quaternion.Euler(pitch,yaw,0);
@@ -104,7 +162,6 @@ public sealed class CampusWorld : MonoBehaviour
     void ConstrainCamera()
     {
         lastAspect=Cam.aspect;
-        if((Cam.cullingMask & (1<<8))==0){ApplyCamera();return;}
         var rotation=Quaternion.Euler(pitch,yaw,0);
         Vector3 Flat(Vector3 axis){
             var forward=rotation*Vector3.forward;
@@ -123,12 +180,12 @@ public sealed class CampusWorld : MonoBehaviour
     }
     Vector3 Ground(Vector2 screen){
         var ray=Cam.ScreenPointToRay(screen);
-        return ray.origin+ray.direction*(-ray.origin.y/ray.direction.y);
+        return ray.GetPoint(((floors.IsInside?floors.FloorSpace.Height:0)-ray.origin.y)/ray.direction.y);
     }
     void Anchor(Vector2 before,Vector2 after,float zoom,float turn){
-        var at=Ground(before);Cam.orthographicSize=Mathf.Clamp(Cam.orthographicSize*zoom,2.3f,Mathf.Max(67,48/Cam.aspect));
+        cameraTravel=1;
+        var at=Ground(before);Cam.orthographicSize=Mathf.Clamp(Cam.orthographicSize*zoom,floors.IsInside?1.7f:2.3f,Mathf.Max(67,48/Cam.aspect));
         if(CampusOptions.Rotate)yaw+=turn*CampusOptions.Sensitivity;ApplyCamera();focus+=at-Ground(after);
-        if(floors.IsInside){focus.x=Mathf.Clamp(focus.x,-55,55);focus.z=Mathf.Clamp(focus.z,-50,60);}
         ConstrainCamera();
     }
     bool Hud(Vector2 p){
@@ -143,16 +200,19 @@ public sealed class CampusWorld : MonoBehaviour
         previous=p;
     }
     void End(Vector2 p){
-        if(dragging || !allowPick || floors.IsInside)return;
+        if(dragging || !allowPick || SectionMoving || Hud(p))return;
         var ray=Cam.ScreenPointToRay(p);
-        bool building=Physics.Raycast(ray,out var hit);
-        if(projects.TryOpen(ray,building?hit.distance:float.PositiveInfinity) || CampusStudentCards.TryPick(Cam,p))return;
-        if(building)
-            floors.Enter(hit.collider.name=="2"?2:1);
+        bool hitBuilding=Physics.Raycast(ray,out var hit,Cam.farClipPlane,1<<8);
+        int building=hitBuilding?(hit.collider.name=="2"?2:1):0;
+        float distance=hitBuilding?hit.distance:float.PositiveInfinity;
+        if(floors.TryPickFloor(p,ray,building,distance) || CampusStudentCards.TryPick(Cam,p))return;
+        if(projects.TryOpen(ray,distance)){floors.Exit(false);return;}
+        if(building!=0)floors.Enter(building);
     }
     void Update(){
         if(CampusSession.AtTitle){ShowTitleView();return;}
-        if(!Mathf.Approximately(lastAspect,Cam.aspect))ConstrainCamera();
+        UpdateFraming();
+        if(!Mathf.Approximately(lastAspect,Cam.aspect)){ConstrainCamera();floors.RefitFloor();}
         int n=Input.touchCount;
         if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || CampusTransitPanel.Blocked || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
         if(n>=2){
@@ -182,7 +242,7 @@ public sealed class CampusWorld : MonoBehaviour
             if(Input.GetMouseButton(0)||Input.GetMouseButton(1))Drag(p);
             if(Input.GetMouseButtonUp(0))End(p);
             float wheel=Input.mouseScrollDelta.y;
-            if(Mathf.Abs(wheel)>.001f)Anchor(p,p,Mathf.Exp(-Mathf.Clamp(wheel,-4,4)*.13f*CampusOptions.Sensitivity),0);
+            if(Mathf.Abs(wheel)>.001f && !Hud(p))Anchor(p,p,Mathf.Exp(-Mathf.Clamp(wheel,-4,4)*.13f*CampusOptions.Sensitivity),0);
         }
         previousTouches=n;
     }
@@ -244,7 +304,7 @@ public sealed class CampusWorld : MonoBehaviour
         CampusPalette.Tile(new Rect(bx,by,bw,52),CampusPalette.Navy);
         float step=(bw-8)/5;
         Rect Cell(int i)=>new Rect(bx+4+step*i,by+3,step,46);
-        if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,!onProjects)){if(onProjects)projects.Dismiss();Home();CampusSound.Play("tap");}
+        if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,!onProjects)){if(onProjects)projects.Dismiss();if(floors.IsInside)floors.Exit();else Home();CampusSound.Play("tap");}
         if(CampusPalette.Nav(Cell(1),CampusIcon.Projects,"Проекты",CampusPalette.Sun,onProjects)){if(onProjects)projects.Dismiss();else projects.Open();}
         if(CampusPalette.Nav(Cell(2),CampusIcon.Staff,"Ректорат",CampusPalette.Violet)){if(onProjects)projects.Dismiss();floors.ToggleStaff();}
         if(CampusPalette.Nav(Cell(3),CampusIcon.Broom,"Службы",CampusPalette.Peach)){if(onProjects)projects.Dismiss();CampusServices.Show();}

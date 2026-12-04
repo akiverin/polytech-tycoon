@@ -14,12 +14,11 @@ public sealed partial class CampusFloors
         }
         if(!IsShowing(report)){
             PrepareFloorResources();
-            world.ShowExterior(false);
             SetFloor(report.Building,report.Floor);
         }
         menu=Flyout.None;
         CloseRoomCard();
-        world.Frame(report.Point+Vector3.up*.42f,Mathf.Max(3.2f,3.6f/world.Cam.aspect),0,54);
+        FrameFloorPoint(report.Point+Vector3.up*.42f,Mathf.Max(2.8f,3.2f/world.Cam.aspect));
     }
 
     internal void OpenReportAction(StudentReport report)

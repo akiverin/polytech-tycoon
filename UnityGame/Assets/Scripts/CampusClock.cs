@@ -156,13 +156,11 @@ public sealed class CampusClock : MonoBehaviour
         ShadowStrength=Sunlight*(1-cloud*.58f);
         if(CampusSession.AtTitle)ShadowStrength=Mathf.Max(.76f,ShadowStrength);
         if(world && world.Cam){
-            bool outside=(world.Cam.cullingMask & (1<<8))!=0;
             Color sky=Color.Lerp(new Color32(39,51,86,255),new Color32(175,184,143,255),Sunlight);
             sky=Color.Lerp(sky,new Color32(151,133,141,255),sunrise*.31f);
             sky=Color.Lerp(sky,new Color32(193,149,116,255),sunset*.39f);
             sky=Color.Lerp(sky,new Color(.72f,.78f,.77f),mist*.17f+flash*.18f);
-            world.Cam.backgroundColor=outside?sky:
-                Color.Lerp(new Color32(118,126,150,255),new Color32(216,210,191,255),Sunlight*.65f+.35f);
+            world.Cam.backgroundColor=sky;
         }
     }
 

@@ -25,8 +25,9 @@ public sealed partial class CampusFloors
 
     Rect RoomCardClearArea(Rect panel)
     {
-        const float safeTop=91;
-        var clear=ClassroomSideDock?new Rect(12,safeTop,panel.x-24,Height-safeTop-53):
+        float safeTop=VerticalFloorRail?91:FloorRailRect().yMax+8;
+        float left=VerticalFloorRail?68:12;
+        var clear=ClassroomSideDock?new Rect(left,safeTop,panel.x-left-12,Height-safeTop-53):
             new Rect(10,safeTop,Width-20,panel.y-safeTop-8);
         if(clear.height<68){float end=clear.yMax;clear.y=62;clear.height=Mathf.Max(22,end-clear.y);}
         return clear;
@@ -37,29 +38,29 @@ public sealed partial class CampusFloors
         scale=FloorGuiScale;
         var clear=RoomCardClearArea(ClassroomCardRect());
         bool workshop=plan.building==2;
-        float yaw=workshop?-19:0,pitch=workshop?49:53;
+        float yaw=FloorYaw,pitch=workshop?54:51;
         var rotation=Quaternion.Euler(pitch,yaw,0);
         var right=rotation*Vector3.right;var up=rotation*Vector3.up;
-        var focus=chosen.Position+Vector3.up*.62f;
+        var focus=FloorSpace.WorldPoint(chosen.Position+Vector3.up*.62f);
         float minX=float.PositiveInfinity,minY=minX,maxX=float.NegativeInfinity,maxY=maxX;
         int side=CampusFloorMesh.DoorSide(chosen);
         for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)for(int y=0;y<=1;y++){
             float edge=CampusFloorMesh.CornerX(chosen,x,z*chosen.depth*.5f)+x*.18f;
-            var point=chosen.Local(edge,.15f+y*1.52f,
-                z*(chosen.depth*.5f+.18f+(z==side?.92f:0)))-focus;
+            var point=FloorSpace.WorldPoint(chosen.Local(edge,.15f+y*1.52f,
+                z*(chosen.depth*.5f+.18f+(z==side?.92f:0))))-focus;
             float px=Vector3.Dot(point,right),py=Vector3.Dot(point,up);
             minX=Mathf.Min(minX,px);maxX=Mathf.Max(maxX,px);
             minY=Mathf.Min(minY,py);maxY=Mathf.Max(maxY,py);
         }
-        FrameClearArea(clear,focus,right,up,minX,maxX,minY,maxY,yaw,pitch);
+        FrameClearArea(clear,focus,right,up,minX,maxX,minY,maxY,yaw,pitch,.79f);
         cardScale=scale;cardScreenWidth=Screen.width;cardScreenHeight=Screen.height;
     }
 
     void FrameClearArea(Rect clear,Vector3 focus,Vector3 right,Vector3 up,
-        float minX,float maxX,float minY,float maxY,float yaw,float pitch)
+        float minX,float maxX,float minY,float maxY,float yaw,float pitch,float fill=.86f)
     {
-        float pixelsPerUnit=Mathf.Min(clear.width/(maxX-minX),clear.height/(maxY-minY))*.93f;
-        float size=Mathf.Max(2.3f,Height/(2*pixelsPerUnit));
+        float pixelsPerUnit=Mathf.Min(clear.width/(maxX-minX),clear.height/(maxY-minY))*fill;
+        float size=Mathf.Max(2.45f,Height/(2*pixelsPerUnit));
         float guiPerUnit=Height/(2*size);
         focus+=right*((minX+maxX)*.5f-(clear.center.x-Width*.5f)/guiPerUnit)
              +up*((minY+maxY)*.5f+(clear.center.y-Height*.5f)/guiPerUnit);
@@ -70,7 +71,6 @@ public sealed partial class CampusFloors
     {
         chosen=null;
         loungeCard=false;
-        possibleTap=false;
         RefreshRoomMarker();
     }
 

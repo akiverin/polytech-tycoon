@@ -15,6 +15,7 @@ internal sealed class CampusSecurityTeam
         scene=new GameObject("Охрана кампуса").transform;
         scene.SetParent(parent,false);
         ink=new Material(Resources.Load<Shader>("Shaders/StudentPixel"));
+        ink.SetFloat("_CampusInterior",1);
     }
 
     internal CampusActor Employee(int index)=>index>=0 && index<actors.Length?actors[index]:null;
@@ -49,13 +50,15 @@ internal sealed class CampusSecurityTeam
                 heading=phase<length?Vector3.right:Vector3.left;
                 actor.Activity=i==1?"Наблюдает за входом":"Проверяет правое крыло";
             }
-            actor.transform.position=at;
+            var space=new CampusFloorSpace(plan);
+            actor.transform.position=space.WorldPoint(at);
+            heading=space.WorldPoint(at+heading)-actor.transform.position;
             actor.transform.rotation=Quaternion.Euler(0,camera.transform.eulerAngles.y,0);
-            actor.transform.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,camera.transform.up.y),1.11f);
+            actor.transform.localScale=new Vector3(.90f,.90f/Mathf.Max(.53f,camera.transform.up.y),.90f);
             var render=actor.GetComponent<SpriteRenderer>();
             int pose;
             if(seated){
-                Vector3 seatForward=post.Rotation*Vector3.forward;
+                Vector3 seatForward=(space.WorldPoint(at+post.Rotation*Vector3.forward)-actor.transform.position).normalized;
                 float side=Vector3.Dot(camera.transform.right,seatForward);
                 bool profile=Mathf.Abs(side)>.72f;
                 pose=Seated+(profile?2:Vector3.Dot(camera.transform.forward,seatForward)>0?1:0);

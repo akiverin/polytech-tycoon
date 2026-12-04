@@ -9,12 +9,14 @@ internal sealed class CampusFloorLife : MonoBehaviour
     float[] distance;
     float length, travel;
     bool library,visible=true;
+    CampusFloorSpace space;
     public void Populate(FloorPlan plan,AcademicState state)
     {
+        space=new CampusFloorSpace(plan);
         if(!state.Available(plan))return;
         foreach(var room in plan.rooms)
             if(room.kind=="canteen" && state.Get(room.Key)!=null)
-                CampusSprites.Cook(transform,room.Local(-1.99f,.17f,-1.44f));
+                CampusSprites.Cook(transform,space.WorldPoint(room.Local(-1.99f,.17f,-1.44f)));
         foreach(var room in plan.rooms)
             if(room.kind=="class" && state.Get(room.Key)!=null)return;
         library=plan.building==1 && plan.level==7;
@@ -68,8 +70,9 @@ internal sealed class CampusFloorLife : MonoBehaviour
         int k=1;while(k<distance.Length-1 && at>distance[k])k++;
         Vector2 dir=(path[k]-path[k-1]).normalized;
         Vector2 pos=path[k-1]+dir*(at-distance[k-1]);
-        w.actor.transform.position=new Vector3(pos.x,.16f,pos.y);
-        Vector3 movement=new Vector3(dir.x,0,dir.y);
+        var feet=new Vector3(pos.x,.16f,pos.y);
+        w.actor.transform.position=space.WorldPoint(feet);
+        Vector3 movement=space.WorldPoint(feet+new Vector3(dir.x,0,dir.y))-w.actor.transform.position;
         var cam=CampusWorld.ActiveCamera;
         float x=Vector3.Dot(cam.transform.right,movement),z=Vector3.Dot(cam.transform.forward,movement);
         int pose=Mathf.Abs(x)>Mathf.Abs(z)?(x>0?3:1):(z>0?2:0);

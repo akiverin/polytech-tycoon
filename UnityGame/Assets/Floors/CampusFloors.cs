@@ -7,19 +7,20 @@ public sealed partial class CampusFloors : MonoBehaviour
     enum Flyout { None, Floors, Rooms, RoomBlock }
     GameObject roomMarker;
     readonly List<Rect> occupied = new List<Rect>();
+    readonly int[] lastViewed={3,0};
     CohortJourney journey;
     AcademicState state;
     CampusPlans catalog;
     FloorPlan plan;
     CampusRoom chosen;
     CampusWorld world;
-    GameObject stage;
+    GameObject stage, departingStage;
     MeshFilter geometry;
     Material material;
     Flyout menu;
     Vector2 scroll, press;
     float scale, panelWidth, panelTop, reqHoldTill, noticeUntil;
-    bool possibleTap, seenFirstArrival;
+    bool seenFirstArrival;
     string notice="";
     RoomProgress lesson;
     int commuteInDay,commuteOutDay;
@@ -27,6 +28,9 @@ public sealed partial class CampusFloors : MonoBehaviour
     static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
 
     public bool IsInside => plan!=null;
+    internal bool FloorControlsOpen=>IsInside && (menu!=Flyout.None || chosen!=null || loungeCard);
+    internal CampusFloorSpace FloorSpace {get;private set;}
+    float FloorYaw=>plan.building==1?18:-148;
     public long Balance => State.money;
     public bool InTransit => journey!=null && journey.OnPlan(plan) && !journey.Settled;
     string MotionStatus => State.timetableEnabled ? ScheduleCaption : journey==null ? "Ожидает назначения" : journey.Status;
@@ -77,36 +81,80 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(building!=1 && building!=2)return;
         PrepareFloorResources();
-        world.ShowExterior(false);
-        SetFloor(building,building==2 && !State.FloorOpen(2,3)?1:3);
+        if(plan?.building==building){CloseRoomCard();menu=Flyout.None;FrameFloor();return;}
+        int level=lastViewed[building-1];
+        SetFloor(building,level!=0?level:State.FloorOpen(2,3)?3:1);
     }
 
     void SetFloor(int building,int level)
     {
-        plan=System.Array.Find(catalog.floors,p=>p.building==building && p.level==level);
-        chosen=building==1 && level==3 && (State.Get(AcademicState.FirstRoom)==null || string.IsNullOrEmpty(State.assigned))
-            ? System.Array.Find(plan.rooms,r=>r.id==AcademicState.FirstRoom) : null;
+        var target=System.Array.Find(catalog.floors,p=>p.building==building && p.level==level);
+        if(target==null)return;
+        if(plan!=null && plan.building!=building)RetireStage();
+        plan=target;chosen=null;
+        lastViewed[building-1]=level;
+        FloorSpace=new CampusFloorSpace(plan);
+        world.SetSection(building,level,FloorSpace.Height+.021f);
         menu=Flyout.None;scroll=Vector2.zero;notice="";loungeCard=false;
         Rebuild();
-        if(!State.Available(plan))menu=Flyout.Floors;
-        if(chosen!=null){FrameClassroomCard();return;}
-        float halfWidth=building==1?15.7f:18.3f;
-        world.Frame(new Vector3(0,.35f,building==1?-1.8f:-6),Mathf.Max(building==1?6.2f:10.4f,halfWidth/world.Cam.aspect),0,59);
+        FrameFloor();
     }
 
-    public void Exit()
+    void FrameFloor()
+    {
+        scale=FloorGuiScale;
+        const float pitch=55;
+        var rotation=Quaternion.Euler(pitch,FloorYaw,0);
+        Vector3 right=rotation*Vector3.right,up=rotation*Vector3.up;
+        Vector3 focus=geometry.sharedMesh.bounds.center;
+        focus.y=FloorSpace.Height+.56f;
+        float minX=float.PositiveInfinity,maxX=float.NegativeInfinity,minY=minX,maxY=maxX;
+        foreach(var slab in plan.slabs)
+            for(int x=-1;x<=1;x+=2)for(int z=-1;z<=1;z+=2)for(int y=0;y<=1;y++){
+                Vector3 p=FloorSpace.WorldPoint(slab.Local(x*slab.width*.5f,y*1.65f,z*slab.depth*.5f))-focus;
+                float px=Vector3.Dot(p,right),py=Vector3.Dot(p,up);
+                minX=Mathf.Min(minX,px);maxX=Mathf.Max(maxX,px);minY=Mathf.Min(minY,py);maxY=Mathf.Max(maxY,py);
+            }
+        bool wide=VerticalFloorRail;
+        float top=wide?72:FloorRailRect().yMax+8;
+        var clear=new Rect(wide?65:10,top,Width-(wide?85:20),Mathf.Max(80,Height-top-77));
+        FrameClearArea(clear,focus,right,up,minX,maxX,minY,maxY,FloorYaw,pitch,.83f);
+    }
+
+    internal void RefitFloor()
+    {
+        if(IsInside && !FloorControlsOpen)FrameFloor();
+    }
+
+    public void Exit(bool returnToMap=true)
     {
         if(!IsInside)return;
         if(journey!=null)journey.Show(false);
-        DropStage();plan=null;loungeCard=false;ShowScheduledGroups();chosen=null;menu=Flyout.None;possibleTap=false;
-        world.ShowExterior(true);
+        RetireStage();plan=null;loungeCard=false;ShowScheduledGroups();chosen=null;menu=Flyout.None;
+        world.SetSection(0,0,0);
+        if(returnToMap)world.Home();
     }
 
     void DropStage()
     {
         RemoveRoomMarker();
-        if(stage) { stage.SetActive(false);Destroy(stage); }
-        if(geometry && geometry.sharedMesh)Destroy(geometry.sharedMesh);
+        ReleaseStage(stage);
+        stage=null;geometry=null;
+    }
+
+    void RetireStage()
+    {
+        RemoveRoomMarker();
+        ReleaseStage(departingStage);
+        departingStage=stage;stage=null;geometry=null;
+    }
+
+    static void ReleaseStage(GameObject floor)
+    {
+        if(!floor)return;
+        floor.SetActive(false);
+        Destroy(floor.GetComponent<MeshFilter>().sharedMesh);
+        Destroy(floor);
     }
 
     void RemoveRoomMarker()
@@ -120,7 +168,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         RemoveRoomMarker();
         if(!stage || chosen?.kind!="class")return;
-        var mesh=new CampusFloorMesh().BuildRoomMarker(chosen);
+        var mesh=new CampusFloorMesh().BuildRoomMarker(chosen,FloorSpace);
         mesh.UploadMeshData(true);
         roomMarker=new GameObject(mesh.name);
         roomMarker.transform.SetParent(stage.transform,false);
@@ -132,8 +180,10 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         DropStage();
         stage=new GameObject("Этаж "+plan.level+" • корпус "+plan.building);
+        stage.transform.position=Vector3.up*FloorSpace.Height;
+        stage.transform.localScale=new Vector3(1,CampusFloorSpace.VerticalScale,1);
         geometry=stage.AddComponent<MeshFilter>();
-        var mesh=new CampusFloorMesh().Build(plan,State);
+        var mesh=new CampusFloorMesh().Build(plan,State,FloorSpace);
         mesh.UploadMeshData(true);
         geometry.sharedMesh=mesh;
         stage.AddComponent<MeshRenderer>().sharedMaterial=material;
@@ -167,8 +217,10 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(room.kind=="lift"){ menu=Flyout.Floors;return; }
         chosen=room;menu=Flyout.None;RefreshRoomMarker();
         if(room.kind=="class"){FrameClassroomCard();return;}
-        world.Frame(room.Position+Vector3.up*.42f,Mathf.Max(4f,(room.width*.5f+2.5f)/world.Cam.aspect),0,51);
+        FrameFloorPoint(room.Position+Vector3.up*.42f,Mathf.Max(3.2f,(room.width*.35f+2.3f)/world.Cam.aspect));
     }
+
+    void FrameFloorPoint(Vector3 point,float size)=>world.Frame(FloorSpace.WorldPoint(point),size,FloorYaw,54);
 
     void LateUpdate()
     {
@@ -185,6 +237,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(journey!=null)journey.Dispose();
         foreach(var cohort in teachingGroups)cohort.Dispose();
         DropStage();
+        ReleaseStage(departingStage);
         if(material){Destroy(material.mainTexture);Destroy(material);}
     }
 
@@ -243,16 +296,16 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void Update()
     {
-        if(!CampusSession.Running){possibleTap=false;return;}
+        if(!CampusSession.Running)return;
+        if(departingStage && !world.SectionMoving){ReleaseStage(departingStage);departingStage=null;}
         TickAcademicDay();
         TickFaculty();
         TickCommuteHandoffs();
         if(State.StudyGroups>1)ShowScheduledGroups();
         if(!State.timetableEnabled && journey!=null)journey.Show(journey.OnPlan(plan));
-        if(CampusOptions.Blocked || CampusStudentCards.Opened){possibleTap=false;return;}
-        if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked){possibleTap=false;return;}
+        if(CampusOptions.Blocked || CampusStudentCards.Opened || CampusProjects.Blocked)return;
+        if(CampusMarina.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked)return;
         if(RankingVisible){
-            possibleTap=false;
             if(Input.GetKeyDown(KeyCode.Escape))ToggleRanking();
             return;
         }
@@ -261,30 +314,27 @@ public sealed partial class CampusFloors : MonoBehaviour
         {
             if(menu!=Flyout.None)menu=Flyout.None;
             else if(chosen!=null || loungeCard)CloseRoomCard();
-            else Exit();
             return;
         }
-        if(Input.touchCount>1){possibleTap=false;return;}
-        if(Input.GetMouseButtonDown(0)){press=Input.mousePosition;possibleTap=menu==Flyout.None && !AboveControls(press);}
-        if(!possibleTap)return;
-        Vector2 cursor=Input.mousePosition;
-        if((cursor-press).sqrMagnitude>100*scale*scale)possibleTap=false;
-        if(!possibleTap||!Input.GetMouseButtonUp(0))return;
-        possibleTap=false;
-        if(AboveControls(cursor))return;
-        if(chosen!=null && CampusStudentCards.TryPick(world.Cam,cursor,chosen))return;
-        if(loungeCard && CampusStudentCards.TryPick(world.Cam,cursor))return;
-        var ray=world.Cam.ScreenPointToRay(cursor);
-        if(!new Plane(Vector3.up,-.17f).Raycast(ray,out var distance))return;
-        var hit=ray.GetPoint(distance);
-        if(PickLounge(hit))return;
+        if(Input.GetMouseButtonDown(0))press=Input.mousePosition;
+    }
+
+    internal bool TryPickFloor(Vector2 cursor,Ray ray,int obstruction,float wallDistance)
+    {
+        if(!IsInside || AboveControls(cursor))return false;
+        if(!new Plane(Vector3.up,-(FloorSpace.Height+.17f*CampusFloorSpace.VerticalScale)).Raycast(ray,out float distance)
+            || obstruction!=0 && obstruction!=plan.building && wallDistance<distance)return false;
+        Vector3 hit=FloorSpace.PlanPoint(ray.GetPoint(distance));
+        if(chosen!=null && CampusStudentCards.TryPick(world.Cam,cursor,chosen))return true;
+        if(loungeCard && CampusStudentCards.TryPick(world.Cam,cursor))return true;
+        if(PickLounge(hit))return true;
         foreach(var room in plan.rooms)
         {
             if(!room.Accessible)continue;
             if(CampusFloorMesh.Contains(room,hit))
-            {Select(room);return;}
+            {Select(room);return true;}
         }
-        CampusStudentCards.TryPick(world.Cam,cursor);
+        return false;
     }
 
     void TickCommuteHandoffs()
@@ -307,7 +357,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
-        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
+        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || FloorRailRect().Contains(new Vector2(x,y)) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
         if(loungeCard)return LoungeCardRect().Contains(new Vector2(x,y));
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
@@ -403,7 +453,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void OnGUI()
     {
-        if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
+        if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || (!IsInside && !RankingVisible))return;
         Skin();
         scale=RankingVisible?Mathf.Min(FloorGuiScale,CampusOptions.InterfaceScale*1.14f):FloorGuiScale;
         var matrix=GUI.matrix;var tint=GUI.color;var depth=GUI.depth;
@@ -418,11 +468,13 @@ public sealed partial class CampusFloors : MonoBehaviour
             var card=new Rect(9,9,Mathf.Min(214,available-fundWidth-23),43);
             Plate(card,Navy);
             Label(new Rect(card.x+10,card.y+3,card.width-19,19),"Корпус "+plan.building+"  /  Этаж "+plan.level,14,true,false,Cream);
-            Label(new Rect(card.x+10,card.y+22,card.width-20,15),"Ур. "+State.Level+"   ·   "+State.Rank+" место",11,false,false,new Color32(236,212,169,255));
+            string detail=State.Available(plan)?"Ур. "+State.Level+"   ·   "+State.Rank+" место":"Осмотр · этаж закрыт";
+            Label(new Rect(card.x+10,card.y+22,card.width-20,15),detail,11,false,false,new Color32(236,212,169,255));
             if(GUI.Button(card,GUIContent.none,GUIStyle.none)){ToggleRanking();return;}
             var funds=new Rect(available-fundWidth-2,9,fundWidth,34);Plate(funds,CampusPalette.Sun);CampusPalette.Icon(new Rect(funds.x+3,funds.y+3,26,26),CampusIcon.Wallet);
             DrawTreasuryAmount(new Rect(funds.x+29,funds.y,funds.width-32,funds.height));
             if(GUI.Button(funds,GUIContent.none,GUIStyle.none)){OpenFinances();return;}
+            if(DrawFloorRail())return;
             if(!string.IsNullOrEmpty(notice) && Time.unscaledTime<noticeUntil)
             {
                 float width=Mathf.Min(Width-24,308);
@@ -549,15 +601,59 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     bool StepButton(Rect r,string value){if(!Button(r,value))return false;CampusSound.Play("tap");return true;}
 
+    bool VerticalFloorRail=>Width>=620 && Height>=414;
+    int FloorCount=>plan.building==1?8:4;
+
+    Rect FloorRailRect()
+    {
+        if(VerticalFloorRail){
+            float height=49+FloorCount*29;
+            return new Rect(9,Mathf.Max(82,(Height-height)*.5f),54,height);
+        }
+        float width=Mathf.Min(Width-16,96+FloorCount*31);
+        return new Rect((Width-width)*.5f,98*CampusOptions.InterfaceScale/scale,width,34);
+    }
+
+    bool DrawFloorRail()
+    {
+        if(menu!=Flyout.None)return false;
+        var rail=FloorRailRect();
+        Plate(rail,Navy);
+        bool vertical=VerticalFloorRail;
+        float first=vertical?rail.y+44:rail.x+70;
+        float step=vertical?29:(rail.xMax-first-4)/FloorCount;
+        if(vertical)Label(new Rect(rail.x,rail.y+3,rail.width,12),"КОРПУС",9,true,true,CampusPalette.Mint);
+        for(int i=1;i<=2;i++){
+            Rect chip=vertical?new Rect(rail.x+4+(i-1)*23,rail.y+17,21,21):new Rect(rail.x+4+(i-1)*31,rail.y+4,29,26);
+            bool selected=i==plan.building;
+            if(CampusUI.Button(chip,i==1?"I":"II",selected?CampusPalette.Mint:CampusPalette.Teal,
+                selected?Navy:Cream,12)){CampusSound.Play("tap");Enter(i);return true;}
+        }
+        for(int i=0;i<FloorCount;i++){
+            int level=vertical?FloorCount-i:i+1;
+            bool open=State.FloorOpen(plan.building,level),selected=level==plan.level;
+            Rect chip=vertical?new Rect(rail.x+7,first+i*step,rail.width-14,25):
+                new Rect(first+i*step,rail.y+4,step-2,26);
+            Color body=selected?Gold:open?CampusPalette.Teal:new Color32(45,64,78,255);
+            Color ink=selected?Navy:open?Cream:new Color32(166,181,184,255);
+            if(CampusUI.Button(chip,level.ToString(),body,ink,13)){
+                if(selected){CampusSound.Play("tap");Enter(plan.building);}
+                else {CampusSound.Play("elevator");SetFloor(plan.building,level);}
+                return true;
+            }
+        }
+        return false;
+    }
+
     void DrawNavigation()
     {
-        float width=Mathf.Min(440,Width-12);
+        float width=Mathf.Min(504,Width-12);
         var bar=new Rect((Width-width)/2,Height-47,width,43);
         Plate(bar,CampusPalette.Navy,8);
-        float bw=bar.width/4;
-        string[] labels={"На улицу","Комнаты","Этажи · "+plan.level,"Ректорат"};
-        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff};
-        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint};
+        float bw=bar.width/5;
+        string[] labels={"Кампус","Комнаты","Этажи · "+plan.level,"Ректорат","Проекты"};
+        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff,CampusIcon.Projects};
+        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint,CampusPalette.Sun};
         for(int i=0;i<labels.Length;i++){
             Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
@@ -566,6 +662,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
             if(i==3){OpenStaff();return;}
+            if(i==4){Exit();world.OpenProjects();return;}
             Toggle(i==1?Flyout.Rooms:Flyout.Floors);
         }
     }
@@ -577,13 +674,14 @@ public sealed partial class CampusFloors : MonoBehaviour
         {
             bool liveClass=DrawGroupLabels && chosen==null && menu==Flyout.None && State.Get(r.Key)?.kind=="class";
             if(!r.Accessible || liveClass || (r==chosen && world.Cam.orthographicSize<=9.5f))continue;
-            var p=world.Cam.WorldToScreenPoint(r.Local(0,.84f,r.depth*.30f));
+            var p=world.Cam.WorldToScreenPoint(FloorSpace.WorldPoint(r.Local(0,.84f,r.depth*.30f)));
             float w=r.kind=="class"?32:Mathf.Max(22,r.Label.Length*5.7f+9);
             Rect tag=new Rect(p.x/scale-w/2,(Screen.height-p.y)/scale-7,w,14);
-            if(p.z<=0 || tag.y<54 || tag.yMax>Height-43 || tag.xMax<0 || tag.xMin>Width)continue;
+            if(p.z<=0 || tag.y<54 || tag.yMax>Height-43 || tag.xMax<0 || tag.xMin>Width || FloorRailRect().Overlaps(tag))continue;
             if(r!=chosen && occupied.Exists(rect=>rect.Overlaps(tag)))continue;
             occupied.Add(tag);
-            Fill(tag,r==chosen?Teal:new Color32(250,247,237,222),4);
+            bool firstRoom=r.Key==AcademicState.FirstRoom && State.Get(r.Key)==null;
+            Fill(tag,r==chosen?Teal:firstRoom?Gold:new Color32(250,247,237,222),4);
             Label(tag,r.Label,10,true,true,r==chosen?Cream:Navy);
         }
     }
@@ -691,12 +789,12 @@ public sealed partial class CampusFloors : MonoBehaviour
         float contentH=Mathf.Ceil(count/(float)cols)*32;
         float h=Mathf.Min(Height*.57f,contentH+39);
         var sheet=new Rect(Width-w-9,Height-h-48,w,h);Plate(sheet,Cream);
-        if(floors && Button(new Rect(sheet.xMax-89,sheet.y+3,84,25),"На улицу")){Exit();return;}
+        if(floors && Button(new Rect(sheet.xMax-89,sheet.y+3,84,25),"Свернуть")){menu=Flyout.None;return;}
         Label(new Rect(sheet.x+11,sheet.y+4,w-(floors?103:18),23),floors?"Этажи корпуса "+plan.building:"Помещения · этаж "+plan.level,15,true);
         var view=new Rect(sheet.x+7,sheet.y+31,w-14,h-35);
         float contentW=view.width-(contentH>view.height?18:0);
         scroll=GUI.BeginScrollView(view,scroll,new Rect(0,0,contentW,contentH),false,false);
-        FloorPlan dest=null;CampusRoom room=null;bool pickLounge=false;
+        int dest=0;bool reveal=false;CampusRoom room=null;bool pickLounge=false;
         if(floors)
         {
             for(int i=0;i<count;i++)
@@ -706,10 +804,10 @@ public sealed partial class CampusFloors : MonoBehaviour
                 bool open=State.FloorOpen(plan.building,f);
                 int price=AcademicState.FloorPrice(plan.building,f);
                 bool ready=State.FloorCanExpand(plan.building,f);
-                string title=open?f+"   "+name:f+" этаж · "+(ready?"Открыть · ":threshold+" пар · ")+Price(price);
-                if(Button(new Rect(0,i*32,contentW-2,28),title,open && f==plan.level,open || (ready && State.CanAfford(price)))
-                    && (open || State.BuyFloor(plan.building,f)))
-                    dest=System.Array.Find(catalog.floors,p=>p.building==plan.building && p.level==f);
+                float split=open?contentW-2:contentW*.52f;
+                if(Button(new Rect(0,i*32,split,28),open?f+"   "+name:f+" этаж · осмотр",f==plan.level))dest=f;
+                if(!open && Button(new Rect(split+4,i*32,contentW-split-6,28),ready?Price(price):threshold+" пар",
+                    ready,ready && State.CanAfford(price))){dest=f;reveal=true;}
             }
         }
         else
@@ -726,7 +824,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         }
         GUI.EndScrollView();
         if(pickLounge)SelectLounge();
-        else if(dest!=null){CampusSound.Play("elevator");SetFloor(dest.building,dest.level);}
+        else if(dest>0 && (!reveal || State.BuyFloor(plan.building,dest))){CampusSound.Play("elevator");SetFloor(plan.building,dest);}
         else if(room!=null){CampusSound.Play("tap");Select(room);}
     }
 }

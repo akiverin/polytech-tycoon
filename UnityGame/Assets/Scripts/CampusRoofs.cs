@@ -74,6 +74,8 @@ internal static class CampusRoofs
 
     internal static void Build(Transform parent,Material material,float brickRoof)
     {
+        material=new Material(material);
+        material.SetFloat("_CampusShell",4);
         var metal=new CampusPropMesh();
         var panels=new Skin();
         void Place(float x,float y,float z,float yaw){

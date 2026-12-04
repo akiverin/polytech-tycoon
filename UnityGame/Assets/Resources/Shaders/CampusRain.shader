@@ -2,6 +2,7 @@ Shader "Campus/Autumn rain" {
  Properties { [HideInInspector] _Bolt("Lightning",Float)=0 }
  SubShader { Tags { "Queue"="Transparent+25" "DisableBatching"="True" "RenderType"="Transparent" }
  Pass { Cull Off ZWrite Off Blend SrcAlpha OneMinusSrcAlpha
+ Stencil { Ref 4 ReadMask 4 Comp NotEqual }
  CGPROGRAM
  #pragma vertex vert
  #pragma fragment frag

@@ -7,6 +7,7 @@ Shader "Polytech/FloorInk"
         Pass
         {
             Cull Off
+            Stencil { Ref 4 WriteMask 4 Comp Always Pass Replace }
             CGPROGRAM
             #pragma target 3.0
             #pragma vertex vert
@@ -20,7 +21,7 @@ Shader "Polytech/FloorInk"
             int _CampusCutaways;
             Vary vert(App v) {
                 Vary o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.uv;o.color=v.color;
-                o.wall=float3(v.architecture.x,mul(unity_ObjectToWorld,v.vertex).y,v.architecture.y);
+                o.wall=float3(v.architecture.x,v.vertex.y,v.architecture.y);
                 return o;
             }
             fixed4 frag(Vary v) : SV_Target {

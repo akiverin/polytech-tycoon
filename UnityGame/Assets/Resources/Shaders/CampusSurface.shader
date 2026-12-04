@@ -1,5 +1,5 @@
 Shader "Campus/Pixel Surface" {
- Properties { _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
+ Properties { _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  [HideInInspector] _CampusShell("Building section", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
  SubShader { Tags { "RenderType"="Opaque" }
    Pass { Cull Off ZWrite [_Write] Blend [_Src] [_Dst]
     CGPROGRAM
@@ -10,7 +10,7 @@ Shader "Campus/Pixel Surface" {
     #include "CampusLight.cginc"
     struct A {float4 pos:POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
     struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;float3 world:TEXCOORD1;};
-    sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile;
+    sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile, _CampusShell;
     V vert(A v){
       V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;
       o.world=mul(unity_ObjectToWorld,v.pos).xyz;return o;
@@ -43,7 +43,20 @@ Shader "Campus/Pixel Surface" {
       return lerp(ink*(1-wet*.074),sky,pool*(.42+.30*reflection));
     }
     #endif
-    fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
+    fixed4 frag(V i):SV_Target {
+      if(_CampusShell>.5){
+        float cut=100;
+        if(_CampusShell<1.5)cut=_CampusSectionCuts.x;
+        else if(_CampusShell<2.5)cut=_CampusSectionCuts.y;
+        else if(_CampusShell<3.5){
+          if(_CampusSectionCuts.z>1.5)discard;
+          if(_CampusSectionCuts.z>.5)cut=3.36-(i.world.z-7.11)*(1.12/4.2)+.023;
+        }
+        else if(_CampusShell<4.5)cut=i.world.z>9?_CampusSectionCuts.y:_CampusSectionCuts.x;
+        else if(i.world.y>=9.3 || (i.world.x>-1.55 && i.world.x<.28 && i.world.z>=7 && i.world.z<8.53))cut=_CampusSectionCuts.x;
+        clip(cut-i.world.y);
+      }
+      fixed4 c=tex2D(_MainTex,i.uv)*i.color;
       half3 shaded=CampusGrade(c.rgb,0);
       if(_CampusFacade>3.5){
         float seed=i.color.a;

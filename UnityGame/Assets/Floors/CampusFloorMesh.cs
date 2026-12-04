@@ -1231,14 +1231,14 @@ internal sealed partial class CampusFloorMesh
         }
     }
 
-    internal Mesh BuildRoomMarker(CampusRoom room)
+    internal Mesh BuildRoomMarker(CampusRoom room,CampusFloorSpace space)
     {
         section=room;
         ClassroomEntrance(room);
-        return Bake("Маркер выбранной аудитории");
+        return Bake("Маркер выбранной аудитории",space);
     }
 
-    public Mesh Build(FloorPlan plan,AcademicState state)
+    public Mesh Build(FloorPlan plan,AcademicState state,CampusFloorSpace space)
     {
         if(plan.building==1)BuildJoinedSlab(plan.slabs[0],plan.slabs[1]);
         else BuildStemSlab(plan.slabs[0],plan.slabs[1]);
@@ -1261,13 +1261,14 @@ internal sealed partial class CampusFloorMesh
         }
         if(plan.building==1 && plan.level==1)Checkpoint(state);
         if(state.Available(plan) && AcademicState.HasLounge(plan))Lounge(plan,state);
-        return Bake("План "+plan.building+" / "+plan.level);
+        return Bake("План "+plan.building+" / "+plan.level,space);
     }
 
-    Mesh Bake(string name)
+    Mesh Bake(string name,CampusFloorSpace space)
     {
         var mesh=new Mesh {name=name};
         if(vertices.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
+        for(int i=0;i<vertices.Count;i++)vertices[i]=space.MeshPoint(vertices[i]);
         mesh.SetVertices(vertices);mesh.SetColors(colors);mesh.SetUVs(0,uv);mesh.SetUVs(1,architectural);mesh.SetTriangles(indices,0);mesh.RecalculateBounds();
         return mesh;
     }

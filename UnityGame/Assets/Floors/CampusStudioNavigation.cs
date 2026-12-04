@@ -8,7 +8,7 @@ public sealed partial class CampusFloors
     void SelectLounge()
     {
         if(!HasCorridor)return;
-        chosen=null;menu=Flyout.None;possibleTap=false;loungeCard=true;
+        chosen=null;menu=Flyout.None;loungeCard=true;
         RefreshRoomMarker();
         FocusLoungeSeats();
         CampusSound.Play("tap");
@@ -19,13 +19,16 @@ public sealed partial class CampusFloors
         scale=FloorGuiScale;
         int seats=State.LoungeSeats(plan);
         var bounds=CampusStudios.LoungeBounds(plan,seats);
-        const float yaw=-9,pitch=51;
+        float yaw=FloorYaw,pitch=54;
         var rotation=Quaternion.Euler(pitch,yaw,0);
         var right=rotation*Vector3.right;var up=rotation*Vector3.up;
         float side=bounds.extents.x+.93f;
-        var focus=bounds.center+new Vector3(0,.33f,.1f);
-        float halfWidth=Mathf.Abs(right.x)*side+Mathf.Abs(right.z)*.62f;
-        float halfHeight=Mathf.Abs(up.x)*side+Mathf.Abs(up.z)*.62f+Mathf.Abs(up.y)*.65f;
+        var local=bounds.center+new Vector3(0,.33f,.1f);
+        var focus=FloorSpace.WorldPoint(local);
+        var length=FloorSpace.WorldPoint(local+Vector3.right*side)-focus;
+        var depth=FloorSpace.WorldPoint(local+Vector3.forward*.62f)-focus;
+        float halfWidth=Mathf.Abs(Vector3.Dot(right,length))+Mathf.Abs(Vector3.Dot(right,depth));
+        float halfHeight=Mathf.Abs(Vector3.Dot(up,length))+Mathf.Abs(Vector3.Dot(up,depth))+Mathf.Abs(up.y)*.52f;
         FrameClearArea(RoomCardClearArea(LoungeCardRect()),focus,right,up,-halfWidth,halfWidth,-halfHeight,halfHeight,yaw,pitch);
         cardScale=scale;cardScreenWidth=Screen.width;cardScreenHeight=Screen.height;
     }
@@ -37,7 +40,7 @@ public sealed partial class CampusFloors
     void ShowLoungeSightlines()
     {
         int seats=State.LoungeSeats(plan);
-        Vector3 view=-world.Cam.transform.forward;
+        Vector3 view=FloorSpace.PlanDirection(FloorSpace.WorldPoint(Vector3.zero),-world.Cam.transform.forward);
         if(loungeSightlinePlan!=plan || loungeSightlineView!=view || loungeSightlineSeats!=seats){
             loungeSightlinePlan=plan;loungeSightlineView=view;loungeSightlineSeats=seats;
             for(int i=0;i<plan.rooms.Length && i<loungeWalls.Length;i++){
@@ -68,7 +71,7 @@ public sealed partial class CampusFloors
         if(menu!=Flyout.None || !HasCorridor || loungeCard)return;
         if(world.Cam.orthographicSize*world.Cam.aspect<4.2f)return;
         var center=CampusStudios.LoungeBounds(plan,Mathf.Min(4,State.LoungeSeats(plan))).center+Vector3.up*.84f;
-        Vector3 p=world.Cam.WorldToScreenPoint(center);
+        Vector3 p=world.Cam.WorldToScreenPoint(FloorSpace.WorldPoint(center));
         float x=p.x/scale,y=(Screen.height-p.y)/scale;
         if(p.z<=0 || x<2 || x>Width-2 || y<74 || y>Height-64)return;
         Rect chip=new Rect(Mathf.Clamp(x-36,5,Width-76),y-7,71,14);
@@ -77,6 +80,7 @@ public sealed partial class CampusFloors
             if(chip.y<75)return;
         }
         if(chosen?.kind=="class" && ClassroomCardRect().Overlaps(chip))return;
+        if(FloorRailRect().Overlaps(chip))return;
         if(chosen!=null && chosen.kind!="class" && chip.x<panelWidth+12 && chip.yMax>panelTop)return;
         Fill(chip,new Color32(250,247,237,222),4);
         Label(chip,"Коворкинг",10,true,true,Navy);

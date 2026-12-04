@@ -12,12 +12,16 @@ internal static class CampusArchitecture
     internal static void Build(Transform parent,Shader shader)
     {
         var opaque=new Material(shader);
+        opaque.SetFloat("_CampusShell",1);
         var glazing=new Material(shader);
         glazing.SetFloat("_CampusFacade",2);
+        glazing.SetFloat("_CampusShell",1);
         BuildPlinth(parent,opaque);
         BuildEntrance(parent,opaque,glazing);
         BuildAirConditioners(parent,opaque);
-        BuildBrickWing(parent,opaque,glazing);
+        var brick=new Material(shader);
+        brick.SetFloat("_CampusShell",2);
+        BuildBrickWing(parent,brick,glazing);
     }
 
     internal static void RaiseMainBuilding(int surface,Vector3[] vertices)
@@ -333,6 +337,7 @@ internal static class CampusArchitecture
         ribs.Build(parent,"Карнизы, обрамления и кровля кирпичного корпуса",opaque,Vector3.zero);
         var brickGlazing=new Material(glazing);
         brickGlazing.SetFloat("_CampusFacade",4);
+        brickGlazing.SetFloat("_CampusShell",2);
         windows.Build(parent,"Вертикальное остекление кирпичного корпуса",brickGlazing,Vector3.zero);
     }
 }

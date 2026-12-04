@@ -1,11 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// A cutaway at the entrance scale. The rail, numbered landings, car and doors
-// are separate so the passengers genuinely travel with the car between stops.
+// The animated cabin shares the landing coordinates of the floor plan.
 internal sealed class CohortLift
 {
-    internal static readonly Vector3 Origin = new Vector3(52, 0, 43);
     internal const float Storey = 2.3f;
     readonly GameObject shaft;
     readonly Transform car, leftDoor, rightDoor;
@@ -40,8 +38,7 @@ internal sealed class CohortLift
             indices.Add(n); indices.Add(n+3); indices.Add(n+2);
         }
 
-        // Only a car interior uses the illustrated atlas. The shaft and moving door
-        // meshes stay untextured, and all four remain in their original draw batches.
+        // The moving doors stay untextured. The cabin uses the illustrated atlas.
         readonly List<Vector2> artUV=new();
         readonly List<Vector2> artMode=new();
         internal void Inlay(Vector3 a,Vector3 b,Vector3 c,Vector3 d,bool second,bool floor)
@@ -69,41 +66,21 @@ internal sealed class CohortLift
         }
     }
 
+    static Vector3 Landing(int bank)=>new CampusFloorSpace(1,1).WorldPoint(new Vector3(bank==0?1.29f:2.75f,.15f,-2.05f));
+    const float RideScale=1.20f/Storey;
+
+    internal static Vector3 RiderPoint(int bank,Vector3 position)
+    {
+        position.x-=bank==0?-1.03f:1.03f;
+        return Landing(bank)+Vector3.Scale(position,new Vector3(.66f,RideScale,.60f));
+    }
+
     internal CohortLift(Transform parent, Material material,int bank)
     {
-        shaft = new GameObject("Лифт · разрез");
+        shaft = new GameObject("Кабина в шахте");
         shaft.transform.SetParent(parent,false);
-        shaft.transform.position = Origin + Vector3.right * (bank==0?-1.03f:1.03f);
-        shaft.transform.localScale = new Vector3(.61f,1,1);
-        var structure = new Panels();
-        structure.Box(new Vector3(0,3.15f,1.05f),new Vector3(3.35f,6.65f,.2f),"586E71");
-        foreach(float x in new[]{-1.6f,1.6f})
-        {
-            structure.Box(new Vector3(x,3.2f,.85f),new Vector3(.14f,6.75f,.2f),"9EB7B2");
-            structure.Box(new Vector3(x+.08f,3.2f,.71f),new Vector3(.045f,6.7f,.08f),"D4CDB0");
-        }
-        // An open landing runs in front of both cars at the entrance. Marks indicate where
-        // four passengers should wait for each door, without hiding them behind railings.
-        structure.Box(new Vector3(0,-.135f,-1.62f),new Vector3(3.38f,.17f,1.94f),"B9B2A0");
-        structure.Box(new Vector3(0,-.042f,-1.00f),new Vector3(3.37f,.018f,.11f),"DAB46A");
-        for(int row=0;row<2;row++)for(int col=0;col<2;col++)
-            structure.Box(new Vector3(col==0?-.57f:.57f,-.044f,-1.48f-row*.53f),new Vector3(.42f,.016f,.038f),"6D9088");
-        for(int level=0;level<3;level++)
-        {
-            float y=level*Storey;
-            if(bank==0){
-            structure.Box(new Vector3(-2.87f,y-.11f,-.2f),new Vector3(2.6f,.2f,2.25f),"B9AE98");
-            structure.Box(new Vector3(-2.89f,y+.77f,.81f),new Vector3(2.57f,1.55f,.15f),"D9C9A8");
-            structure.Box(new Vector3(-2.8f,y+.66f,.69f),new Vector3(2.58f,.12f,.1f),"7A9991");
-            structure.Box(new Vector3(-2.05f,y+1.12f,.66f),new Vector3(.49f,.50f,.08f),"324F50");
-            // Illuminated floor number in the same tiny bitmap grid as the campus signs.
-            string[] digits={"010110010010111","110001010100111","110001010001110"};
-            for(int j=0;j<15;j++)
-                if(digits[level][j]=='1')
-                    structure.Box(new Vector3(-2.12f+j%3*.065f,y+1.265f-j/3*.067f,.60f),new Vector3(.059f,.059f,.035f),"F4D084");
-            }
-        }
-        structure.Build(shaft.transform,"Направляющие и этажные площадки",material,meshes);
+        shaft.transform.position = Landing(bank);
+        shaft.transform.localScale = new Vector3(.34f,RideScale,.64f);
         var cabin = new Panels();
         cabin.Box(new Vector3(0,-.02f,0),new Vector3(3.04f,.16f,1.9f),"B29A73");
         cabin.Box(new Vector3(0,.82f,.83f),new Vector3(3.01f,1.62f,.12f),"8EB0A8");
@@ -145,7 +122,6 @@ internal sealed class CohortLift
         leftDoor.localPosition=Vector3.left*spread;
         rightDoor.localPosition=Vector3.right*spread;
     }
-    internal void Visible(bool value) => shaft.SetActive(value);
     internal void Dispose()
     {
         foreach(var mesh in meshes) Object.Destroy(mesh);
