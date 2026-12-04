@@ -33,7 +33,7 @@ internal sealed partial class AcademicState
     public static string Degree(int id)=>Bios[ProfileId(id)].degreeText;
     public static string Position(int id)=>Bios[ProfileId(id)].position;
     public static string AcademicTitle(int id)=>Bios[ProfileId(id)].title==TitleRank.Professor?"Профессор":Bios[ProfileId(id)].title==TitleRank.Docent?"Доцент":"Без учёного звания";
-    public static int DailySalary(int id)=>Salaries[ProfileId(id)];
+    public static int MonthlySalary(int id)=>Salaries[ProfileId(id)];
     public static string PreferredRoom(int id)=>Preferred[ProfileId(id)];
     public static int ProfilePremium(int id)=>ProfileRates[ProfileId(id)];
     public static int Stars(int faculty)=>1+(int)Bios[ProfileId(faculty)].degree+(int)Bios[ProfileId(faculty)].title;

@@ -111,7 +111,7 @@ internal sealed class CampusServices : MonoBehaviour
         }
         CampusUI.Label(new Rect(16,152,pw-26,21),hired?"Квалификация "+(grade+1)+"/3   ·   Убрано "+c.collected:"Вакансия   ·   Уборка коридоров",13,CampusPalette.Quiet);
         string pace=CampusCaretakers.SweepSeconds(grade).ToString("0.#",CultureInfo.GetCultureInfo("ru-RU"));
-        CampusUI.Label(new Rect(16,178,pw-30,21),Cash(AcademicState.CleanerSalary(grade))+" / день     ·     "+pace+" с на уборку",14,CampusPalette.Teal,true);
+        CampusUI.Label(new Rect(16,178,pw-30,21),Cash(AcademicState.CleanerSalary(grade))+" / месяц     ·     "+pace+" с на уборку",14,CampusPalette.Teal,true);
         int price=hired?AcademicState.CleanerTrainingPrice(grade):state.CleanerHirePrice;
         bool max=hired && grade==2,locked=!state.CampusPurchasesReady,can=!max && !locked && state.CanAfford(price);
         string label=locked?"Сначала откройте 1301":max?"Высшая квалификация":(hired?"Обучить":"Нанять")+"  ·  "+Cash(price);
@@ -130,7 +130,7 @@ internal sealed class CampusServices : MonoBehaviour
         float textWidth=w-(state.ClinicOnDuty?143:73);
         CampusUI.Label(new Rect(57,61,textWidth,23),AcademicState.MedicName,w<292?13:16,CampusPalette.Navy,true);
         CampusUI.Label(new Rect(57,86,w-75,17),state.ClinicOnDuty?"Фельдшер · квалификация "+state.clinicStaffLevel+" / 3":"Фельдшер · вакансия",12,CampusPalette.Quiet);
-        CampusUI.Label(new Rect(57,107,w-75,16),"Оклад "+Cash(state.ClinicOnDuty?state.MedicSalary:8500)+" / день",12,CampusPalette.Teal,true);
+        CampusUI.Label(new Rect(57,107,w-75,16),"Оклад "+Cash(state.ClinicOnDuty?state.MedicSalary:8500)+" / месяц",12,CampusPalette.Teal,true);
         if(state.ClinicOnDuty && medic.Employee && CampusUI.Button(new Rect(w-83,61,65,28),"На карте",CampusPalette.Mint,CampusPalette.Navy,11)){
             Close();floors.FindEmployee(medic.Employee);
         }
@@ -186,7 +186,7 @@ internal sealed class CampusServices : MonoBehaviour
         float left=employee?60:19;
         CampusUI.Label(new Rect(left,158,w-left-(employee?90:18),23),person,17,CampusPalette.Navy,true);
         CampusUI.Label(new Rect(left,183,w-left-14,19),hired?"Квалификация "+(grade+1)+" / 3":"Вакансия в корпусе 1",12,CampusPalette.Quiet);
-        CampusUI.Label(new Rect(left,205,w-left-14,18),"Оклад "+Cash(AcademicState.GuardSalary(grade))+" / день",12,CampusPalette.Teal,true);
+        CampusUI.Label(new Rect(left,205,w-left-14,18),"Оклад "+Cash(AcademicState.GuardSalary(grade))+" / месяц",12,CampusPalette.Teal,true);
         if(employee && CampusUI.Button(new Rect(w-86,159,68,31),"На карте",CampusPalette.Mint,CampusPalette.Navy,11)){
             Close();floors.FindEmployee(employee);
         }

@@ -70,7 +70,7 @@ public sealed class CampusClock : MonoBehaviour
     internal void SetRunning(bool running)
     {
         previous=Time.realtimeSinceStartupAsDouble;
-        Time.timeScale=CampusSession.AtTitle?1:running?speed:0;
+        Time.timeScale=!CampusSession.InForeground?0:CampusSession.AtTitle?1:running?speed:0;
         PaintLight();
     }
 
@@ -149,7 +149,6 @@ public sealed class CampusClock : MonoBehaviour
         Shader.SetGlobalVector("_CampusLights",new Vector4(lamps,closing,beam,0));
         Shader.SetGlobalColor("_CampusSunColor",incoming);
         Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
-        Shader.SetGlobalFloat("_CampusTitleGrade",CampusSession.AtTitle?1:0);
 
         float sunAzimuth=Mathf.InverseLerp(8,18.3f,hour);
         float shadowLength=.71f+Mathf.Max(sunrise*.7f,sunset*.92f);
@@ -189,7 +188,6 @@ public sealed class CampusClock : MonoBehaviour
 
     void OnDestroy()=>storm?.Dispose();
     internal static float ShadowStrength {get;private set;}
-    void OnApplicationPause(bool paused){if(paused)Store();}
     void OnApplicationQuit()=>Store();
     void Store()
     {

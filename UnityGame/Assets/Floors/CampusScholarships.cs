@@ -12,7 +12,7 @@ internal sealed class ScholarshipStatement
 
 internal sealed partial class AcademicState
 {
-    internal const int ScholarshipDaysPerMonth=3, ScholarshipMonthsPerYear=12;
+    internal const int CampusDaysPerMonth=3, ScholarshipMonthsPerYear=12;
     internal const int ScholarshipPlanCount=4;
     internal static readonly string[] ScholarshipPlanNames={"Без выплат","Адресная","Базовая","Расширенная"};
 
@@ -23,12 +23,12 @@ internal sealed partial class AcademicState
     public List<int> scholarshipRecipients=new();
 
     int ScholarshipCalendarDay=>ledger!=null && ledger.Count>0?ledger[ledger.Count-1].day:Math.Max(1,CampusClock.DayIndex);
-    internal static int ScholarshipMonthAt(int day)=>(Math.Max(1,day)-1)/ScholarshipDaysPerMonth+1;
+    internal static int CampusMonthAt(int day)=>(Math.Max(1,day)-1)/CampusDaysPerMonth+1;
     internal static int ScholarshipMonthOfYear(int month)=>(month-1)%ScholarshipMonthsPerYear+1;
     internal static int ScholarshipYearOf(int month)=>(month-1)/ScholarshipMonthsPerYear+1;
-    internal int ScholarshipMonth=>ScholarshipMonthAt(ScholarshipCalendarDay);
-    internal long NextScholarshipDay=>ScholarshipMonth*(long)ScholarshipDaysPerMonth+1;
-    internal long NextScholarshipRefundDay=>ScholarshipYearOf(ScholarshipMonth)*(long)ScholarshipMonthsPerYear*ScholarshipDaysPerMonth+1;
+    internal int ScholarshipMonth=>CampusMonthAt(ScholarshipCalendarDay);
+    internal long NextScholarshipDay=>ScholarshipMonth*(long)CampusDaysPerMonth+1;
+    internal long NextScholarshipRefundDay=>ScholarshipYearOf(ScholarshipMonth)*(long)ScholarshipMonthsPerYear*CampusDaysPerMonth+1;
     internal int ScholarshipPlan=>Math.Clamp(scholarshipPlan,0,ScholarshipPlanCount-1);
     internal long TotalScholarshipReceivable=>scholarshipReceivable+scholarshipMaturedRefund;
     internal int ScholarshipRate(int plan)=>CampusEconomy.Data.scholarshipRate[plan];
@@ -117,13 +117,13 @@ internal sealed partial class AcademicState
         scholarshipRecipients.Sort();
     }
 
-    internal static long NextScholarshipBoundary(int day)=>ScholarshipMonthAt(day)*(long)ScholarshipDaysPerMonth+1;
+    internal static long NextMonthBoundary(int day)=>CampusMonthAt(day)*(long)CampusDaysPerMonth+1;
     bool ScholarshipNeedsCatchup=>ScholarshipPlan>0 || TotalScholarshipReceivable>0;
 
     void AdvanceScholarships(int day)
     {
-        int closed=ScholarshipMonthAt(day)-1;
-        bool settlement=closed>0 && (day-1)%ScholarshipDaysPerMonth==0 && closed>scholarshipClosedMonth;
+        int closed=CampusMonthAt(day)-1;
+        bool settlement=closed>0 && (day-1)%CampusDaysPerMonth==0 && closed>scholarshipClosedMonth;
         if(settlement){
             int count=ScholarshipRecipientCount(ScholarshipPlan);
             int rate=ScholarshipRate(ScholarshipPlan);

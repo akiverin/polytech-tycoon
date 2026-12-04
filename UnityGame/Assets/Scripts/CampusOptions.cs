@@ -36,7 +36,7 @@ public sealed class CampusOptions : MonoBehaviour
     [DllImport("__Internal")] static extern float CampusPixelRatio();
 #endif
     static float pixelRatio=1, master, music, effects, sensitivity, magnify;
-    static bool opened, consoleOpened, muted, labels, wind, rotate;
+    static bool opened, consoleOpened, muted, labels, wind, rotate, shaders;
     static int fps;
     static readonly int[] frameRates={30,45,60};
     int tab;
@@ -74,6 +74,7 @@ public sealed class CampusOptions : MonoBehaviour
         effects=PlayerPrefs.GetFloat(Key+"fx",.88f); sensitivity=PlayerPrefs.GetFloat(Key+"camera",1);
         magnify=PlayerPrefs.GetFloat(Key+"ui",1); muted=PlayerPrefs.GetInt(Key+"mute",0)!=0;
         labels=PlayerPrefs.GetInt(Key+"labels",1)!=0; wind=PlayerPrefs.GetInt(Key+"wind",1)!=0;
+        shaders=PlayerPrefs.GetInt(Key+"shaders",1)!=0;
         rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0;
         fps=Mathf.Clamp(PlayerPrefs.GetInt(Key+"fps",1),0,2);
         consoleEnabled=PlayerPrefs.GetInt(Key+"console",0)!=0;
@@ -82,6 +83,7 @@ public sealed class CampusOptions : MonoBehaviour
     {
         Application.targetFrameRate=frameRates[fps];
         Shader.SetGlobalFloat("_CampusWind",wind?1:0);
+        Shader.SetGlobalFloat("_CampusColorGrade",shaders?1:0);
     }
     void Save()
     {
@@ -89,7 +91,7 @@ public sealed class CampusOptions : MonoBehaviour
         PlayerPrefs.SetFloat(Key+"fx",effects);PlayerPrefs.SetFloat(Key+"camera",sensitivity);
         PlayerPrefs.SetFloat(Key+"ui",magnify);PlayerPrefs.SetInt(Key+"mute",muted?1:0);
         PlayerPrefs.SetInt(Key+"labels",labels?1:0);PlayerPrefs.SetInt(Key+"wind",wind?1:0);
-        PlayerPrefs.SetInt(Key+"rotate",rotate?1:0);
+        PlayerPrefs.SetInt(Key+"rotate",rotate?1:0);PlayerPrefs.SetInt(Key+"shaders",shaders?1:0);
         PlayerPrefs.SetInt(Key+"fps",fps);PlayerPrefs.SetInt(Key+"console",consoleEnabled?1:0);CampusPreferences.Save();
     }
     void Update()
@@ -266,7 +268,7 @@ public sealed class CampusOptions : MonoBehaviour
                     tab=i;scroll=Vector2.zero;CampusSound.Play("tap");
                 }
             }
-            float content=tab==0?286:tab==1?254:tab==2?210:148,cw=pw-49;
+            float content=tab==0?286:tab==1?281:tab==2?210:148,cw=pw-49;
             var scrollRect=new Rect(17,99,pw-30,ph-119);
             scroll=GUI.BeginScrollView(scrollRect,scroll,new Rect(0,0,cw,content),false,false);
             if(tab==0){
@@ -287,6 +289,7 @@ public sealed class CampusOptions : MonoBehaviour
                 CampusUI.Label(new Rect(0,93,cw,22),"Частота кадров",15,CampusUI.Ink,true);
                 fps=Choice(cw,122,new[]{"30 FPS","45 FPS","60 FPS"},fps);
                 Slider(cw,169,"Размер интерфейса",ref magnify,.85f,1.18f);
+                shaders=Switch(cw,229,"Шейдеры",shaders);
                 Apply();
             }else if(tab==2){
                 rotate=Switch(cw,0,"Поворот камеры",rotate);Slider(cw,50,"Чувствительность",ref sensitivity,.55f,1.5f);

@@ -3,6 +3,9 @@ mergeInto(LibraryManager.library, {
     var canvas = Module.canvas;
     return canvas && canvas.clientWidth ? canvas.width / canvas.clientWidth : 1;
   },
+  CampusPageActive: function () {
+    return !document.hidden && document.hasFocus() ? 1 : 0;
+  },
   CampusBackupItchPreferences__deps: ['$FS'],
   CampusBackupItchPreferences: function (path) {
     var stable = Module['campusSaveDirectory'];

@@ -40,7 +40,7 @@ public sealed partial class CampusFloors
         Label(new Rect(11,188,w-22,22),AcademicState.Degree(i),15,true);
         Label(new Rect(11,213,w-22,20),AcademicState.AcademicTitle(i)+" · "+AcademicState.Position(i),12,false,false,Slate);
         Label(new Rect(11,237,w-22,19),AcademicState.PreferredRoom(i),13,true,false,Teal);
-        Label(new Rect(11,259,w-22,21),"Оклад "+Price(AcademicState.DailySalary(i))+" / день",13,true);
+        Label(new Rect(11,259,w-22,21),"Оклад "+Price(AcademicState.MonthlySalary(i))+" / месяц",13,true);
         if(member==null){
             int cost=AcademicState.HirePrice(i);
             bool level=State.PurchaseLevel(AcademicState.HireLevel(i));

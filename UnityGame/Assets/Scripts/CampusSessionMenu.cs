@@ -186,7 +186,10 @@ internal sealed partial class CampusSession
             CampusSound.Play("tap");
             Reload(false);
         }
-        DrawStatus(new Rect(15, 312, inner, 25));
+        var feedback = new Rect(15, 312, inner, 25);
+        if (pausedByFocus && status.Length == 0)
+            CampusUI.Label(feedback, "Пауза при смене окна", 13, CampusUI.Soft, false, TextAnchor.MiddleCenter);
+        else DrawStatus(feedback);
         GUI.EndGroup();
     }
 

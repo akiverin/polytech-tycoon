@@ -1,5 +1,8 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if UNITY_WEBGL && !UNITY_EDITOR
+using System.Runtime.InteropServices;
+#endif
 
 [DefaultExecutionOrder(-100)]
 internal sealed partial class CampusSession : MonoBehaviour
@@ -18,6 +21,12 @@ internal sealed partial class CampusSession : MonoBehaviour
     CampusClock clock;
     CampusOptions options;
     bool ready, loading;
+    bool foreground = true, pausedByFocus;
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern int CampusPageActive();
+#else
+    bool suspended;
+#endif
     string status = "";
     bool saveFailed;
     int changedFrame = -1;
@@ -27,7 +36,9 @@ internal sealed partial class CampusSession : MonoBehaviour
 
     internal static bool AtTitle => instance && instance.mode == ScreenMode.Title;
     internal static bool HasGame => instance && instance.ready && !instance.loading && instance.mode != ScreenMode.Title;
-    internal static bool Running => HasGame && instance.mode == ScreenMode.Playing;
+    internal static bool InForeground => !instance || instance.foreground;
+    internal static bool AudioSuspended => instance && (!instance.foreground || instance.pausedByFocus);
+    internal static bool Running => InForeground && HasGame && instance.mode == ScreenMode.Playing;
     internal static bool BlocksGame => instance && (!Running || instance.changedFrame == Time.frameCount);
     internal static bool WideMenu => Screen.width / CampusOptions.PixelRatio >= 660 && Screen.width > Screen.height * 1.15f;
 
@@ -55,11 +66,16 @@ internal sealed partial class CampusSession : MonoBehaviour
         }
         else SaveProgress(AcademicState.AutosaveSlot);
         clock.SetRunning(Running);
+#if UNITY_WEBGL && !UNITY_EDITOR
+        SetForeground(CampusPageActive() != 0);
+#else
+        SetForeground(Application.isFocused && !suspended);
+#endif
     }
 
     void Update()
     {
-        if (!ready || loading || CampusOptions.SettingsOpen) return;
+        if (!ready || loading || !foreground || CampusOptions.SettingsOpen) return;
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (modal != Modal.None) Back();
@@ -100,12 +116,45 @@ internal sealed partial class CampusSession : MonoBehaviour
 
     void SetPause(bool pause)
     {
+        if (!foreground) return;
         mode = pause ? ScreenMode.Paused : ScreenMode.Playing;
+        pausedByFocus = false;
         changedFrame = Time.frameCount;
         modal = Modal.None;
         status = "";
         clock.SetRunning(!pause);
         CampusSound.Play("tap");
+    }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [UnityEngine.Scripting.Preserve]
+    public void SetWebPageActive(string active) => SetForeground(active == "1");
+#else
+    void OnApplicationFocus(bool focused) => SetForeground(focused && !suspended);
+    void OnApplicationPause(bool paused)
+    {
+        suspended = paused;
+        SetForeground(!paused && Application.isFocused);
+    }
+#endif
+
+    void SetForeground(bool active)
+    {
+        if (!ready || foreground == active) return;
+        bool wasRunning = Running;
+        foreground = active;
+        changedFrame = Time.frameCount;
+        if (!active)
+        {
+            if (wasRunning)
+            {
+                mode = ScreenMode.Paused;
+                pausedByFocus = true;
+            }
+            CampusSound.SuspendForFocus();
+        }
+        clock.SetRunning(Running);
+        if (!active && wasRunning) SaveProgress(AcademicState.AutosaveSlot);
     }
 
     void RefreshSaves()

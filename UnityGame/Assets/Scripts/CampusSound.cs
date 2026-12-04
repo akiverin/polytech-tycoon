@@ -39,7 +39,7 @@ public sealed class CampusSound : MonoBehaviour
 
     public static void Play(string cue,float gain=1)
     {
-        if(!instance || !instance.cues.TryGetValue(cue,out var clip) || !clip)return;
+        if(CampusSession.AudioSuspended || !instance || !instance.cues.TryGetValue(cue,out var clip) || !clip)return;
         instance.effects.volume=CampusOptions.Master*CampusOptions.Effects;
         instance.effects.PlayOneShot(clip,gain);
     }
@@ -86,8 +86,27 @@ public sealed class CampusSound : MonoBehaviour
         instance.music.time=instance.elapsed;
     }
 
+    internal static void SuspendForFocus()
+    {
+        if(!instance)return;
+        instance.PauseSource();
+        instance.effects.Stop();
+    }
+
+    void PauseSource()
+    {
+        if(!music.clip || sourcePaused)return;
+        if(music.isPlaying){
+            elapsed=music.time;
+            heardTrack=true;
+        }
+        music.Pause();
+        sourcePaused=true;
+    }
+
     void Update()
     {
+        if(CampusSession.AudioSuspended)return;
         effects.volume=CampusOptions.Master*CampusOptions.Effects;
         if(!started)started=Input.anyKeyDown || Input.GetMouseButtonDown(0) || Input.touchCount>0;
         if(!started)return;
@@ -98,15 +117,18 @@ public sealed class CampusSound : MonoBehaviour
         music.loop=Radio.RepeatsOne;
         if(Radio.paused)
         {
-            if(music.isPlaying)music.Pause();
-            sourcePaused=true;
+            PauseSource();
             return;
         }
         if(sourcePaused)
         {
             sourcePaused=false;
             if(heardTrack)music.UnPause();
-            else music.Play();
+            if(!music.isPlaying){
+                music.time=Mathf.Clamp(elapsed,0,Mathf.Max(0,music.clip.length-.05f));
+                music.Play();
+            }
+            return;
         }
         if(music.isPlaying)
         {

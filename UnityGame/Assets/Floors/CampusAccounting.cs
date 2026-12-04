@@ -9,7 +9,7 @@ public sealed partial class CampusFloors
     int reportBack;
     GUISkin deskScrollSkin;
 
-    float FinanceContentHeight=>financeScholarships?592+43*Mathf.Max(1,State.scholarshipStatements?.Count??0):570;
+    float FinanceContentHeight=>financeScholarships?592+43*Mathf.Max(1,State.scholarshipStatements?.Count??0):600;
     static string Rubles(long amount)=>Money(amount)+" ₽";
 
     GUISkin DeskScrollSkin(GUISkin original)
@@ -92,11 +92,12 @@ public sealed partial class CampusFloors
         Amount(w,368,"Стипендии",-book.scholarships);
         Fill(new Rect(0,395,w,30),AccountingMuted,7);
         Amount(w,400,"Остаток бюджета",book.Closing,true);
-        Label(new Rect(7,433,w-14,18),"Оклады в сутки · "+Price(State.DailyPayroll)+"   Долг · "+Rubles(State.unpaidPayroll),11,true);
+        Label(new Rect(7,432,w-14,18),"Оклады в месяц · "+Price(State.MonthlyPayroll),11,true);
+        Label(new Rect(7,451,w-14,18),"Выплата в день "+State.NextPayrollDay+"   ·   Долг "+Rubles(State.unpaidPayroll),11,true);
         string note=State.unpaidPayroll>0?"До "+CampusEconomy.Data.payrollRecoveryPercent+"% новых поступлений идёт на погашение долга.":
             "Чистота "+State.Cleanliness+" / 100 · Тариф за пару "+(100-State.TeachingPenalty)+"%";
-        Label(new Rect(7,452,w-14,20),note,11,false,false,Slate,true);
-        if(Button(new Rect(0,480,w,36),"Управление службой кампуса")){
+        Label(new Rect(7,470,w-14,31),note,11,false,false,Slate,true);
+        if(Button(new Rect(0,506,w,36),"Управление службой кампуса")){
             Desk(DeskTab.Closed);CampusServices.Show();
         }
     }
@@ -110,7 +111,7 @@ public sealed partial class CampusFloors
         Fill(new Rect(0,0,w,92),AccountingInk,9);
         CampusPalette.Icon(new Rect(13,15,20,20),CampusIcon.Calendar);
         Label(new Rect(41,9,w-54,24),"Расчётный месяц "+AcademicState.ScholarshipMonthOfYear(month)+" / "+AcademicState.ScholarshipMonthsPerYear,15,true,false,Cream);
-        Label(new Rect(41,32,w-53,18),"Год "+AcademicState.ScholarshipYearOf(month)+" · месяц = "+AcademicState.ScholarshipDaysPerMonth+" учебных дня",11,false,false,Gold);
+        Label(new Rect(41,32,w-53,18),"Год "+AcademicState.ScholarshipYearOf(month)+" · месяц = "+AcademicState.CampusDaysPerMonth+" учебных дня",11,false,false,Gold);
         DrawScholarshipYear(new Rect(13,58,w-26,5),month);
         Label(new Rect(13,68,w-26,16),"Выплата утром в день "+State.NextScholarshipDay,12,true,false,Cream);
 

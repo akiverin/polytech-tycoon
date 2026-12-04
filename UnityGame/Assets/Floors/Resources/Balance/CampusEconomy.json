@@ -1,7 +1,7 @@
 {
-  "startingCash": 330000,
+  "startingCash": 360000,
   "firstRoomPrice": 240000,
-  "secondRoomPrice": 380000,
+  "secondRoomPrice": 360000,
   "classroomPrice": 430000,
   "lectureHallPrice": 1850000,
   "conferenceHallPrice": 3650000,
@@ -12,7 +12,7 @@
   "firstWingFloorStep": 220000,
   "secondWingFloorPrice": 1250000,
   "secondWingFloorStep": 280000,
-  "baseTuition": 11000,
+  "baseTuition": 12000,
   "interiorTuition": 2100,
   "equipmentTuition": 3200,
   "trainingTuition": 2300,

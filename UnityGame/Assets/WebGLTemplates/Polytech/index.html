@@ -71,6 +71,22 @@
       tip.textContent = 'Обновите страницу. Для игры нужен браузер с WebGL 2.';
       retry.hidden = false;
     }
+    function watchFocus(player) {
+      let active;
+      function update(focused) {
+        const next = focused && !document.hidden;
+        if (next === active) return;
+        active = next;
+        player.SendMessage('Polytech Tycoon', 'SetWebPageActive', next ? '1' : '0');
+      }
+      const readFocus = () => update(document.hasFocus());
+      window.addEventListener('focus', () => update(true));
+      window.addEventListener('blur', () => update(false));
+      window.addEventListener('pagehide', () => update(false));
+      window.addEventListener('pageshow', readFocus);
+      document.addEventListener('visibilitychange', readFocus);
+      readFocus();
+    }
     async function start() {
       if (typeof prepareItchSave === 'function')
         config.campusSaveDirectory = await prepareItchSave();
@@ -79,11 +95,14 @@
         meter.value = value;
         percent.value = value+'%';
         if(value>=90 && retry.hidden) statusText.textContent = 'Кампус открывается…';
-      }).then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-        meter.value = 100;
-        loading.hidden = true;
-        canvas.inert = false;
-      }))).catch(failed);
+      }).then(player=>{
+        watchFocus(player);
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          meter.value = 100;
+          loading.hidden = true;
+          canvas.inert = false;
+        }));
+      }).catch(failed);
     }
     retry.addEventListener('click',()=>location.reload());
     const loader = document.createElement('script');

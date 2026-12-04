@@ -23,9 +23,10 @@ internal sealed partial class AcademicState
     [NonSerialized] internal CashLine receiptSource;
     [NonSerialized] internal float receiptUntil;
     public int FacultyPayroll {
-        get { int total=0;foreach(var teacher in staff)total+=DailySalary(teacher.faculty);return total; }
+        get { int total=0;foreach(var teacher in staff)total+=MonthlySalary(teacher.faculty);return total; }
     }
-    public int DailyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll+GuardPayroll+MedicSalary;
+    public int MonthlyPayroll => Get(FirstRoom)==null ? 0 : FacultyPayroll+CleanerPayroll+GuardPayroll+MedicSalary;
+    internal long NextPayrollDay => NextMonthBoundary(CurrentDay.day);
 
     public CampusDay CurrentDay {
         get {
@@ -45,14 +46,12 @@ internal sealed partial class AcademicState
         }
         int prior=CurrentDay.day;
         if(day<=prior)return;
-        // A long background jump retains only the recent daily reports. Scholarship
-        // settlements still run in order, at the balance available on each pay date.
+        // Keep recent daily reports and settle the obligations in calendar order.
         int archiveThrough=day-7;
         if(archiveThrough>prior)AdvanceArchivedDays(archiveThrough);
         while(CurrentDay.day<day){
-            int next=CurrentDay.day+1;
-            AccruePayroll(DailyPayroll);
-            BeginFinanceDay(next);
+            int previous=CurrentDay.day;
+            BeginFinanceDay(previous+1,previous);
         }
         Save();
     }
@@ -60,42 +59,41 @@ internal sealed partial class AcademicState
     void AdvanceArchivedDays(int through)
     {
         int cursor=CurrentDay.day;
-        while(ScholarshipNeedsCatchup && NextScholarshipBoundary(cursor)<=through){
-            int next=(int)NextScholarshipBoundary(cursor);
-            AccruePayroll((long)DailyPayroll*(next-cursor));
+        while(ScholarshipNeedsCatchup && NextMonthBoundary(cursor)<=through){
+            int next=(int)NextMonthBoundary(cursor);
             ledger.Clear();
-            BeginFinanceDay(next);
+            BeginFinanceDay(next,cursor);
             cursor=next;
             long quote=ScholarshipQuote(ScholarshipPlan);
             if((quote==0 || money<quote) && TotalScholarshipReceivable==0){
                 // No revenue enters during catch-up, so an uncovered plan cannot recover
                 // before the most recent year's worth of statements.
-                int resume=through-ScholarshipMonthsPerYear*ScholarshipDaysPerMonth;
+                int resume=through-ScholarshipMonthsPerYear*CampusDaysPerMonth;
                 if(resume>cursor){
-                    AccruePayroll((long)DailyPayroll*(resume-cursor));
                     ledger.Clear();
-                    BeginFinanceDay(resume);
+                    BeginFinanceDay(resume,cursor);
                     cursor=resume;
                 }
             }
         }
         if(through>cursor){
-            AccruePayroll((long)DailyPayroll*(through-cursor));
             ledger.Clear();
-            BeginFinanceDay(through);
+            BeginFinanceDay(through,cursor);
         }
     }
 
-    void BeginFinanceDay(int day)
+    void BeginFinanceDay(int day,int previousDay)
     {
         ledger.Add(new CampusDay{day=day,opening=money});
         if(ledger.Count>7)ledger.RemoveAt(0);
+        int months=CampusMonthAt(day)-CampusMonthAt(previousDay);
+        if(months>0)AccruePayroll((long)MonthlyPayroll*months);
         AdvanceScholarships(day);
     }
 
     void AccruePayroll(long wages)
     {
-        if(unlimitedBudget)return;
+        if(unlimitedBudget || wages<=0)return;
         unpaidPayroll+=Math.Min(wages,long.MaxValue-unpaidPayroll);
         PayOwedWages(wages);
     }
