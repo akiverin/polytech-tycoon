@@ -43,6 +43,7 @@ changes files. Work on the task and return the contract from your role.
   in any game, never for this game's taste.
 
 ## Git
+- Start every change from `campus-after-the-rain`. Use its checked-out worktree when it is already open.
 - Commit at every step (a decision, closed gates, a locked mechanic):
   `python3 /Users/akiverin/.codex/skills/studioigor/scripts/studio.py commit "…"`.
 - Never push or publish unless the user asked for it.

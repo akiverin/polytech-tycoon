@@ -164,6 +164,7 @@ internal sealed class CampusCaretakers
     public void Dispose(){
         foreach(var mesh in rubbish)Object.Destroy(mesh);
         foreach(var frame in frames)if(frame)Object.Destroy(frame);
-        Object.Destroy(ink);Object.Destroy(surface);Object.Destroy(scene.gameObject);
+        Object.Destroy(ink);Object.Destroy(surface);
+        if(scene)Object.Destroy(scene.gameObject);
     }
 }

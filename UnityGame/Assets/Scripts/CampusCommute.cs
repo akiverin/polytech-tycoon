@@ -38,7 +38,7 @@ internal sealed class CampusCommute : MonoBehaviour
 
     void Update()
     {
-        if(students==null)return;
+        if(students==null || !CampusSession.Running)return;
         float minute=Minute;
         int tier=state.TransitToday;
         int day=CampusClock.DayIndex;

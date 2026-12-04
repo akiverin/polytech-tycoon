@@ -337,9 +337,9 @@ internal sealed class CampusProjects : MonoBehaviour
     }
     void Update()
     {
+        if(state==null || !CampusSession.Running)return;
         if(open && lastViewport!=Viewport)Select(selection);
-        if(state==null)return;
-        if(open && Input.GetKeyDown(KeyCode.Escape))Close();
+        if(open && !CampusSession.BlocksGame && Input.GetKeyDown(KeyCode.Escape))Close();
         if(state.engineeringLevel!=circuitTier || state.parkLevel!=parkTier)Sync();
         recreation.Update(state,world.Cam);
         for(int i=0;i<walkers.Length;i++)

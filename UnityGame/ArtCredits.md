@@ -139,10 +139,8 @@ PT Sans by ParaType, provided under the SIL Open Font License 1.1. The license a
 
 The interface, door, lift and class bell sound effects were synthesised for Polytech Tycoon.
 
-“Carefree”, “Bossa Antigua” and “Local Forecast – Elevator” by Kevin MacLeod (incompetech.com), licensed under Creative Commons Attribution 4.0 International. The game copies are level-normalised and encoded for Web playback.
-https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037
+“Bossa Antigua” by Kevin MacLeod (incompetech.com), licensed under Creative Commons Attribution 4.0 International. The game copy is level-normalised and encoded for Web playback.
 https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069
-https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012
 https://creativecommons.org/licenses/by/4.0/
 
 “Airport Lounge”, “Lobby Time”, “Pamgaea”, and “Night on the Docks – Sax” by Kevin MacLeod (incompetech.com). Licensed under Creative Commons Attribution 4.0 International. The game copies are level-normalised, resampled, and re-encoded for Web playback.
@@ -156,5 +154,18 @@ https://creativecommons.org/licenses/by/4.0/
 https://opengameart.org/content/coffee-house-bump
 https://opengameart.org/content/a-new-town-rpg-theme
 https://creativecommons.org/publicdomain/zero/1.0/
+
+Additional radio tracks published under CC0 1.0. The game copies are level-normalised and encoded for Web playback.
+
+- “Buy Something! (Shop Theme)” by Cleyton Kauffman. https://opengameart.org/content/shop-theme
+- “Jazzy Blues” by LushoGames. https://opengameart.org/content/jazzy-blues
+- “Chill lofi inspired” by omfgdude. https://opengameart.org/content/chill-lofi-inspired
+- “Good Morning” by Cakeflaps / You’re Perfect Studio. https://opengameart.org/content/good-morning
+- “Meadow Thoughts” by Écrivain. https://opengameart.org/content/meadow-thoughts
+- “Another August” by The Cynic Project (cynicmusic). https://opengameart.org/content/another-august
+- “First Light Particles” by Yoiyami. https://opengameart.org/node/182244
+- “Loop Town” by Fupi. https://opengameart.org/content/loop-town
+- “Bossa Nova” by Joth. https://opengameart.org/content/bossa-nova
+- “Hush Hamlet” by Zane Little Music. https://opengameart.org/content/hush-hamlet
 
 The identity on the roof is the Moscow Polytechnic University Russian wordmark, reproduced from the university's official website. https://mospolytech.ru/ob-universitete/brandbook/

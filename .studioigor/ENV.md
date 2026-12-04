@@ -4,12 +4,14 @@
 Unity Hub, Unity CLI 1.0.1, Unity 6000.6.11f1 ARM64 и модуль Web Build Support. Проект UnityGame зарегистрирован в Hub.
 
 ## Commands
-EDITOR: unity open UnityGame
-BUILD: unity build UnityGame --target WebGL --execute-method CampusBuild.Web -o "$PWD/concepts/campus-map/unity"
+EDITOR: unity open "$PWD/UnityGame"
+BUILD: unity build "$PWD/UnityGame" --target WebGL --execute-method CampusBuild.Web -o "$PWD/concepts/campus-map/unity"
 RUN: python3 -m http.server 8774 --bind 127.0.0.1 --directory concepts/campus-map
-TEST: unity projects verify UnityGame
+TEST: unity projects verify "$PWD/UnityGame"
 
 ## Playtest
+На стартовом экране выберите «Новая игра» или «Продолжить». Значок паузы и Esc открывают ручное сохранение. Выход в главное меню сохраняет прогресс.
+
 Открыть http://127.0.0.1:8774/unity/. Кнопка «Яхт-клуб» приближает пристань. Первый корпус ведёт на третий этаж. Откройте 1301, откройте столовую и назначьте Е. Волкову. После звонка можно проследить за группой от аудитории до раздачи. Авторы графики и музыки доступны в настройках на вкладке «Камера». Предыдущий прототип доступен по адресу /prototype.html того же сервера.
 
 Откройте 1301. После рассадки занятия начинаются автоматически. Для второго потока нужны вторая аудитория и второй преподаватель. Пары идут по звонку. Видно, какая группа занимается в комнате. Кнопка ×1 / ×2 возле часов меняет скорость симуляции. Кнопка «Задачи» ведёт от первой аудитории к мастерской, а нажатие на кассу открывает финансовый отчёт. В первом корпусе этажи 1–3 доступны с начала игры. Остальные этажи покупаются в меню «Этажи» после нужного количества пар.

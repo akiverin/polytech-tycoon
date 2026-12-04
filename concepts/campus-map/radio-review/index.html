@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183a2e">
+  <title>Радио кампуса · Polytech Tycoon</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      color: #23332a;
+      background: #f0eee3;
+      --forest: #183a2e;
+      --green: #245c47;
+      --muted: #526457;
+      --paper: #fffcf4;
+      --border: #d7d9c9;
+      scroll-padding-bottom: 145px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    [hidden] { display: none !important; }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .55; }
+    :focus-visible { outline: 3px solid #aa561c; outline-offset: 3px; }
+    a { color: var(--green); text-underline-offset: .2em; }
+    .container { width: min(100% - 48px, 960px); margin-inline: auto; }
+    .hero {
+      color: #fdf8e8; background: var(--forest);
+      background-image: radial-gradient(ellipse at 86% 100%, #395a3c, transparent 53%);
+      border-bottom: 4px solid #d5ab62;
+    }
+    .hero .container { padding-block: 36px 39px; }
+    .brand { margin: 0 0 10px; color: #edcc8f; font-size: .75rem; font-weight: 720; letter-spacing: .16em; }
+    h1 { margin: 0; font: 500 clamp(2.6rem, 8vw, 4.65rem)/1.04 Georgia, serif; letter-spacing: -.045em; }
+    .hero p:last-child { margin: 16px 0 0; max-width: 39rem; color: #e0e6d9; line-height: 1.55; }
+    main { flex: 1; padding-block: 20px 38px; }
+    .views { display: flex; flex-wrap: wrap; gap: 7px; padding: 0 0 15px; border-bottom: 1px solid var(--border); }
+    .views button, .export {
+      min-height: 42px; border: 1px solid var(--border); border-radius: 7px;
+      padding: 7px 12px; background: var(--paper); color: var(--forest); font-weight: 650;
+    }
+    .views button[aria-pressed="true"], .export { background: var(--forest); color: #fffaf0; border-color: var(--forest); }
+    .views button:hover:not([aria-pressed="true"]) { background: #e3e9db; }
+    .export:hover:not(:disabled) { background: var(--green); }
+    .section { margin-top: 21px; }
+    .section-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 5px 15px; margin-bottom: 10px; }
+    h2 { margin: 0; font: 550 clamp(1.6rem, 5vw, 2rem)/1.17 Georgia, serif; }
+    .section-note, .track-meta, .now-label, .progress-note { color: var(--muted); font-size: .84rem; line-height: 1.45; }
+    .section-note { margin: 0; }
+    .cue { margin: 21px 0 7px; font-size: .93rem; color: var(--green); }
+    .tracks {
+      list-style: none; margin: 0; padding: 0;
+      border: 1px solid var(--border); border-radius: 9px; background: var(--paper);
+    }
+    .track {
+      display: grid; grid-template-columns: auto minmax(0, 1fr) 4ch auto;
+      gap: 12px; align-items: center; padding: 10px 13px;
+    }
+    .track + .track { border-top: 1px solid var(--border); }
+    .track:first-child { border-start-start-radius: 8px; border-start-end-radius: 8px; }
+    .track:last-child { border-end-start-radius: 8px; border-end-end-radius: 8px; }
+    .track.is-current { background: #e9eee2; }
+    .track.is-picked .pick { background: #dce8d8; border-color: #9db59e; }
+    .track-title { margin: 0 0 2px; font-size: 1rem; line-height: 1.25; overflow-wrap: anywhere; }
+    .track-meta { margin: 0; overflow-wrap: anywhere; }
+    .length { color: var(--muted); font-size: .85rem; font-variant-numeric: tabular-nums; text-align: right; }
+    .play {
+      width: 43px; height: 43px; display: grid; place-items: center;
+      color: var(--green); border: 1px solid #b8c5b6; border-radius: 50%; background: #f3f5ea;
+    }
+    .play:hover, .play[aria-pressed="true"] { background: var(--green); color: #fffdf5; border-color: var(--green); }
+    .play-icon { width: 0; height: 0; border-block: 7px solid transparent; border-left: 11px solid currentColor; margin-left: 3px; }
+    .play[aria-pressed="true"] .play-icon {
+      width: 12px; height: 13px; border: solid currentColor; border-width: 0 4px; margin-left: 0;
+    }
+    .pick {
+      display: flex; min-height: 40px; align-items: center; gap: 8px; padding: 6px 9px;
+      border: 1px solid var(--border); border-radius: 6px; white-space: nowrap; cursor: pointer; font-size: .88rem;
+    }
+    .pick input { width: 17px; height: 17px; margin: 0; accent-color: var(--green); }
+    .dock {
+      position: sticky; bottom: 0; border-top: 1px solid #b4c3b4;
+      background: #f8f6ec; box-shadow: 0 -4px 18px #253c2514;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    .dock-inner { padding-block: 10px; }
+    .playback, .selection { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; }
+    .now { min-width: 0; }
+    .now-label { display: block; }
+    .now strong { display: block; font-size: .96rem; overflow-wrap: anywhere; }
+    audio { display: block; height: 44px; width: min(100%, 410px); }
+    .audio-error { margin: 6px 0 0; color: #8d3f26; font-size: .85rem; }
+    .selection { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 7px; }
+    .progress { margin: 0; font-size: .88rem; font-weight: 700; }
+    .progress-note { margin: 2px 0 0; }
+    .export { flex: none; }
+    #empty { padding: 20px 0; color: var(--muted); }
+    @media (max-width: 570px) {
+      .container { width: calc(100% - 26px); }
+      .hero .container { padding-block: 26px 28px; }
+      .track { grid-template-columns: 39px minmax(0, 1fr) 4ch; gap: 5px 9px; padding: 9px; }
+      .play { width: 39px; height: 39px; }
+      .pick { grid-column: 2 / -1; justify-self: start; }
+      .playback { flex-direction: column; align-items: stretch; gap: 5px; }
+      .now-label { display: inline; margin-right: 4px; }
+      .now strong { display: inline; }
+      audio { width: 100%; }
+      .dock-inner { padding-block: 7px; }
+      .export, .views button { padding-inline: 9px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="container">
+      <p class="brand">POLYTECH TYCOON</p>
+      <h1>Радио кампуса</h1>
+      <p>Послушайте музыку и отметьте, какие треки убрать из текущего радио и какие добавить в следующий плейлист.</p>
+    </div>
+  </header>
+  <main class="container">
+    <nav class="views" aria-label="Списки треков">
+      <button type="button" data-view="all" aria-pressed="true">Все треки</button>
+      <button type="button" data-view="current" aria-pressed="false" id="current-view">В игре</button>
+      <button type="button" data-view="candidate" aria-pressed="false" id="candidate-view">Кандидаты</button>
+      <button type="button" data-view="picked" aria-pressed="false" id="picked-view">Мой выбор</button>
+    </nav>
+    <noscript><p>Для плеера и отметок включите JavaScript в браузере.</p></noscript>
+    <section class="section" id="current-section" aria-labelledby="current-title">
+      <div class="section-head">
+        <h2 id="current-title">Плейлист на момент отбора</h2>
+        <p class="section-note">Версии из сборки на момент отбора. Треки Kevin MacLeod нормализованы по громкости и перекодированы для игры.</p>
+      </div>
+      <ul class="tracks" id="current-tracks"></ul>
+    </section>
+    <section class="section" id="candidate-section" aria-labelledby="candidate-title">
+      <div class="section-head">
+        <h2 id="candidate-title">Новые треки</h2>
+        <p class="section-note"><a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0 1.0</a> разрешает использовать музыку в коммерческой игре.</p>
+      </div>
+      <div id="candidate-tracks"></div>
+    </section>
+    <p id="empty" hidden>Отметьте треки в списках «Было в игре» или «Кандидаты», и они появятся здесь.</p>
+  </main>
+  <footer class="dock" aria-label="Плеер и отбор">
+    <div class="container dock-inner">
+      <div class="playback">
+        <div class="now">
+          <span class="now-label">Плеер</span>
+          <strong id="now-title" aria-live="polite">Выберите трек</strong>
+        </div>
+        <audio id="player" controls preload="none" aria-label="Плеер радио кампуса"></audio>
+      </div>
+      <p id="audio-error" class="audio-error" role="status" hidden></p>
+      <div class="selection">
+        <div>
+          <p class="progress" id="counts" role="status">Убрать 0 · Добавить 0</p>
+          <p class="progress-note" id="storage-note">Выбор сохраняется в этом браузере.</p>
+        </div>
+        <button type="button" class="export" id="export" disabled>Скачать выбор</button>
+      </div>
+    </div>
+  </footer>
+  <script type="application/json" id="catalog">
+    {
+    "current": [
+      {"id": "current:peaceful-ville", "title": "Peacefull Ville", "author": "Bobjt", "audio": "../../../UnityGame/Assets/Resources/Sound/peaceful-ville.ogg", "duration": "0:30", "resource": "UnityGame/Assets/Resources/Sound/peaceful-ville.ogg", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/peacefull-ville", "fallback": "audio/current-peaceful-ville.mp3"},
+      {"id": "current:forget-me-not", "title": "Forget Me Not", "author": "Kistol", "audio": "../../../UnityGame/Assets/Resources/Sound/forget-me-not.ogg", "duration": "2:04", "resource": "UnityGame/Assets/Resources/Sound/forget-me-not.ogg", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/forget-me-not", "fallback": "audio/current-forget-me-not.mp3"},
+      {"id": "current:carefree", "title": "Carefree", "author": "Kevin MacLeod", "audio": "audio/current-carefree.mp3", "duration": "3:25", "resource": "UnityGame/Assets/Resources/Sound/carefree.mp3", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037"},
+      {"id": "current:bossa-antigua", "title": "Bossa Antigua", "author": "Kevin MacLeod", "audio": "../../../UnityGame/Assets/Resources/Sound/bossa-antigua.mp3", "duration": "4:43", "resource": "UnityGame/Assets/Resources/Sound/bossa-antigua.mp3", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700069"},
+      {"id": "current:local-forecast", "title": "Local Forecast — Elevator", "author": "Kevin MacLeod", "audio": "audio/current-local-forecast.mp3", "duration": "3:09", "resource": "UnityGame/Assets/Resources/Sound/local-forecast.mp3", "license": "CC BY 4.0", "licenseUrl": "https://creativecommons.org/licenses/by/4.0/", "source": "https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1300012"}
+    ],
+    "candidates": [
+      {"id": "candidate:coffee-house-bump", "title": "Coffee House Bump", "author": "OatCog", "group": "Кафе и лифт", "audio": "audio/coffee-house-bump.mp3", "duration": "2:36", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/coffee-house-bump", "original": "https://opengameart.org/sites/default/files/little_cafe_0.wav"},
+      {"id": "candidate:shop-theme", "title": "Buy Something! (Shop Theme)", "author": "Cleyton Kauffman", "group": "Кафе и лифт", "audio": "audio/shop-theme.mp3", "duration": "1:28", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/shop-theme", "original": "https://opengameart.org/sites/default/files/shop_theme.zip", "archiveEntry": "shop_theme/Buy Something!.ogg"},
+      {"id": "candidate:elevator-music", "title": "Elevator Music", "author": "Alex McCulloch (Pro Sensory)", "group": "Кафе и лифт", "audio": "audio/elevator-music.mp3", "duration": "1:36", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/elevator-music", "original": "https://opengameart.org/sites/default/files/ElevatorMusic.wav"},
+      {"id": "candidate:elevator-music-2", "title": "Elevator Music 2", "author": "Alex McCulloch (Pro Sensory)", "group": "Кафе и лифт", "audio": "audio/elevator-music-2.mp3", "duration": "1:52", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/elevator-music-2", "original": "https://opengameart.org/sites/default/files/ElevatorMusic2.wav"},
+      {"id": "candidate:jazzy-blues", "title": "Jazzy Blues", "author": "LushoGames", "group": "Кафе и лифт", "audio": "audio/jazzy-blues.mp3", "duration": "0:53", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/jazzy-blues", "original": "https://opengameart.org/sites/default/files/blues_0.mp3"},
+      {"id": "candidate:jazz-n-brass-loop", "title": "Jazz n’ Brass", "author": "Emma M. Andersson (Emma_MA)", "group": "Кафе и лифт", "audio": "audio/jazz-n-brass-loop.mp3", "duration": "0:27", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/jazz-n-brass-loop", "original": "https://opengameart.org/sites/default/files/jazznbrass%20loop.wav"},
+      {"id": "candidate:chill-lofi-inspired", "title": "Chill lofi inspired", "author": "omfgdude", "group": "Пары и библиотека", "audio": "audio/chill-lofi-inspired.mp3", "duration": "2:05", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/chill-lofi-inspired", "original": "https://opengameart.org/sites/default/files/ChillLofi.ogg"},
+      {"id": "candidate:chill-loopable", "title": "Chill (Loopable)", "author": "Alex McCulloch (Pro Sensory)", "group": "Пары и библиотека", "audio": "audio/chill-loopable.mp3", "duration": "1:07", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/chill-loopable", "original": "https://opengameart.org/sites/default/files/chillloopable_0.mp3"},
+      {"id": "candidate:holizna-keeping-cool", "title": "Keeping Cool", "author": "Holizna", "group": "Пары и библиотека", "audio": "audio/holizna-keeping-cool.mp3", "duration": "2:33", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/lo-fi-and-chill-collection", "original": "https://opengameart.org/sites/default/files/lo-fi_and_chill_lofi_collection.zip", "archiveEntry": "Lo-Fi And Chill (Lofi Collection)/02 HoliznaCC0 - Keeping Cool.ogg"},
+      {"id": "candidate:holizna-day-jobs", "title": "Day Jobs", "author": "Holizna", "group": "Пары и библиотека", "audio": "audio/holizna-day-jobs.mp3", "duration": "2:19", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/chillout-instrumentals-collection", "original": "https://opengameart.org/sites/default/files/chillout_instrumentals.zip", "archiveEntry": "Chillout Instrumentals/02 HoliznaCC0 - Day Jobs.ogg"},
+      {"id": "candidate:holizna-childhood", "title": "Childhood", "author": "Holizna", "group": "Пары и библиотека", "audio": "audio/holizna-childhood.mp3", "duration": "2:13", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/chillout-instrumentals-collection", "original": "https://opengameart.org/sites/default/files/chillout_instrumentals.zip", "archiveEntry": "Chillout Instrumentals/03 HoliznaCC0 - Childhood.ogg"},
+      {"id": "candidate:good-morning", "title": "Good Morning", "author": "Cakeflaps / You’re Perfect Studio", "group": "Двор и прогулки", "audio": "audio/good-morning.mp3", "duration": "2:01", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/good-morning", "original": "https://opengameart.org/sites/default/files/Cakeflaps%20-%20Good%20Morning_0.ogg"},
+      {"id": "candidate:quaint-town", "title": "Quaint Town", "author": "neonarkade", "group": "Двор и прогулки", "audio": "audio/quaint-town.mp3", "duration": "2:10", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/quaint-town", "original": "https://opengameart.org/sites/default/files/Quaint%20Town_0.mp3"},
+      {"id": "candidate:meadow-thoughts", "title": "Meadow Thoughts", "author": "Écrivain", "group": "Двор и прогулки", "audio": "audio/meadow-thoughts.mp3", "duration": "2:30", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/meadow-thoughts", "original": "https://opengameart.org/sites/default/files/Meadow%20Thoughts.ogg"},
+      {"id": "candidate:holizna-quiet-village-2", "title": "Quiet Village 2", "author": "Holizna", "group": "Двор и прогулки", "audio": "audio/holizna-quiet-village-2.mp3", "duration": "3:20", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/quiet-village-collection", "original": "https://opengameart.org/sites/default/files/quiet_village.zip", "archiveEntry": "Quiet Village/01 HoliznaCC0 - Quiet Village 2.ogg"},
+      {"id": "candidate:holizna-quiet-village-4", "title": "Quiet Village 4", "author": "Holizna", "group": "Двор и прогулки", "audio": "audio/holizna-quiet-village-4.mp3", "duration": "2:16", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/quiet-village-collection", "original": "https://opengameart.org/sites/default/files/quiet_village.zip", "archiveEntry": "Quiet Village/03 HoliznaCC0 - Quiet Village 4.ogg"},
+      {"id": "candidate:river-at-8pm", "title": "River at 8pm", "author": "RawGames", "group": "Вечер у пруда", "audio": "audio/river-at-8pm.mp3", "duration": "2:45", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/river-at-8pm", "original": "https://opengameart.org/sites/default/files/River%20at%208pm.mp3"},
+      {"id": "candidate:moil", "title": "Moil", "author": "Ruskerdax", "group": "Вечер у пруда", "audio": "audio/moil.mp3", "duration": "3:05", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/moil", "original": "https://opengameart.org/sites/default/files/ruskerdax_-_moil.mp3"},
+      {"id": "candidate:another-august", "title": "Another August", "author": "The Cynic Project (cynicmusic)", "group": "Вечер у пруда", "audio": "audio/another-august.mp3", "duration": "3:27", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/another-august", "original": "https://opengameart.org/sites/default/files/013_Another_August_0.mp3"},
+      {"id": "candidate:first-light-particles", "title": "First Light Particles", "author": "Yoiyami", "group": "Вечер у пруда", "audio": "audio/first-light-particles.mp3", "duration": "2:12", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/node/182244", "original": "https://opengameart.org/sites/default/files/first_light_particles_0.wav"},
+      {"id": "candidate:sunset-plains", "title": "Sunset Plains", "author": "Yoiyami", "group": "Вечер у пруда", "audio": "audio/sunset-plains.mp3", "duration": "5:30", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/sunset-plains", "original": "https://opengameart.org/sites/default/files/sunset_plains.wav"},
+      {"id": "candidate:loop-town", "title": "Loop Town", "author": "Fupi", "group": "Пиксельный кампус", "audio": "audio/loop-town.mp3", "duration": "1:58", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/loop-town", "original": "https://opengameart.org/sites/default/files/loopcity_0.ogg"},
+      {"id": "candidate:bossa-nova", "title": "Bossa Nova", "author": "Joth", "group": "Пиксельный кампус", "audio": "audio/bossa-nova.mp3", "duration": "1:00", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/bossa-nova", "original": "https://opengameart.org/sites/default/files/8bit%20Bossa.mp3"},
+      {"id": "candidate:hush-hamlet", "title": "Hush Hamlet", "author": "Zane Little Music", "group": "Пиксельный кампус", "audio": "audio/hush-hamlet.mp3", "duration": "2:15", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/hush-hamlet", "original": "https://opengameart.org/sites/default/files/hush_hamlet_0.wav"},
+      {"id": "candidate:banana-track", "title": "Banana Track", "author": "skrjablin", "group": "Пиксельный кампус", "audio": "audio/banana-track.mp3", "duration": "2:04", "license": "CC0 1.0", "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/", "source": "https://opengameart.org/content/banana-track", "original": "https://opengameart.org/sites/default/files/banana_track.ogg"}
+    ]
+    }
+  </script>
+  <script>
+    const { current, candidates } = JSON.parse(document.querySelector('#catalog').textContent);
+    const storageKey = 'polytech-campus-radio-review-v1';
+    const player = document.querySelector('#player');
+    const nowTitle = document.querySelector('#now-title');
+    const audioError = document.querySelector('#audio-error');
+    const counts = document.querySelector('#counts');
+    const storageNote = document.querySelector('#storage-note');
+    const exportButton = document.querySelector('#export');
+    const views = [...document.querySelectorAll('[data-view]')];
+    const rows = new Map();
+    const groups = new Map();
+    const selected = new Set();
+    let view = 'all';
+    let activeTrack = null;
+
+    function markStorageUnavailable() {
+      storageNote.textContent = 'Для сохранения отметок скачайте файл выбора.';
+    }
+
+    try {
+      const draft = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(draft)) draft.forEach(id => selected.add(id));
+    } catch {
+      markStorageUnavailable();
+    }
+
+    function sourceLink(url, label) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = label;
+      return link;
+    }
+
+    function setPlaybackState() {
+      for (const { track, row, play } of rows.values()) {
+        const active = track === activeTrack;
+        const playing = active && !player.paused && !player.ended && !player.error;
+        row.classList.toggle('is-current', active);
+        play.setAttribute('aria-pressed', String(playing));
+        play.setAttribute('aria-label', `${playing ? 'Пауза' : 'Слушать'} · ${track.title}`);
+      }
+    }
+
+    function showAudioError() {
+      audioError.textContent = 'Не удалось воспроизвести трек. Откройте каталог из папки проекта со всеми аудиофайлами.';
+      audioError.hidden = false;
+      setPlaybackState();
+    }
+
+    async function playTrack(track) {
+      audioError.hidden = true;
+      if (track !== activeTrack || player.error) {
+        activeTrack = track;
+        const needsMP3 = track.fallback && !player.canPlayType('audio/ogg; codecs="vorbis"');
+        player.src = needsMP3 ? track.fallback : track.audio;
+        nowTitle.textContent = track.title;
+        setPlaybackState();
+      } else if (!player.paused) {
+        player.pause();
+        return;
+      }
+      try {
+        await player.play();
+      } catch (error) {
+        if (activeTrack === track && error.name !== 'AbortError') showAudioError();
+      }
+    }
+
+    function addRow(track, list, kind) {
+      const row = document.createElement('li');
+      row.className = 'track';
+      row.innerHTML = `
+        <button class="play" type="button" aria-pressed="false"><span class="play-icon" aria-hidden="true"></span></button>
+        <div><p class="track-title"></p><p class="track-meta"></p></div>
+        <span class="length"></span>
+        <label class="pick"><input type="checkbox"><span></span></label>`;
+      const play = row.querySelector('.play');
+      const meta = row.querySelector('.track-meta');
+      const checkbox = row.querySelector('input');
+      const action = kind === 'current' ? 'Убрать' : 'Добавить';
+      row.querySelector('.track-title').textContent = track.title;
+      row.querySelector('.length').textContent = track.duration;
+      meta.append(`${track.author} · `, sourceLink(track.licenseUrl, track.license), ' · ', sourceLink(track.source, 'Источник'));
+      play.addEventListener('click', () => playTrack(track));
+      row.querySelector('.pick span').textContent = action;
+      checkbox.setAttribute('aria-label', `${action} · ${track.title}`);
+      checkbox.checked = selected.has(track.id);
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) selected.add(track.id);
+        else selected.delete(track.id);
+        try {
+          localStorage.setItem(storageKey, JSON.stringify([...selected]));
+        } catch {
+          markStorageUnavailable();
+        }
+        updateView();
+      });
+      list.append(row);
+      rows.set(track.id, { track, row, play, kind });
+    }
+
+    function selectedTracks(tracks) {
+      return tracks.filter(track => selected.has(track.id));
+    }
+
+    function updateView() {
+      let currentVisible = 0;
+      let candidatesVisible = 0;
+      for (const { track, row, kind } of rows.values()) {
+        const picked = selected.has(track.id);
+        row.hidden = !(view === 'all' || view === kind || (view === 'picked' && picked));
+        row.classList.toggle('is-picked', picked);
+        if (!row.hidden) {
+          if (kind === 'current') currentVisible++;
+          else candidatesVisible++;
+        }
+      }
+      for (const { section, list } of groups.values()) {
+        section.hidden = ![...list.children].some(row => !row.hidden);
+      }
+      document.querySelector('#current-section').hidden = !currentVisible;
+      document.querySelector('#candidate-section').hidden = !candidatesVisible;
+      document.querySelector('#empty').hidden = currentVisible + candidatesVisible > 0;
+      const removals = selectedTracks(current).length;
+      const additions = selectedTracks(candidates).length;
+      counts.textContent = `Убрать ${removals} · Добавить ${additions}`;
+      document.querySelector('#picked-view').textContent = `Мой выбор (${removals + additions})`;
+      exportButton.disabled = removals + additions === 0;
+      views.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === view)));
+    }
+
+    function exportSelection() {
+      const record = ({ id, title, author, license, licenseUrl, source, resource, original, archiveEntry }) => (
+        { id, title, author, license, licenseUrl, source, resource, original, archiveEntry }
+      );
+      const result = {
+        playlist: 'Polytech Tycoon — Радио кампуса',
+        remove: selectedTracks(current).map(record),
+        add: selectedTracks(candidates).map(record),
+      };
+      const file = new Blob([JSON.stringify(result, null, 2) + '\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'polytech-radio-selection.json';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    for (const track of current) addRow(track, document.querySelector('#current-tracks'), 'current');
+    for (const track of candidates) {
+      if (!groups.has(track.group)) {
+        const section = document.createElement('div');
+        const title = document.createElement('h3');
+        title.className = 'cue';
+        title.textContent = track.group;
+        const list = document.createElement('ul');
+        list.className = 'tracks';
+        section.append(title, list);
+        document.querySelector('#candidate-tracks').append(section);
+        groups.set(track.group, { section, list });
+      }
+      addRow(track, groups.get(track.group).list, 'candidate');
+    }
+
+    document.querySelector('#current-view').textContent = `Было в игре (${current.length})`;
+    document.querySelector('#candidate-view').textContent = `Кандидаты (${candidates.length})`;
+    for (const button of views) {
+      button.addEventListener('click', () => {
+        view = button.dataset.view;
+        updateView();
+      });
+    }
+    for (const event of ['play', 'pause', 'ended']) player.addEventListener(event, setPlaybackState);
+    player.addEventListener('error', showAudioError);
+    exportButton.addEventListener('click', exportSelection);
+    setPlaybackState();
+    updateView();
+  </script>
+</body>
+</html>

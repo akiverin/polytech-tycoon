@@ -118,7 +118,7 @@ public sealed class CampusSound : MonoBehaviour
             Radio.Advance(1);
             LoadTrack();
         }
-        gain=Mathf.MoveTowards(gain,CampusOptions.Master*CampusOptions.Music,Time.unscaledDeltaTime*1.65f);
+        gain=Mathf.MoveTowards(gain,CampusOptions.Master*CampusOptions.Music*(CampusSession.Running?1f:.52f),Time.unscaledDeltaTime*1.65f);
         music.volume=gain;
     }
 

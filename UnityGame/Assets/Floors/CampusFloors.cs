@@ -41,7 +41,12 @@ public sealed partial class CampusFloors : MonoBehaviour
     }
 
     public string Role => State.Role;
-    AcademicState State => state ?? (state=AcademicState.Load());
+    AcademicState State => state;
+    internal void Initialize(AcademicState saved)
+    {
+        state=saved??new AcademicState {money=CampusEconomy.Data.startingCash};
+        saved?.Restore();
+    }
     float Width => Screen.width / scale;
     float Height => Screen.height / scale;
     static string Money(long n) => n.ToString("N0",Russian);
@@ -238,6 +243,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void Update()
     {
+        if(!CampusSession.Running){possibleTap=false;return;}
         TickAcademicDay();
         TickFaculty();
         TickCommuteHandoffs();

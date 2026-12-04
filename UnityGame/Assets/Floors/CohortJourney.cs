@@ -212,6 +212,7 @@ internal sealed partial class CohortJourney
     {
         ReleaseCars();
         ReleaseRestroom();
+        if(!root)return;
         root.gameObject.SetActive(false);
         Object.Destroy(root.gameObject);
     }

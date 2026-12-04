@@ -249,7 +249,7 @@ internal sealed class CampusTasks : MonoBehaviour
     void Awake(){instance=this;floors=GetComponent<CampusFloors>();}
     void OnDestroy(){if(instance==this)instance=null;}
     void Close(){open=false;closedFrame=Time.frameCount;}
-    void Update(){if(open && Input.GetKeyDown(KeyCode.Escape))Close();}
+    void Update(){if(!CampusSession.BlocksGame && open && Input.GetKeyDown(KeyCode.Escape))Close();}
 
     void OnGUI()
     {

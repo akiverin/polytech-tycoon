@@ -20,15 +20,24 @@ internal static class CampusRadioLibrary
     internal static readonly Track[] Tracks={
         new("peaceful-ville","Peacefull Ville","Bobjt","CC0",OpenGameArt+"peacefull-ville"),
         new("forget-me-not","Forget Me Not","Kistol","CC0",OpenGameArt+"forget-me-not"),
-        new("carefree","Carefree",MacLeod,"CC BY 4.0",Incompetech+"USUAN1400037"),
         new("bossa-antigua","Bossa Antigua",MacLeod,"CC BY 4.0",Incompetech+"USUAN1700069"),
-        new("local-forecast","Local Forecast — Elevator",MacLeod,"CC BY 4.0",Incompetech+"USUAN1300012"),
         new("coffee-house-bump","Coffee House Bump","OatCog","CC0",OpenGameArt+"coffee-house-bump",true),
         new("lobby-time","Lobby Time",MacLeod,"CC BY 4.0",Incompetech+"USUAN1600054",true),
         new("a-new-town","A New Town","The Cynic Project","CC0",OpenGameArt+"a-new-town-rpg-theme",true),
         new("pamgaea","Pamgaea",MacLeod,"CC BY 4.0",Incompetech+"USUAN1300036",true),
         new("airport-lounge","Airport Lounge",MacLeod,"CC BY 4.0",Incompetech+"USUAN1100806",true),
         new("night-on-the-docks","Night on the Docks — Sax",MacLeod,"CC BY 4.0",Incompetech+"USUAN1100137",true)
+,
+        new("shop-theme","Buy Something! (Shop Theme)","Cleyton Kauffman","CC0",OpenGameArt+"shop-theme",true),
+        new("jazzy-blues","Jazzy Blues","LushoGames","CC0",OpenGameArt+"jazzy-blues",true),
+        new("chill-lofi-inspired","Chill lofi inspired","omfgdude","CC0",OpenGameArt+"chill-lofi-inspired",true),
+        new("good-morning","Good Morning","Cakeflaps / You’re Perfect Studio","CC0",OpenGameArt+"good-morning",true),
+        new("meadow-thoughts","Meadow Thoughts","Écrivain","CC0",OpenGameArt+"meadow-thoughts",true),
+        new("another-august","Another August","The Cynic Project (cynicmusic)","CC0",OpenGameArt+"another-august",true),
+        new("first-light-particles","First Light Particles","Yoiyami","CC0","https://opengameart.org/node/182244",true),
+        new("loop-town","Loop Town","Fupi","CC0",OpenGameArt+"loop-town",true),
+        new("bossa-nova","Bossa Nova","Joth","CC0",OpenGameArt+"bossa-nova",true),
+        new("hush-hamlet","Hush Hamlet","Zane Little Music","CC0",OpenGameArt+"hush-hamlet",true)
     };
 
     internal static int IndexOf(string id)
@@ -78,11 +87,13 @@ internal sealed class CampusRadioState
         if(state==null)
         {
             state=new CampusRadioState();
-            int previous=PlayerPrefs.GetInt(LegacyKey);
-            if(previous>0 && previous<=5)
+            string legacyTrack=PlayerPrefs.GetString("polytech.options.trackId");
+            if(!PlayerPrefs.HasKey("polytech.options.trackId"))
+                legacyTrack=PlayerPrefs.GetInt(LegacyKey) switch {1=>"peaceful-ville",2=>"forget-me-not",4=>"bossa-antigua",_=>""};
+            if(CampusRadioLibrary.IndexOf(legacyTrack)>=0)
             {
                 state.source=Single;
-                state.track=CampusRadioLibrary.Tracks[previous-1].Id;
+                state.track=legacyTrack;
             }
         }
         state.Normalize();

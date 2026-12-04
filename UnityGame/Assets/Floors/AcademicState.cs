@@ -430,10 +430,15 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
 
     const string SaveKey = "polytech.unity.academic.1";
-    void Save()
+    public bool hasSavedClock;
+    public double savedClock;
+
+    internal void Save()
     {
+        if(!CampusSession.HasGame)return;
         RecordUniversityProgress();
-        CampusClock.WriteTime();
+        hasSavedClock=true;
+        savedClock=CampusClock.OpenSeconds;
         PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(this));
         CampusPreferences.Save();
     }
@@ -479,7 +484,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         return changed;
     }
 
-    public static AcademicState Load()
+    internal static AcademicState ReadSave()
     {
         string json = PlayerPrefs.GetString(SaveKey, "");
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -492,42 +497,43 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                 var state = JsonUtility.FromJson<AcademicState>(json);
                 if (state != null && (state.version >= 1 && state.version <= 4) && state.rooms != null && state.money >= 0 &&
                     state.lessons >= 0 && state.attended >= 0 && state.attended < GroupSize)
-                {
-                    bool imported=state.version<4 || state.bestUniversityLevel==0 || !state.revenueImported;
-                    if(state.version==1) {
-                        state.money*=RubleScale;
-                        var plans=CampusPlans.Load();
-                        foreach(var p in plans.floors)foreach(var room in p.rooms){
-                            var record=state.Get(room.Key);
-                            if(record!=null)record.kind=room.kind;
-                        }
-                        state.version=2;
-                    }
-                    if(state.version<3){
-                        state.staff=new List<TeacherProgress>{new TeacherProgress {faculty=0}};
-                        if(state.lessons>=5 || state.rooms.Exists(r=>r.instructor==1))state.staff.Add(new TeacherProgress {faculty=1});
-                        foreach(var r in state.rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
-                        state.version=3;
-                    }
-                    bool restoredHalls=state.RestoreLectureHalls();
-                    state.RestoreOwnedFloors();state.FillTeachingPosts();
-                    if(state.version<4){state.RestoreLessonRoster();state.version=4;}
-                    if(!state.revenueImported){
-                        if(state.earnedRevenue==0 && state.ledger!=null)
-                            foreach(var day in state.ledger)state.earnedRevenue+=day.tuition+day.meals+day.marina+day.engineering;
-                        state.revenueImported=true;
-                    }
-                    state.RestoreUniversityLevel();
-                    // A legacy save can point at a removed classroom with no one left to teach it.
-                    if(!string.IsNullOrEmpty(state.manualRoom) && (state.Get(state.manualRoom)?.instructor??-1)<0)
-                        state.manualRoom="";
-                    if(state.timetableEnabled && !state.TimetableRunning)state.PauseGroups();
-                    else if(imported || restoredHalls)state.Save();
                     return state;
-                }
             }
             catch (ArgumentException) { }
         }
-        return new AcademicState {money=CampusEconomy.Data.startingCash};
+        return null;
+    }
+
+    internal void Restore()
+    {
+        if(version==1) {
+            money*=RubleScale;
+            var plans=CampusPlans.Load();
+            foreach(var p in plans.floors)foreach(var room in p.rooms){
+                var record=Get(room.Key);
+                if(record!=null)record.kind=room.kind;
+            }
+            version=2;
+        }
+        if(version<3){
+            staff=new List<TeacherProgress>{new TeacherProgress {faculty=0}};
+            if(lessons>=5 || rooms.Exists(r=>r.instructor==1))staff.Add(new TeacherProgress {faculty=1});
+            foreach(var r in rooms)if(r.kind=="canteen"){r.service=Math.Min(MaxUpgrade,r.interior);r.food=16;}
+            version=3;
+        }
+        staff??=new List<TeacherProgress>{new TeacherProgress {faculty=0}};
+        RestoreLectureHalls();
+        RestoreOwnedFloors();FillTeachingPosts();
+        if(version<4){RestoreLessonRoster();version=4;}
+        if(!revenueImported){
+            if(earnedRevenue==0 && ledger!=null)
+                foreach(var day in ledger)earnedRevenue+=day.tuition+day.meals+day.marina+day.engineering;
+            revenueImported=true;
+        }
+        RestoreUniversityLevel();
+        // A legacy save can point at a removed classroom with no one left to teach it.
+        if(!string.IsNullOrEmpty(manualRoom) && (Get(manualRoom)?.instructor??-1)<0)
+            manualRoom="";
+        if(timetableEnabled && !TimetableRunning)PauseGroups();
     }
 }

@@ -63,7 +63,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
     Vector2 pressPoint;
     void Update()
     {
-        if(Input.GetKeyDown(KeyCode.Escape)){if(selected)Close();else mapReport=null;return;}
+        if(!CampusSession.BlocksGame && Input.GetKeyDown(KeyCode.Escape)){if(selected)Close();else mapReport=null;return;}
         if(!selected || Input.touchCount>1 || CampusOptions.Blocked){outsidePress=false;return;}
         var p=(Vector2)Input.mousePosition;
         if(Input.GetMouseButtonDown(0)){

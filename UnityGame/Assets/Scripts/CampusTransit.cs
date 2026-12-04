@@ -87,7 +87,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
 
     void Close(){open=false;closed=Time.frameCount;}
     void OnDestroy(){if(instance==this)instance=null;}
-    void Update(){if(open && Input.GetKeyDown(KeyCode.Escape))Close();}
+    void Update(){if(!CampusSession.BlocksGame && open && Input.GetKeyDown(KeyCode.Escape))Close();}
 
     void OnGUI()
     {

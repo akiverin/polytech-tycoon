@@ -47,8 +47,8 @@ internal sealed class CampusServices : MonoBehaviour
     }
     void Close(){opened=false;closed=Time.frameCount;}
     void Update(){
-        if(!floors)return;
-        if(opened && Input.GetKeyDown(KeyCode.Escape))Close();
+        if(!floors || !CampusSession.Running)return;
+        if(opened && !CampusSession.BlocksGame && Input.GetKeyDown(KeyCode.Escape))Close();
         if(CampusOptions.Blocked || !world.Cam)return;
         team.Tick(Time.deltaTime,floors.GameState,floors.ViewedFloor,world.Cam);
         guards.Tick(floors.GameState,floors.ViewedFloor,world.Cam);

@@ -3,13 +3,12 @@ using UnityEngine;
 public sealed class CampusClock : MonoBehaviour
 {
     const double SecondsPerDay=600;
-    const string SaveKey="polytech.clock.tenMinuteDay";
+    const string LegacySaveKey="polytech.clock.tenMinuteDay";
     const int Opening=8, Closing=22;
     const double SecondsPerHour=SecondsPerDay/(Closing-Opening);
     internal const float MinutesPerSecond=(float)(60/SecondsPerHour);
     static double calendar;
     internal static double OpenSeconds=>calendar;
-    static bool initialized;
     public static float Hour => Opening+(float)((calendar%SecondsPerDay)/SecondsPerHour);
     public static double CampusMinutes => (DayIndex-1)*1440d+Opening*60+(calendar%SecondsPerDay)*60/SecondsPerHour;
     public static int DayIndex => 1+(int)(calendar/SecondsPerDay);
@@ -37,29 +36,40 @@ public sealed class CampusClock : MonoBehaviour
     CampusWorld world;
     CampusStorm storm;
     CampusOptions options;
-    void Awake()
+    internal void Initialize(AcademicState saved)
     {
         world=GetComponent<CampusWorld>();
         options=GetComponent<CampusOptions>();
         storm=new CampusStorm(transform);
         speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,3);
-        Time.timeScale=speed;
-        if(PlayerPrefs.HasKey(SaveKey))calendar=PlayerPrefs.GetFloat(SaveKey);
-        else if(PlayerPrefs.HasKey("polytech.clock.openSeconds"))calendar=PlayerPrefs.GetFloat("polytech.clock.openSeconds")*600d/360d;
-        else{
-            double old=PlayerPrefs.GetFloat("polytech.clock.seconds",120f);
+        calendar=0;
+        if(saved?.hasSavedClock==true)calendar=ValidTime(saved.savedClock);
+        else if(saved!=null && PlayerPrefs.HasKey(LegacySaveKey))calendar=ValidTime(PlayerPrefs.GetFloat(LegacySaveKey));
+        else if(saved!=null && PlayerPrefs.HasKey("polytech.clock.openSeconds"))calendar=ValidTime(PlayerPrefs.GetFloat("polytech.clock.openSeconds")*600d/360d);
+        else if(saved!=null){
+            double old=ValidTime(PlayerPrefs.GetFloat("polytech.clock.seconds",120f));
             int days=(int)(old/360);double hour=old%360/15;
             if(hour>=Closing){days++;hour=Opening;restoringNight=true;}
             else if(hour<Opening){hour=Opening;restoringNight=true;}
             calendar=days*SecondsPerDay+(hour-Opening)*SecondsPerHour;
         }
-        previous=Time.realtimeSinceStartupAsDouble;
-        initialized=true;Advance();
+        SetRunning(false);
+        RefreshTimeLabel();
     }
-    void Update()=>Advance();
-    void Advance()
+
+    static double ValidTime(double value)=>double.IsFinite(value) && value>=0?value:0;
+
+    internal void SetRunning(bool running)
+    {
+        previous=Time.realtimeSinceStartupAsDouble;
+        Time.timeScale=running?speed:0;
+        PaintLight();
+    }
+
+    void Update()
     {
         double now=Time.realtimeSinceStartupAsDouble;
+        if(!CampusSession.Running){previous=now;return;}
         calendar+=(now-previous)*speed;
         previous=now;
         if(!floors)floors=GetComponent<CampusFloors>();
@@ -70,21 +80,26 @@ public sealed class CampusClock : MonoBehaviour
         if(floors && settledDay!=DayIndex){
             if(settledDay>0 || restoringNight)dawnUntil=Time.unscaledTime+5;
             settledDay=DayIndex;floors.GameState.AdvanceFinancialDay(settledDay);
-            restoringNight=false;Store();
+            restoringNight=false;
         }
         PaintLight();
-        int minute=(int)(Hour*60)%1440;
-        if(minute!=previousMinute){
-            previousMinute=minute;TimeLabel=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
-        }
+        RefreshTimeLabel();
         if(now>nextSave){nextSave=now+10;Store();}
+    }
+
+    void RefreshTimeLabel()
+    {
+        int minute=(int)(Hour*60)%1440;
+        if(minute==previousMinute)return;
+        previousMinute=minute;
+        TimeLabel=(minute/60).ToString("00")+":"+(minute%60).ToString("00");
     }
 
     static float Ramp(float from,float to,float hour)=>Mathf.SmoothStep(0,1,Mathf.InverseLerp(from,to,hour));
 
     void PaintLight()
     {
-        float hour=Hour;
+        float hour=CampusSession.AtTitle?15.6f:Hour;
         float dawn=Ramp(Opening,9.7f,hour);
         float duskProgress=Mathf.InverseLerp(16,19.05f,hour);
         float dusk=Mathf.Lerp(duskProgress,Mathf.SmoothStep(0,1,duskProgress),.45f);
@@ -93,11 +108,11 @@ public sealed class CampusClock : MonoBehaviour
         float sunrise=(1-Ramp(8.35f,10.05f,hour))*(.69f+.31f*Ramp(8,8.35f,hour));
         float sunset=Ramp(16,16.95f,hour)*(1-Ramp(17.23f,18.79f,hour));
         float blueHour=Ramp(17.82f,18.96f,hour)*(1-Ramp(19.14f,21.5f,hour));
-        var weather=LightWeather();
+        var weather=CampusSession.AtTitle?Vector2.zero:LightWeather();
         float cloud=weather.x,wet=weather.y;
         float flash=world && world.Cam?storm.Tick(wet,world.Cam):0;
         float mist=(1-Ramp(8.12f,9,hour))*(.78f+.22f*Ramp(8,8.12f,hour));
-        Shader.SetGlobalVector("_CampusWeather",new Vector4(wet,SurfaceWater(),mist,flash));
+        Shader.SetGlobalVector("_CampusWeather",new Vector4(wet,CampusSession.AtTitle?0:SurfaceWater(),mist,flash));
         float gold=Mathf.Max(sunrise*.85f,sunset)*(1-cloud*.55f);
         float lamps=Mathf.Max(1-Ramp(8.03f,8.80f,hour),Ramp(16.55f,18.38f,hour));
         float windowLight=Ramp(16.86f,18.84f,hour);
@@ -161,9 +176,10 @@ public sealed class CampusClock : MonoBehaviour
     internal static float ShadowStrength {get;private set;}
     void OnApplicationPause(bool paused){if(paused)Store();}
     void OnApplicationQuit()=>Store();
-    // Keep an academic transaction and its bell on the same saved clock.
-    internal static void WriteTime(){if(initialized)PlayerPrefs.SetFloat(SaveKey,(float)calendar);}
-    static void Store(){WriteTime();CampusPreferences.Save();}
+    void Store()
+    {
+        if(CampusSession.HasGame && TryGetComponent<CampusFloors>(out var campus))campus.GameState.Save();
+    }
 
     CampusFloors floors;
     void OnGUI()
@@ -192,9 +208,9 @@ public sealed class CampusClock : MonoBehaviour
         return ClockRect(Screen.width/s).Contains(new Vector2(screen.x/s,(Screen.height-screen.y)/s));
     }
 
-    static void ChangeSpeed(int value)
+    void ChangeSpeed(int value)
     {
-        speed=value;Time.timeScale=value;
+        speed=value;SetRunning(true);
         PlayerPrefs.SetInt(SpeedKey,value);Store();
     }
 

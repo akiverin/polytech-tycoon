@@ -107,7 +107,7 @@ public sealed class CampusMarina : MonoBehaviour
     }
     public void Open()=>CampusProjects.OpenMarina();
     void Update(){
-        if(!pier)return;
+        if(!pier || !CampusSession.Running)return;
         var state=floors.GameState;
         if(modelTier!=floors.YachtLevel || modelCount!=state.FleetSize)SyncFleet();
         for(int i=0;i<modelCount;i++){

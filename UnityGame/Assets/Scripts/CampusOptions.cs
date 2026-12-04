@@ -51,7 +51,8 @@ public sealed class CampusOptions : MonoBehaviour
     TouchScreenKeyboard commandKeyboard;
     const string CommandField="CampusConsoleCommand";
     static int closedFrame=-1;
-    public static bool Blocked => opened || radioOpened || consoleOpened || closedFrame==Time.frameCount;
+    internal static bool SettingsOpen => opened || radioOpened || consoleOpened;
+    public static bool Blocked => SettingsOpen || closedFrame==Time.frameCount || CampusSession.BlocksGame;
     public static bool ShowLabels => labels;
     public static bool Rotate => rotate;
     public static float Sensitivity => sensitivity;
@@ -64,6 +65,7 @@ public sealed class CampusOptions : MonoBehaviour
 
     void Awake()
     {
+        opened=radioOpened=consoleOpened=false;closedFrame=-1;
         Read();Apply();
     }
     void Read()
@@ -102,12 +104,13 @@ public sealed class CampusOptions : MonoBehaviour
             radio.PollKeyboard();
             if(Input.GetKeyDown(KeyCode.Escape))CloseRadio();
         }else if(opened && Input.GetKeyDown(KeyCode.Escape))Close();
-        else if(consoleEnabled && Input.GetKeyDown(KeyCode.F2) && floors && !floors.ManagementVisible &&
+        else if(CampusSession.Running && consoleEnabled && Input.GetKeyDown(KeyCode.F2) && floors && !floors.ManagementVisible &&
             !CampusTasks.Blocked && !CampusStudentCards.Opened && !CampusServices.Blocked &&
             !CampusProjects.Blocked && !CampusTransitPanel.Blocked)
             OpenConsole();
     }
     void Close(){Save();closedFrame=Time.frameCount;opened=false;CampusSound.Play("tap");}
+    internal void Open(){opened=true;scroll=Vector2.zero;CampusSound.Play("tap");}
     void OnApplicationPause(bool paused){if(paused && opened)Save();}
     internal void OpenRadio()
     {
@@ -241,7 +244,7 @@ public sealed class CampusOptions : MonoBehaviour
     void OnGUI()
     {
         if(!floors)TryGetComponent(out floors);
-        if(!Blocked && (floors && floors.ManagementVisible || CampusProjects.Blocked && !CampusProjects.ShowHud))return;
+        if(!SettingsOpen)return;
         var old=GUI.matrix;int depth=GUI.depth;
         float scale=InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
         GUI.depth=-100;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
@@ -249,11 +252,6 @@ public sealed class CampusOptions : MonoBehaviour
             DrawConsole(w,h);
         }else if(radioOpened){
             if(radio.Draw(w,h))CloseRadio();
-        }else if(!opened){
-            Rect r=new Rect(w-49,8,41,42);
-            if(CampusPalette.IconButton(r,CampusIcon.Settings,"Настройки",CampusPalette.Navy)){
-                opened=true;scroll=Vector2.zero;CampusSound.Play("tap");
-            }
         }else{
             CampusUI.Fill(new Rect(0,0,w,h),new Color(.035f,.09f,.11f,.68f),0);
             float pw=Mathf.Min(440,w-20),ph=Mathf.Min(425,h-20);
@@ -299,7 +297,7 @@ public sealed class CampusOptions : MonoBehaviour
             }else{
                 bool enabled=Switch(cw,0,"Игровая консоль",consoleEnabled);
                 if(enabled!=consoleEnabled){consoleEnabled=enabled;Save();}
-                if(consoleEnabled && floors){
+                if(consoleEnabled && floors && CampusSession.Running){
                     if(CampusUI.Button(new Rect(0,48,cw,34),"Открыть консоль",CampusUI.Green,CampusUI.Cream))
                         OpenConsole();
                     CampusUI.Label(new Rect(0,91,cw,23),"На клавиатуре — F2",13,CampusUI.Green);

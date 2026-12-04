@@ -108,6 +108,6 @@ internal sealed class CampusSecurityTeam
         foreach(var frame in frames)
             if(frame)Object.Destroy(frame);
         Object.Destroy(ink);
-        Object.Destroy(scene.gameObject);
+        if(scene)Object.Destroy(scene.gameObject);
     }
 }
