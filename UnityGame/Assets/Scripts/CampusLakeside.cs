@@ -55,10 +55,6 @@ internal static class CampusLakeside
 
     static readonly Vector3[][] GroundPaths={Shore,CrosswalkBranch,Entry,SouthGate,NearBank,SharedEast,EastGate,
         UpperEast,NorthGate,EastPark,Engineering,FishFork,WestGarden,GardenBridge,CourtLoop};
-    internal static readonly Vector3[] LampPositions={
-        new(-18f,-.01f,-5.12f),new(-10f,-.01f,-3.72f),new(-3f,-.01f,-6.92f),new(6f,-.01f,-6.37f),new(14f,-.01f,-5.52f)
-    };
-
     static Vector3 Cubic(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float t)
     {
         float u=1-t;

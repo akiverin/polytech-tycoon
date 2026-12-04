@@ -24,11 +24,7 @@ Shader "Campus/Pixel window spill" {
        float kind=i.window.z;
        float strength;
        half3 amber;
-       if (kind>2.5 && kind<3.5) {
-           // Thin downward volumetric wedges, more apparent in rain than in clear air.
-           strength=_CampusLights.x*(.022+.067*_CampusAtmosphere.z)*body*(.30+.7*shape);
-           amber=half3(1,.82,.59);
-       } else if (kind>1.5 && kind<2.5) {
+       if (kind>1.5 && kind<2.5) {
            strength=.34*(1-_CampusLights.y*.70)*_CampusAtmosphere.y*body*shape;
            amber=half3(1,.76,.49);
        } else {

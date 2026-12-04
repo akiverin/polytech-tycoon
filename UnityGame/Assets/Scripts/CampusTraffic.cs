@@ -16,7 +16,8 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly Vector3 Axis=new Vector3(Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
-    static readonly float[] Lanes={3.66f,1.15f,-3.66f,-1.15f};
+    internal const float MotorLane=3.66f;
+    static readonly float[] Lanes={MotorLane,1.15f,-MotorLane,-1.15f};
     static readonly int[] Arrival={482,502,554,604};
     static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
     CarAppearance[] carAppearances;

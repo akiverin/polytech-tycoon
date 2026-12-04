@@ -1,25 +1,29 @@
-using System.Globalization;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 [DefaultExecutionOrder(-100)]
-internal sealed class CampusSession : MonoBehaviour
+internal sealed partial class CampusSession : MonoBehaviour
 {
     enum ScreenMode { Title, Playing, Paused }
+    enum Modal { None, Save, Load, ConfirmNew, ConfirmOverwrite, ConfirmLoad }
     static CampusSession instance;
-    static bool startFresh;
-    static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
-    static readonly Color32 Panel = new(39, 39, 66, 250);
-    static readonly Color32 Secondary = new(67, 69, 103, 255);
-    static readonly Color32 Disabled = new(57, 57, 79, 255);
+    static bool playAfterReload;
+    static AcademicState saveAfterReload;
+    static readonly string[] TitleChoices = {"Продолжить", "Новая игра", "Загрузить игру", "Настройки"};
+
+    readonly AcademicState[] saves = new AcademicState[AcademicState.ManualSaveCount + 1];
     ScreenMode mode;
-    CampusWorld world;
+    Modal modal;
     CampusFloors floors;
     CampusClock clock;
     CampusOptions options;
-    bool ready, hasSave, confirmNew, loading;
+    bool ready, loading;
     string status = "";
+    bool saveFailed;
     int changedFrame = -1;
+    int latestSlot = -1;
+    int selectedSlot;
+    int titleChoice;
 
     internal static bool AtTitle => instance && instance.mode == ScreenMode.Title;
     internal static bool HasGame => instance && instance.ready && !instance.loading && instance.mode != ScreenMode.Title;
@@ -30,71 +34,152 @@ internal sealed class CampusSession : MonoBehaviour
     internal AcademicState Prepare()
     {
         instance = this;
-        mode = startFresh ? ScreenMode.Playing : ScreenMode.Title;
-        var saved = startFresh ? null : AcademicState.ReadSave();
-        startFresh = false;
-        hasSave = saved != null;
+        mode = playAfterReload ? ScreenMode.Playing : ScreenMode.Title;
+        var saved = saveAfterReload;
+        playAfterReload = false;
+        saveAfterReload = null;
         return saved;
     }
 
-    internal void Initialize(CampusWorld campus, CampusFloors game, CampusClock campusClock, CampusOptions settings)
+    internal void Initialize(CampusWorld world, CampusFloors game, CampusClock campusClock, CampusOptions settings)
     {
-        world = campus;
         floors = game;
         clock = campusClock;
         options = settings;
         ready = true;
-        if (AtTitle) world.ShowTitleView();
-        else SaveProgress();
+        if (AtTitle)
+        {
+            RefreshSaves();
+            titleChoice = latestSlot >= 0 ? 0 : 1;
+            world.ShowTitleView();
+        }
+        else SaveProgress(AcademicState.AutosaveSlot);
         clock.SetRunning(Running);
     }
 
     void Update()
     {
-        if (!ready || loading || CampusOptions.SettingsOpen || !Input.GetKeyDown(KeyCode.Escape)) return;
-        if (AtTitle) { confirmNew = false; return; }
-        if (Running && (floors.RankingVisible || CampusTasks.Blocked || CampusServices.Blocked ||
-            CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened)) return;
-        SetPause(Running);
+        if (!ready || loading || CampusOptions.SettingsOpen) return;
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            if (modal != Modal.None) Back();
+            else if (!AtTitle && (!Running || !(floors.RankingVisible || CampusTasks.Blocked || CampusServices.Blocked ||
+                CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened))) SetPause(Running);
+            return;
+        }
+        if (!AtTitle || modal != Modal.None) return;
+        if (Input.GetKeyDown(KeyCode.UpArrow)) MoveTitle(-1);
+        if (Input.GetKeyDown(KeyCode.DownArrow)) MoveTitle(1);
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) ActivateTitle(titleChoice);
+    }
+
+    void MoveTitle(int direction)
+    {
+        do titleChoice = (titleChoice + direction + TitleChoices.Length) % TitleChoices.Length;
+        while (!TitleEnabled(titleChoice));
+    }
+
+    bool TitleEnabled(int index) => index != 0 || latestSlot >= 0;
+
+    void ActivateTitle(int index)
+    {
+        if (!TitleEnabled(index)) return;
+        CampusSound.Play("tap");
+        status = "";
+        switch (index)
+        {
+            case 0: Reload(true, saves[latestSlot]); break;
+            case 1:
+                if (saves[AcademicState.AutosaveSlot] != null) modal = Modal.ConfirmNew;
+                else Reload(true);
+                break;
+            case 2: OpenSlots(Modal.Load); break;
+            case 3: options.Open(); break;
+        }
     }
 
     void SetPause(bool pause)
     {
         mode = pause ? ScreenMode.Paused : ScreenMode.Playing;
         changedFrame = Time.frameCount;
+        modal = Modal.None;
         status = "";
         clock.SetRunning(!pause);
         CampusSound.Play("tap");
     }
 
-    void EnterCampus()
+    void RefreshSaves()
     {
-        mode = ScreenMode.Playing;
-        changedFrame = Time.frameCount;
-        world.ShowExterior(true);
-        clock.SetRunning(true);
-        SaveProgress();
-        CampusSound.Play("tap");
+        latestSlot = -1;
+        for (int slot = 0; slot < saves.Length; slot++)
+        {
+            saves[slot] = AcademicState.ReadSave(slot);
+            if (saves[slot] != null && (latestSlot < 0 || saves[slot].savedUtcTicks > saves[latestSlot].savedUtcTicks))
+                latestSlot = slot;
+        }
     }
 
-    bool SaveProgress()
+    void OpenSlots(Modal kind)
+    {
+        RefreshSaves();
+        status = "";
+        modal = kind;
+    }
+
+    void ChooseSlot(int slot)
+    {
+        selectedSlot = slot;
+        status = "";
+        CampusSound.Play("tap");
+        if (modal == Modal.Save)
+        {
+            if (saves[slot] != null) modal = Modal.ConfirmOverwrite;
+            else SaveSelectedSlot();
+        }
+        else if (AtTitle) Reload(true, saves[slot]);
+        else modal = Modal.ConfirmLoad;
+    }
+
+    void SaveSelectedSlot()
+    {
+        bool saved = SaveProgress(selectedSlot);
+        if (saved) RefreshSaves();
+        modal = Modal.Save;
+    }
+
+    bool SaveProgress(int slot)
     {
         try
         {
-            floors.GameState.Save();
-            status = "Прогресс сохранён";
+            floors.GameState.Save(slot);
+            saveFailed = false;
+            status = slot == AcademicState.AutosaveSlot ? "" : $"Слот {slot} сохранён";
             return true;
         }
         catch (PlayerPrefsException)
         {
+            saveFailed = true;
             status = "Не удалось сохранить прогресс";
             return false;
         }
     }
 
-    void Reload(bool newGame)
+    void Back()
     {
-        startFresh = newGame;
+        status = "";
+        modal = modal switch
+        {
+            Modal.ConfirmOverwrite => Modal.Save,
+            Modal.ConfirmLoad => Modal.Load,
+            _ => Modal.None
+        };
+        CampusSound.Play("tap");
+    }
+
+    void Reload(bool play, AcademicState saved = null)
+    {
+        playAfterReload = play;
+        saveAfterReload = saved;
         loading = true;
         var scene = SceneManager.GetActiveScene();
         try
@@ -102,7 +187,9 @@ internal sealed class CampusSession : MonoBehaviour
             if (SceneManager.LoadSceneAsync(scene.buildIndex) != null) return;
         }
         catch (System.ArgumentException) { }
-        startFresh = loading = false;
+        playAfterReload = loading = false;
+        saveAfterReload = null;
+        saveFailed = true;
         status = "Не удалось открыть кампус";
     }
 
@@ -111,142 +198,5 @@ internal sealed class CampusSession : MonoBehaviour
         if (instance != this) return;
         instance = null;
         Time.timeScale = 1;
-    }
-
-    void OnGUI()
-    {
-        if (!ready || CampusOptions.SettingsOpen) return;
-        var matrix = GUI.matrix;
-        int depth = GUI.depth;
-        float scale = Mathf.Min(CampusOptions.InterfaceScale, Screen.height / 345f);
-        float width = Screen.width / scale, height = Screen.height / scale;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-        GUI.depth = -110;
-        try
-        {
-            if (loading)
-            {
-                CampusPalette.ModalBackground(width, height);
-                CampusUI.Label(new Rect(0, 0, width, height), "Открываем кампус…", 22, CampusPalette.Paper, true, TextAnchor.MiddleCenter);
-            }
-            else if (AtTitle && !confirmNew) DrawTitle(width, height);
-            else if (AtTitle) DrawConfirmation(width, height);
-            else if (!Running) DrawPause(width, height);
-            else DrawPauseButton(width);
-        }
-        finally { GUI.matrix = matrix; GUI.depth = depth; }
-    }
-
-    static void Plate(Rect rect)
-    {
-        CampusUI.Fill(new Rect(rect.x, rect.y + 5, rect.width, rect.height), new Color32(22, 21, 33, 155), 13);
-        CampusUI.Fill(rect, Panel, 13);
-        CampusUI.Fill(new Rect(rect.x + 14, rect.y, rect.width - 28, 2), CampusPalette.Peach, 1);
-    }
-
-    static void DrawTitleMark(Rect rect)
-    {
-        CampusPalette.Tile(new Rect(rect.x, rect.y + 12, 41, 41), CampusPalette.Sun);
-        CampusPalette.Icon(new Rect(rect.x + 10, rect.y + 22, 21, 21), CampusIcon.College);
-        var title = new Rect(rect.x + 53, rect.y, rect.width - 53, 65);
-        int size = Mathf.Min(35, Mathf.FloorToInt(title.width / 8.45f));
-        CampusUI.Label(title, "Polytech Tycoon", size, CampusPalette.Paper, true);
-    }
-
-    void DrawTitle(float width, float height)
-    {
-        bool wide = WideMenu;
-        float panelWidth = Mathf.Min(wide ? 363 : 402, width - 28);
-        float left = wide ? Mathf.Max(14, width * .052f) : (width - panelWidth) / 2;
-        var title = new Rect(left, wide ? (height-291)/2 : 18, panelWidth, 74);
-        var menu = new Rect(left, wide ? title.yMax : height - 220, panelWidth, 203);
-        Plate(wide ? new Rect(left, title.y, panelWidth, menu.yMax-title.y) : title);
-        if (!wide) Plate(menu);
-        DrawTitleMark(new Rect(title.x + 16, title.y + 3, title.width - 32, title.height));
-        if (wide) CampusUI.Fill(new Rect(left + 16, title.yMax - 3, panelWidth - 32, 1), Secondary, 0);
-
-        float x = left + 15, w = panelWidth - 30, y = menu.y + 11;
-        if (hasSave && MenuButton(new Rect(x, y, w, 46), "Продолжить", CampusPalette.Sun, CampusPalette.Navy)) EnterCampus();
-        if (!hasSave) DrawDisabled(new Rect(x, y, w, 46), "Продолжить");
-        var summary = hasSave ? $"День {CampusClock.DayIndex}   ·   Ур. {floors.UniversityLevel}   ·   {floors.Balance.ToString("N0", Russian)} ₽" : "Нет сохранения";
-        CampusUI.Label(new Rect(x + 1, y + 48, w - 2, 20), summary, 13, CampusUI.Soft, false, TextAnchor.MiddleCenter);
-        if (MenuButton(new Rect(x, y + 75, w, 43), "Новая игра", hasSave ? Secondary : CampusPalette.Sun,
-            hasSave ? CampusPalette.Paper : CampusPalette.Navy))
-        {
-            if (hasSave) { confirmNew = true; status = ""; CampusSound.Play("tap"); }
-            else EnterCampus();
-        }
-        if (MenuButton(new Rect(x, y + 124, w, 42), "Настройки", Secondary, CampusPalette.Paper)) options.Open();
-        CampusUI.Label(new Rect(x, y + 169, w, 16), status, 12, CampusPalette.Mint, false, TextAnchor.MiddleCenter);
-    }
-
-    void DrawPauseButton(float width)
-    {
-        var box = new Rect(width - 48, 11, 37, 36);
-        bool pressed = GUI.Button(box, new GUIContent("", "Пауза  ·  Esc"), GUIStyle.none);
-        CampusPalette.Tile(box, box.Contains(Event.current.mousePosition) ? Secondary : CampusPalette.Navy);
-        PauseIcon(new Rect(box.x + 12, box.y + 9, 13, 14), CampusPalette.Paper);
-        if (pressed) SetPause(true);
-    }
-
-    static void PauseIcon(Rect rect, Color ink)
-    {
-        CampusUI.Fill(new Rect(rect.x, rect.y, rect.width / 3, rect.height), ink, 1);
-        CampusUI.Fill(new Rect(rect.xMax - rect.width / 3, rect.y, rect.width / 3, rect.height), ink, 1);
-    }
-
-    void DrawPause(float width, float height)
-    {
-        CampusPalette.ModalBackground(width, height);
-        float w = Mathf.Min(width - 28, 392);
-        var rect = new Rect((width-w)/2, (height-319)/2, w, 319);
-        Plate(rect);
-        GUI.BeginGroup(rect);
-        CampusPalette.Tile(new Rect(15, 15, 45, 45), CampusPalette.Sun);
-        PauseIcon(new Rect(31, 26, 13, 19), CampusPalette.Navy);
-        CampusUI.Label(new Rect(72, 10, w - 88, 34), "Пауза", 27, CampusPalette.Paper, true);
-        CampusUI.Label(new Rect(73, 42, w - 89, 20), $"День {CampusClock.DayIndex}   ·   {CampusClock.TimeLabel}", 14, CampusUI.Soft);
-        float inner = w - 30;
-        if (MenuButton(new Rect(15, 77, inner, 47), "Продолжить", CampusPalette.Sun, CampusPalette.Navy)) SetPause(false);
-        if (MenuButton(new Rect(15, 130, inner, 43), "Сохранить игру", CampusPalette.Mint, CampusPalette.Navy))
-        {
-            SaveProgress();
-            CampusSound.Play("tap");
-        }
-        if (MenuButton(new Rect(15, 179, inner, 43), "Настройки", Secondary, CampusPalette.Paper)) options.Open();
-        if (MenuButton(new Rect(15, 228, inner, 43), "В главное меню", Secondary, CampusPalette.Paper) && SaveProgress())
-        {
-            CampusSound.Play("tap");
-            Reload(false);
-        }
-        CampusUI.Label(new Rect(15, 280, inner, 25), status, 14, CampusPalette.Mint, false, TextAnchor.MiddleCenter);
-        GUI.EndGroup();
-    }
-
-    void DrawConfirmation(float width, float height)
-    {
-        CampusPalette.ModalBackground(width, height);
-        float w = Mathf.Min(width - 28, 396);
-        var rect = new Rect((width-w)/2, (height-199)/2, w, 199);
-        Plate(rect);
-        GUI.BeginGroup(rect);
-        CampusUI.Label(new Rect(17, 15, w - 34, 36), "Начать новую игру?", 25, CampusPalette.Paper, true);
-        CampusUI.Label(new Rect(17, 58, w - 34, 23), "Новая игра заменит сохранение.", 15, CampusUI.Soft);
-        if (MenuButton(new Rect(14, 96, w - 28, 42), "Отмена", Secondary, CampusPalette.Paper))
-        {
-            confirmNew = false;
-            CampusSound.Play("tap");
-        }
-        if (MenuButton(new Rect(14, 145, w - 28, 42), "Начать заново", CampusPalette.Peach, CampusPalette.Navy)) Reload(true);
-        GUI.EndGroup();
-    }
-
-    static bool MenuButton(Rect rect, string title, Color fill, Color ink)
-        => CampusUI.Button(rect, title, fill, ink, 17);
-
-    static void DrawDisabled(Rect rect, string title)
-    {
-        CampusPalette.Tile(rect, Disabled);
-        CampusUI.Label(rect, title, 17, new Color32(177, 175, 190, 255), true, TextAnchor.MiddleCenter);
     }
 }

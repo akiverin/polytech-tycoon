@@ -5,6 +5,7 @@ using UnityEngine;
 internal static class CampusStreetLighting
 {
     const float PoleX=6.51f, PoleY=4.18f;
+    const float PedestalHeight=.27f;
     const string Post="566466", Edge="7F8F88", Wire="465453", Enamel="586A69";
     static readonly float[] Spans={-94,-73,-55,-38,-22,-9.6f,6.8f,19.5f,37,55,74,95};
     static readonly Color32 Bulb=new(255,221,158,250), Pavement=new(255,192,109,245);
@@ -19,14 +20,14 @@ internal static class CampusStreetLighting
         foreach(float z in Spans){
             for(int side=-1;side<=1;side+=2){
                 float x=PoleX*side;
-                metal.Box(x,.24f,z,.30f,.39f,.30f,"726F66");
+                metal.Box(x,CampusStreet.SidewalkY+PedestalHeight*.5f,z,.30f,PedestalHeight,.30f,"726F66");
                 metal.Box(x,.445f,z,.195f,.062f,.195f,"89877A");
                 metal.Box(x,2.218f,z,.105f,3.55f,.109f,Post);
                 metal.Box(x+side*.046f,2.246f,z-.020f,.017f,3.39f,.036f,Edge);
                 metal.Box(x,3.984f,z,.090f,.40f,.091f,Post);
                 metal.Box(x,4.217f,z,.122f,.073f,.124f,Edge);
                 metal.Box(x-side*.081f,PoleY,z,.107f,.066f,.077f,Wire);
-                AddFixture(metal,light,side*3.43f,z);
+                AddFixture(metal,light,side*CampusTraffic.MotorLane,z);
             }
             Vector3 last=new(-PoleX,LineHeight(-PoleX),z);
             for(int segment=1;segment<=14;segment++){
@@ -68,9 +69,10 @@ internal static class CampusStreetLighting
                 new Vector3(edge,hood-.084f,z-.136f),new Vector3(edge,hood-.084f,z+.136f),
                 Bulb,CampusRoadLightMesh.Kind.Suspended,0,-1);
         }
-        light.RoadPatch(x,z-2.75f,x,z+2.75f,2.35f,2.35f,0,Pavement,CampusRoadLightMesh.Kind.Pool);
-        light.Quad(new Vector3(x-.155f,hood-.133f,z),new Vector3(x+.155f,hood-.133f,z),
-            new Vector3(x-1.6f,.184f,z+.21f),new Vector3(x+1.6f,.184f,z+.21f),
-            Bulb,CampusRoadLightMesh.Kind.Haze);
+        light.RoadPatch(x,z-2.8f,x,z+2.8f,1.57f,1.57f,0,Pavement,CampusRoadLightMesh.Kind.Pool);
+        var emitter=new Vector3(x,hood-.157f,z);
+        var landing=new Vector3(x,CampusStreet.RailTop,z);
+        light.Haze(emitter,landing,Vector3.right,.15f,1.48f,Bulb);
+        light.Haze(emitter,landing,Vector3.forward,.14f,2.1f,Bulb);
     }
 }

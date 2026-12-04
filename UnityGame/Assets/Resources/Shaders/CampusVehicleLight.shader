@@ -20,11 +20,19 @@ Shader "Campus/Pixel road lights" {
        o.world=mul(unity_ObjectToWorld,v.vertex).xz;
        return o;
    }
+   float groundPool(float2 pixel,float wet,float grain) {
+       float radius=length(pixel);
+       float broad=1-smoothstep(.22,1.,radius);
+       float center=1-smoothstep(.02,.56,radius);
+       return (broad*.35+center*.15+broad*wet*.10)*(.86+.14*grain);
+   }
    fixed4 frag(V i):SV_Target {
        float2 pixel=floor(i.optic.xy*float2(29,35)+.5)/float2(29,35);
        float mode=i.optic.z, wet=_CampusAtmosphere.z;
        float power=mode>3.5 && mode<5.5?_CampusLights.x:max(_CampusLights.x,wet*.30);
        clip(power-.006);
+       float2 p=floor(i.world*21);
+       float grain=frac(dot(p,float2(.374,.713)));
        float strength;
        if (i.receiver>.5) {
            float2 fromDatum=i.world-float2(_RoadAxis.z,0);
@@ -33,13 +41,8 @@ Shader "Campus/Pixel road lights" {
            float crossing=step(abs(along-_RoadAxis.w),.786);
            clip(.25-abs(crossing-(i.receiver-1)));
            float edge=1-smoothstep(4.29,4.74,abs(lane));
-           float2 p=floor(i.world*21);
-           float grain=frac(dot(p,float2(.374,.713)));
            if (mode>3.5) {
-               float radius=length(pixel);
-               float broad=1-smoothstep(.22,1.,radius);
-               float center=1-smoothstep(.02,.56,radius);
-               strength=(broad*.35+center*.15+broad*wet*.10)*(.86+.14*grain);
+               strength=groundPool(pixel,wet,grain);
            } else {
                float distance=pixel.y;
                float body=1-smoothstep(.53,1,abs(pixel.x));
@@ -50,6 +53,8 @@ Shader "Campus/Pixel road lights" {
                if (mode>1.5) strength*=.44;
            }
            strength*=edge;
+       } else if (mode>3.5 && mode<4.5) {
+           strength=groundPool(pixel,wet,grain);
        } else if (mode>5.5) {
            strength=(1-smoothstep(.17,1,abs(pixel.x)))*(1-pixel.y)*(.028+wet*.19);
        } else {

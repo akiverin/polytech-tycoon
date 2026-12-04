@@ -430,16 +430,23 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
 
     const string SaveKey = "polytech.unity.academic.1";
+    internal const int ManualSaveCount = 3;
+    internal const int AutosaveSlot = 0;
     public bool hasSavedClock;
     public double savedClock;
+    public long savedUtcTicks;
+    internal long SavedBalance => version == 1 ? money * RubleScale : money;
 
-    internal void Save()
+    static string KeyForSlot(int slot) => slot == AutosaveSlot ? SaveKey : SaveKey + ".slot." + slot;
+
+    internal void Save(int slot = AutosaveSlot)
     {
         if(!CampusSession.HasGame)return;
         RecordUniversityProgress();
         hasSavedClock=true;
         savedClock=CampusClock.OpenSeconds;
-        PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(this));
+        savedUtcTicks=DateTime.UtcNow.Ticks;
+        PlayerPrefs.SetString(KeyForSlot(slot), JsonUtility.ToJson(this));
         CampusPreferences.Save();
     }
 
@@ -484,11 +491,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         return changed;
     }
 
-    internal static AcademicState ReadSave()
+    internal static AcademicState ReadSave(int slot)
     {
-        string json = PlayerPrefs.GetString(SaveKey, "");
+        string json = PlayerPrefs.GetString(KeyForSlot(slot), "");
 #if UNITY_WEBGL && !UNITY_EDITOR
-        if (string.IsNullOrEmpty(json)) json = ReadCampusPrototypeSave();
+        if (slot == AutosaveSlot && string.IsNullOrEmpty(json)) json = ReadCampusPrototypeSave();
 #endif
         if (!string.IsNullOrEmpty(json))
         {
@@ -507,7 +514,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     internal void Restore()
     {
         if(version==1) {
-            money*=RubleScale;
+            money=SavedBalance;
             var plans=CampusPlans.Load();
             foreach(var p in plans.floors)foreach(var room in p.rooms){
                 var record=Get(room.Key);

@@ -28,6 +28,12 @@ internal sealed class CampusRoadLightMesh
         =>Quad(new(x-width,y-height,z),new(x+width,y-height,z),new(x-width,y+height,z),new(x+width,y+height,z),
             tint,kind,0,-1);
 
+    internal void PathPool(Vector3 center,Vector3 across,Vector3 along,Color32 tint)
+        =>Quad(center-across-along,center+across-along,center-across+along,center+across+along,tint,Kind.Pool,0,-1);
+
+    internal void Haze(Vector3 emitter,Vector3 landing,Vector3 axis,float mouth,float spread,Color32 tint)
+        =>Quad(emitter-axis*mouth,emitter+axis*mouth,landing-axis*spread,landing+axis*spread,tint,Kind.Haze);
+
     internal void RoadPatch(float x,float near,float tip,float far,float mouth,float width,float worldOffset,Color32 tint,Kind kind)
     {
         for(int receiver=1;receiver<=2;receiver++){

@@ -5,7 +5,7 @@ using UnityEngine;
 internal static class CampusStreet
 {
     const float End=122f;
-    internal const float SidewalkOuter=7.08f, SidewalkY=.164f;
+    internal const float SidewalkInner=4.76f, SidewalkOuter=7.08f, SidewalkY=.164f;
     internal const float RailTop=.138f, CrossingTop=.199f;
     static readonly Vector3 Axis=new Vector3(CampusTraffic.Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
@@ -39,7 +39,7 @@ internal static class CampusStreet
         Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,"surface13",8.5f);
         Surface(parent,ink,"Бетонные плиты трамвайных путей",-End,End,-2.83f,2.83f,.115f,"tram-concrete",3.9f);
         foreach(int side in new[]{-1,1}){
-            float a=side*4.76f,b=side*SidewalkOuter;
+            float a=side*SidewalkInner,b=side*SidewalkOuter;
             Surface(parent,ink,side>0?"Пешеходная дорожка вдоль пруда":"Парковый тротуар",
                 -End,End,Mathf.Min(a,b),Mathf.Max(a,b),SidewalkY,"surface14",4f);
         }

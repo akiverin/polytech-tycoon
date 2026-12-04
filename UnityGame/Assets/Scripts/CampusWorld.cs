@@ -82,12 +82,13 @@ public sealed class CampusWorld : MonoBehaviour
     internal void ShowTitleView()
     {
         bool wide=CampusSession.WideMenu;
-        const float angle=23, elevation=42;
+        float angle=23+Mathf.Sin(Time.time*.14f)*.65f;
+        const float elevation=26;
         var rotation=Quaternion.Euler(elevation,angle,0);
-        float size=Mathf.Max(24,(wide?41f:24f)/Cam.aspect);
+        float size=Mathf.Max(22,(wide?39f:21f)/Cam.aspect);
         var center=new Vector3(-2,2,5);
-        if(wide)center-=rotation*Vector3.right*(size*Cam.aspect*.30f);
-        else center-=rotation*Vector3.up*(size*.34f);
+        if(wide)center-=rotation*Vector3.right*(size*Cam.aspect*.42f);
+        else center-=rotation*Vector3.up*(size*.13f);
         focus=center;yaw=angle;pitch=elevation;
         Cam.orthographicSize=size;lastAspect=Cam.aspect;
         ApplyCamera();
@@ -150,9 +151,8 @@ public sealed class CampusWorld : MonoBehaviour
             floors.Enter(hit.collider.name=="2"?2:1);
     }
     void Update(){
-        if(!Mathf.Approximately(lastAspect,Cam.aspect)){
-            if(CampusSession.AtTitle)ShowTitleView();else ConstrainCamera();
-        }
+        if(CampusSession.AtTitle){ShowTitleView();return;}
+        if(!Mathf.Approximately(lastAspect,Cam.aspect))ConstrainCamera();
         int n=Input.touchCount;
         if(!floors || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || CampusTransitPanel.Blocked || floors.RankingVisible){allowPick=false;previousTouches=n;return;}
         if(n>=2){

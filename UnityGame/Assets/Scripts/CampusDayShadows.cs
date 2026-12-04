@@ -81,13 +81,7 @@ public sealed class CampusDayShadows : MonoBehaviour
             Fan(new Vector3(x,.137f,22.19f),new Vector3(x+.17f,.137f,25.9f),Vector3.right,.26f,.89f,4,circuit);
             Fan(sill,new Vector3(x+.17f,.137f,25.55f),Vector3.right,.245f,.76f,5,circuit);
         }
-        foreach(var anchor in CampusLakeside.LampPositions){
-            var head=anchor+new Vector3(0,2.622f,.28f);
-            var pavement=new Vector3(anchor.x,.148f,anchor.z+.61f);
-            Fan(head,pavement,Vector3.right,.14f,1.02f,3,0);
-            Fan(head,pavement,Vector3.forward,.11f,.86f,3,0);
-        }
-        beams=new Mesh{name="Пиксельный свет набережной и фасадов"};
+        beams=new Mesh{name="Пиксельный свет фасадов"};
         beams.SetVertices(vertices);beams.SetUVs(0,uv);beams.SetUVs(1,windowsAndFloor);beams.SetTriangles(faces,0);
         beams.UploadMeshData(true);
         var obj=new GameObject(beams.name){layer=gameObject.layer};

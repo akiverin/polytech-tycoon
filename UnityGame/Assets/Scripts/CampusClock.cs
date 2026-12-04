@@ -21,7 +21,7 @@ public sealed class CampusClock : MonoBehaviour
     }
     static int Sky=>SkyAt(calendar);
     internal static bool RainAt(double seconds)=>SkyAt(seconds)==2;
-    public static bool Raining=>Sky==2;
+    public static bool Raining=>!CampusSession.AtTitle && Sky==2;
     public static string Weather=>Raining?"Дождь":Sky==1?"Облачно":"Ясно";
     public static string TimeLabel {get;private set;}
     public static float Sunlight {get;private set;}
@@ -42,33 +42,46 @@ public sealed class CampusClock : MonoBehaviour
         options=GetComponent<CampusOptions>();
         storm=new CampusStorm(transform);
         speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,3);
-        calendar=0;
-        if(saved?.hasSavedClock==true)calendar=ValidTime(saved.savedClock);
-        else if(saved!=null && PlayerPrefs.HasKey(LegacySaveKey))calendar=ValidTime(PlayerPrefs.GetFloat(LegacySaveKey));
-        else if(saved!=null && PlayerPrefs.HasKey("polytech.clock.openSeconds"))calendar=ValidTime(PlayerPrefs.GetFloat("polytech.clock.openSeconds")*600d/360d);
-        else if(saved!=null){
-            double old=ValidTime(PlayerPrefs.GetFloat("polytech.clock.seconds",120f));
-            int days=(int)(old/360);double hour=old%360/15;
-            if(hour>=Closing){days++;hour=Opening;restoringNight=true;}
-            else if(hour<Opening){hour=Opening;restoringNight=true;}
-            calendar=days*SecondsPerDay+(hour-Opening)*SecondsPerHour;
-        }
+        calendar=ReadSavedClock(saved,out restoringNight);
+        if(CampusSession.AtTitle)calendar=(16.7-Opening)*SecondsPerHour;
         SetRunning(false);
         RefreshTimeLabel();
     }
 
     static double ValidTime(double value)=>double.IsFinite(value) && value>=0?value:0;
 
+    static double ReadSavedClock(AcademicState saved,out bool wasNight)
+    {
+        wasNight=false;
+        if(saved==null)return 0;
+        if(saved.hasSavedClock)return ValidTime(saved.savedClock);
+        if(PlayerPrefs.HasKey(LegacySaveKey))return ValidTime(PlayerPrefs.GetFloat(LegacySaveKey));
+        if(PlayerPrefs.HasKey("polytech.clock.openSeconds"))return ValidTime(PlayerPrefs.GetFloat("polytech.clock.openSeconds")*600d/360d);
+        double old=ValidTime(PlayerPrefs.GetFloat("polytech.clock.seconds",120f));
+        int days=(int)(old/360);double hour=old%360/15;
+        if(hour>=Closing)days++;
+        wasNight=hour<Opening || hour>=Closing;
+        if(wasNight)hour=Opening;
+        return days*SecondsPerDay+(hour-Opening)*SecondsPerHour;
+    }
+
+    internal static int SavedDay(AcademicState save)=>1+(int)(ReadSavedClock(save,out _)/SecondsPerDay);
+
     internal void SetRunning(bool running)
     {
         previous=Time.realtimeSinceStartupAsDouble;
-        Time.timeScale=running?speed:0;
+        Time.timeScale=CampusSession.AtTitle?1:running?speed:0;
         PaintLight();
     }
 
     void Update()
     {
         double now=Time.realtimeSinceStartupAsDouble;
+        if(CampusSession.AtTitle){
+            calendar+=Time.deltaTime;
+            previous=now;
+            return;
+        }
         if(!CampusSession.Running){previous=now;return;}
         calendar+=(now-previous)*speed;
         previous=now;
@@ -99,7 +112,7 @@ public sealed class CampusClock : MonoBehaviour
 
     void PaintLight()
     {
-        float hour=CampusSession.AtTitle?15.6f:Hour;
+        float hour=CampusSession.AtTitle?16.8f:Hour;
         float dawn=Ramp(Opening,9.7f,hour);
         float duskProgress=Mathf.InverseLerp(16,19.05f,hour);
         float dusk=Mathf.Lerp(duskProgress,Mathf.SmoothStep(0,1,duskProgress),.45f);
@@ -136,11 +149,13 @@ public sealed class CampusClock : MonoBehaviour
         Shader.SetGlobalVector("_CampusLights",new Vector4(lamps,closing,beam,0));
         Shader.SetGlobalColor("_CampusSunColor",incoming);
         Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
+        Shader.SetGlobalFloat("_CampusTitleGrade",CampusSession.AtTitle?1:0);
 
         float sunAzimuth=Mathf.InverseLerp(8,18.3f,hour);
         float shadowLength=.71f+Mathf.Max(sunrise*.7f,sunset*.92f);
         GroundShadow=new Vector2(Mathf.Lerp(-1,1,sunAzimuth)*shadowLength,.32f+gold*.49f);
         ShadowStrength=Sunlight*(1-cloud*.58f);
+        if(CampusSession.AtTitle)ShadowStrength=Mathf.Max(.76f,ShadowStrength);
         if(world && world.Cam){
             bool outside=(world.Cam.cullingMask & (1<<8))!=0;
             Color sky=Color.Lerp(new Color32(39,51,86,255),new Color32(175,184,143,255),Sunlight);
