@@ -66,6 +66,7 @@ internal sealed class CampusStorm
     internal float Tick(float rain,Camera camera)
     {
         float now=Time.unscaledTime;
+        bool outside=(camera.cullingMask & (1<<8))!=0;
         if(rain>.46f && CampusClock.Raining){
             if(nextStrike<0)nextStrike=now+3+(float)weather.NextDouble()*4;
             if(now>=nextStrike){
@@ -76,12 +77,12 @@ internal sealed class CampusStorm
             }
         }else nextStrike=-1;
         if(thunderAt>=0 && now>=thunderAt){
-            CampusSound.Play("thunder",.80f);thunderAt=-1;
+            CampusSound.Play("thunder",outside?.80f:.30f);thunderAt=-1;
         }
         float age=now-strikeTime;
         float flash=Mathf.SmoothStep(0,1,Mathf.Clamp01(age/.09f))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01((age-.09f)/.46f)));
-        bool drops=rain>.012f;
-        bool visibleBolt=flash>.01f;
+        bool drops=outside && rain>.012f;
+        bool visibleBolt=outside && flash>.01f;
         if(cloud.gameObject.activeSelf!=drops)cloud.gameObject.SetActive(drops);
         if(bolt.gameObject.activeSelf!=visibleBolt)bolt.gameObject.SetActive(visibleBolt);
         if(drops || visibleBolt)ink.SetFloat("_RainTime",now%4096);

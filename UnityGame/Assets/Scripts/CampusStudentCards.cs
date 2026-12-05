@@ -22,14 +22,13 @@ public sealed partial class CampusStudentCards : MonoBehaviour
     {
         if(!instance || !cam || Opened || CampusOptions.Blocked || CampusMarina.Opened)return false;
         CampusActor best=null;float score=float.MaxValue;
-        if(room!=null && !instance.floors)instance.floors=instance.GetComponent<CampusFloors>();
+        bool outside=(cam.cullingMask & (1<<8))!=0;
         var ray=cam.ScreenPointToRay(point);
         bool hasBuilding=Physics.Raycast(ray,out var wall,cam.farClipPlane,1<<8);
         foreach(var actor in FindObjectsByType<CampusActor>())
         {
             if(!actor.Selectable || ((1<<actor.gameObject.layer)&cam.cullingMask)==0)continue;
-            bool outside=actor.gameObject.layer==8;
-            if(room!=null && (outside || !CampusFloorMesh.Contains(room,instance.floors.FloorSpace.PlanPoint(actor.transform.position))))continue;
+            if(room!=null){var local=Quaternion.Inverse(room.Rotation)*(actor.transform.position-room.Position);if(Mathf.Abs(local.x)>room.width*.5f || Mathf.Abs(local.z)>room.depth*.5f)continue;}
             var foot=cam.WorldToScreenPoint(actor.transform.position);
             float full=actor.transform.localScale.x*Screen.height/(2*cam.orthographicSize);
             float h=full*.91f;

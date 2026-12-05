@@ -82,7 +82,7 @@ internal static class CampusStudentFeedback
             AddLunch(reports,state,person.Profile);
         }
         if(plan!=null){
-            AddLitter(reports,state,plan,new CampusFloorSpace(plan).PlanPoint(person.transform.position),seed);
+            AddLitter(reports,state,plan,person.transform.position,seed);
             AddRestroom(reports,state,plan,seed);
         }
         var point=person.transform.position-CampusCommute.Entrance;

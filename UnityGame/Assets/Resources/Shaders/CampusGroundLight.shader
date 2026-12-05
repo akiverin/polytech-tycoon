@@ -36,14 +36,11 @@ Shader "Campus/Daylight on paving" {
        clip(p.y-shore);
        float coverage=0;
        if (_Cast.z>.001) {
-           float mainHeight=min(_MainRoof,_CampusSectionCuts.x);
-           float brickHeight=min(4.7,_CampusSectionCuts.y);
-           coverage=building(p,float2(-6.575,2.825),float2(5.925,2.5),4.65/11.85,mainHeight);
-           coverage=max(coverage,building(p,float2(5.325,4.75),float2(5.975,2.5),-.8/11.95,mainHeight));
-           coverage=max(coverage,building(p,float2(-.65,20),float2(10.5,2.1),0,brickHeight));
-           coverage=max(coverage,building(p,float2(-.65,14.57),float2(2,3.38),0,brickHeight));
-           if(_CampusSectionCuts.z<1.5)
-               coverage=max(coverage,building(p-_Cast.xy*2.15,float2(-.65,9.21),float2(1.05,2.1),0,_CampusSectionCuts.z>.5?.54:1.4));
+           coverage=building(p,float2(-6.575,2.825),float2(5.925,2.5),4.65/11.85,_MainRoof);
+           coverage=max(coverage,building(p,float2(5.325,4.75),float2(5.975,2.5),-.8/11.95,_MainRoof));
+           coverage=max(coverage,building(p,float2(-.65,20),float2(10.5,2.1),0,4.7));
+           coverage=max(coverage,building(p,float2(-.65,14.57),float2(2,3.38),0,4.7));
+           coverage=max(coverage,building(p-_Cast.xy*2.15,float2(-.65,9.21),float2(1.05,2.1),0,1.4));
        }
        float shade=coverage*_Cast.z*(.32+_CampusAtmosphere.x*.18);
        // The LED heads project a broad oval over the waterfront paving.

@@ -137,8 +137,7 @@ public sealed partial class CampusStudentCards
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-25;
         var panel=ReportPanel(scale);
         var world=GetComponent<CampusWorld>();
-        var pointOnMap=report.Building==0?report.Point:new CampusFloorSpace(report.Building,report.Floor).WorldPoint(report.Point);
-        var screen=world.Cam.WorldToScreenPoint(pointOnMap);
+        var screen=world.Cam.WorldToScreenPoint(report.Point);
         var safe=StudentSafeRect(scale);
         var point=new Vector2(screen.x/scale,(Screen.height-screen.y)/scale);
         if(screen.z>0 && safe.Contains(point) && !panel.Contains(point)){

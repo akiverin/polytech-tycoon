@@ -49,12 +49,9 @@ internal static class CampusPassage
             frame.Box(0,1.153f,z,2.10f,.006f,.029f,"8D7D65");
             frame.Box(i%2==0?-.44f:.36f,1.154f,z+.22f,.13f,.007f,.085f,"B09A7A");
         }
-        var opaque=new Material(shader);
-        opaque.SetFloat("_CampusShell",3);
-        frame.Build(link,"Настил, кровля и переплёты",opaque,Vector3.zero);
+        frame.Build(link,"Настил, кровля и переплёты",new Material(shader),Vector3.zero);
         var glazing=new Material(shader);
         glazing.SetFloat("_CampusFacade",2);
-        glazing.SetFloat("_CampusShell",3);
         glass.Build(link,"Остекление перехода",glazing,Vector3.zero);
     }
 }

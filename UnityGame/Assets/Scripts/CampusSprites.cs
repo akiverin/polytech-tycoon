@@ -95,7 +95,7 @@ internal enum CampusJob { Student, Faculty, Cleaner, Cook, Guard, Medic }
 public sealed class CampusActor : MonoBehaviour
 {
     SpriteRenderer display;
-    static Material pixelInk,interiorInk;
+    static Material pixelInk;
     int look,chairFrame,poseRow,poseFrame;
     CampusRide riding;
     int facing=4, pendingFacing=-1;
@@ -116,7 +116,6 @@ public sealed class CampusActor : MonoBehaviour
     internal void Init(int style){
         display=GetComponent<SpriteRenderer>();
         if(!pixelInk)pixelInk=new Material(Resources.Load<Shader>("Shaders/StudentPixel"));
-        if(!interiorInk){interiorInk=new Material(pixelInk);interiorInk.SetFloat("_CampusInterior",1);}
         display.sharedMaterial=pixelInk;
         display.spriteSortPoint=SpriteSortPoint.Pivot;
         look=style;SetPose(4,0);
@@ -209,8 +208,6 @@ public sealed class CampusActor : MonoBehaviour
     void LateUpdate(){
         if(Job==CampusJob.Medic)return;
         if(Job==CampusJob.Cleaner || Job==CampusJob.Guard){UpdateTravelArt();return;}
-        var ink=gameObject.layer==8?pixelInk:interiorInk;
-        if(display.sharedMaterial!=ink && (display.sharedMaterial==pixelInk || display.sharedMaterial==interiorInk))display.sharedMaterial=ink;
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));
         var cam=CampusWorld.ActiveCamera;
         if(!cam)return;

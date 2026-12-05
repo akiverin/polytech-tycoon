@@ -19,7 +19,7 @@ internal sealed partial class CohortJourney
         string place=onBreak?(atLunch?"Обед":AcademicState.PrimaryClassrooms(room.Key)?"Коворкинг":"Перемена"):room.code;
         label=GroupName+"   ·   "+place;
         if(!walkingToClass && (!onBreak || !atLunch && !AcademicState.PrimaryClassrooms(room.Key))){
-            var header=camera.WorldToScreenPoint(space.WorldPoint(room.Local(0,2.2f,room.depth*.43f)));
+            var header=camera.WorldToScreenPoint(room.Local(0,2.2f,room.depth*.43f));
             pixel=new Vector2(header.x,header.y);return header.z>0;
         }
         float x=0,top=float.MinValue;int count=0;
@@ -27,7 +27,7 @@ internal sealed partial class CohortJourney
             var w=students[i];
             if(!w.visible || !w.actor.gameObject.activeSelf)continue;
             if(onBreak && (atLunch?lunchSteps[i]==LunchStep.Away:places[i]!=BreakPlace.Lounge))continue;
-            var point=camera.WorldToScreenPoint(w.actor.transform.position+Vector3.up*.99f);
+            var point=camera.WorldToScreenPoint(w.Position+Vector3.up*1.25f);
             if(point.z<=0 || point.x<0 || point.x>Screen.width || point.y<0 || point.y>Screen.height)continue;
             x+=point.x;top=Mathf.Max(top,point.y);count++;
         }

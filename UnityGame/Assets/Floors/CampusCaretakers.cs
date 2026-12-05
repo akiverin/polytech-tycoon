@@ -17,14 +17,13 @@ internal sealed class CampusCaretakers
     readonly List<Worker> workers=new();
     readonly List<GameObject> pieces=new();
     readonly Transform scene;
-    readonly Material ink,interiorInk,surface;
+    readonly Material ink,surface;
     readonly Sprite[,,] frames=new Sprite[3,2,4];
     readonly Mesh[] rubbish=new Mesh[3];
     int lastBits=-1,lastBuilding,lastFloor;
     public CampusCaretakers(Transform parent){
         scene=new GameObject("Хозяйственная служба").transform;scene.SetParent(parent,false);
         ink=new Material(Resources.Load<Shader>("Shaders/StudentPixel"));
-        interiorInk=new Material(ink);interiorInk.SetFloat("_CampusInterior",1);
         surface=new Material(Resources.Load<Shader>("Plans/CampusFloorInk"));
         for(int i=0;i<3;i++)rubbish[i]=LitterMesh(i);
     }
@@ -104,8 +103,7 @@ internal sealed class CampusCaretakers
                 var obj=new GameObject("Мусор на полу");obj.transform.SetParent(scene,false);
                 obj.AddComponent<MeshFilter>().sharedMesh=rubbish[i%3];obj.AddComponent<MeshRenderer>().sharedMaterial=surface;pieces[i]=obj;
             }
-            var piece=pieces[i];piece.SetActive(true);
-            piece.transform.position=plan==null?Trash(zone,i):new CampusFloorSpace(plan).WorldPoint(Trash(zone,i));
+            var piece=pieces[i];piece.SetActive(true);piece.transform.position=Trash(zone,i);
             piece.transform.rotation=Quaternion.Euler(0,37*i,0);
         }
     }
@@ -116,9 +114,8 @@ internal sealed class CampusCaretakers
             var w=workers[i];var c=w.contract;bool brushing=false;
             Vector3 prior=w.figure.position;
             if(CampusCommute.Staff(w.actor,1+i%3,3+i%2,cam,out bool aboard)){
-                bool visible=!aboard;
+                bool visible=!aboard && cam.cullingMask==(1<<8);
                 w.figure.gameObject.SetActive(visible);
-                if(w.art.sharedMaterial==interiorInk)w.art.sharedMaterial=ink;
                 if(visible){
                     w.figure.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
                     w.figure.localScale=new Vector3(1.47f,1.47f/Mathf.Max(.53f,cam.transform.up.y),1.47f);
@@ -149,15 +146,14 @@ internal sealed class CampusCaretakers
                     }
                 }
             }
-            bool show=plan!=null && plan.building==c.building && plan.level==c.floor;
+            bool show=plan!=null && plan.building==c.building && plan.level==c.floor && cam.cullingMask==1;
             w.actor.Building=c.building;w.actor.Floor=c.floor;
             w.actor.Activity=w.transit>0?"Переходит на другой этаж":brushing?"Убирает мусор":w.job!=null?"Идёт к мусору":"Дежурит в коридоре";
-            w.figure.position=new CampusFloorSpace(c.building,c.floor).WorldPoint(w.feet);
+            w.figure.position=w.feet;
             w.figure.gameObject.SetActive(show);
             if(show){
-                if(w.art.sharedMaterial==ink)w.art.sharedMaterial=interiorInk;
                 w.figure.rotation=Quaternion.Euler(0,cam.transform.eulerAngles.y,0);
-                w.figure.localScale=new Vector3(.90f,.90f/Mathf.Max(.53f,cam.transform.up.y),.90f);
+                w.figure.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,cam.transform.up.y),1.11f);
                 w.art.flipX=w.west;int frame=w.job==null?0:(int)(Time.time*(brushing?5:7))&3;
                 w.art.sprite=frames[i,brushing?1:0,frame];
             }
@@ -168,7 +164,7 @@ internal sealed class CampusCaretakers
     public void Dispose(){
         foreach(var mesh in rubbish)Object.Destroy(mesh);
         foreach(var frame in frames)if(frame)Object.Destroy(frame);
-        Object.Destroy(ink);Object.Destroy(interiorInk);Object.Destroy(surface);
+        Object.Destroy(ink);Object.Destroy(surface);
         if(scene)Object.Destroy(scene.gameObject);
     }
 }

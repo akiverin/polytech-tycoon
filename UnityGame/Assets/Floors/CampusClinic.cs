@@ -61,10 +61,9 @@ internal sealed class CampusMedic
             obj.transform.SetParent(scene,false);
             var first=System.Array.Find(CampusPlans.Load().floors,p=>p.building==1 && p.level==1);
             var clinic=System.Array.Find(first.rooms,r=>r.kind=="clinic");
-            obj.transform.position=new CampusFloorSpace(first).WorldPoint(clinic.Local(.26f,.173f,-.04f));
+            obj.transform.position=clinic.Local(.26f,.173f,-.04f);
             display=obj.AddComponent<SpriteRenderer>();
             ink=new Material(Resources.Load<Shader>("Shaders/StudentPixel"));
-            ink.SetFloat("_CampusInterior",1);
             display.sharedMaterial=ink;
             display.spriteSortPoint=SpriteSortPoint.Pivot;
             actor=obj.AddComponent<CampusActor>();
@@ -78,7 +77,7 @@ internal sealed class CampusMedic
         if(actor.gameObject.activeSelf!=visible)actor.gameObject.SetActive(visible);
         if(!visible)return;
         actor.transform.rotation=Quaternion.Euler(0,camera.transform.eulerAngles.y,0);
-        actor.transform.localScale=new Vector3(.90f,.90f/Mathf.Max(.53f,camera.transform.up.y),.90f);
+        actor.transform.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,camera.transform.up.y),1.11f);
         display.sprite=Frame(Time.time%4f<.7f?1:0);
     }
 

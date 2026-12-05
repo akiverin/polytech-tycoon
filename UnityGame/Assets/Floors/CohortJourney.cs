@@ -19,20 +19,7 @@ internal sealed partial class CohortJourney
         internal bool seatedWhileWaiting;
         Vector3 waitingFacing;
         public Vector3 seatFacing=Vector3.forward;
-        internal CampusFloorSpace space;
-        internal int liftBank=-1;
-        Vector3 position;
-        public Vector3 Position
-        {
-            get=>position;
-            set{
-                position=value;
-                actor.transform.position=liftBank>=0?CohortLift.RiderPoint(liftBank,value):
-                    actor.gameObject.layer==8?value:space.WorldPoint(value);
-            }
-        }
-        Vector3 Facing(Vector3 direction)=>actor.gameObject.layer==8 || liftBank>=0?direction:
-            (space.WorldPoint(Position+direction)-actor.transform.position).normalized;
+        public Vector3 Position => actor.transform.position;
         public void Route(Vector3 origin,float wait,bool show=true,int pose=4)
         {
             seatedWhileWaiting=visible && next>=path.Count && (finalPose==5 || finalPose==6) &&
@@ -40,7 +27,7 @@ internal sealed partial class CohortJourney
             waitingFacing=seatFacing;
             routeOrigin=origin;blockedFor=0;
             aheadAtDoor=null;clearByWaypoint=0;galleryStart=-1;
-            Position=origin; visible=show;
+            actor.transform.position=origin; visible=show;
             actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
         }
         public bool Step(float dt,Camera camera,float animation)
@@ -48,12 +35,12 @@ internal sealed partial class CohortJourney
             if(!visible)return true;
             delay=Mathf.Max(0,delay-dt);
             if(delay>0 || aheadAtDoor!=null && aheadAtDoor.visible && aheadAtDoor.next<aheadAtDoor.clearByWaypoint){
-                if(seatedWhileWaiting)actor.SetSeated(false,(int)(animation*1.4f),Facing(waitingFacing));
+                if(seatedWhileWaiting)actor.SetSeated(false,(int)(animation*1.4f),waitingFacing);
                 else actor.SetPose(4,(int)(animation*1.6f));
                 return false;
             }
             seatedWhileWaiting=false;aheadAtDoor=null;
-            Vector3 start=actor.transform.position;
+            Vector3 start=Position;
             float travel=Mathf.Min(dt,.18f)*3.1f;
             while(next<path.Count)
             {
@@ -64,25 +51,25 @@ internal sealed partial class CohortJourney
                 {
                     if(allowed>.008f){
                         blockedFor=0;
-                        Position=Vector3.MoveTowards(old,target,allowed);
+                        actor.transform.position=Vector3.MoveTowards(old,target,allowed);
                     }else if(traffic!=null && (blockedFor+=dt)>.38f){
                         var segmentStart=next==0?routeOrigin:path[next-1];
                         if(traffic.Yield(this,old,segmentStart,target,travel,out var sidestep)){
-                            Position=sidestep;
+                            actor.transform.position=sidestep;
                         }
                     }
                     break;
                 }
-                Position=target; travel-=distance; next++;blockedFor=0;
+                actor.transform.position=target; travel-=distance; next++;blockedFor=0;
             }
             if(next>=path.Count)
             {
                 if(finalPose<0){visible=false;actor.gameObject.SetActive(false);}
-                else if(finalPose==5 || finalPose==6)actor.SetSeated(finalPose==6,(int)(animation*1.4f),Facing(seatFacing));
+                else if(finalPose==5 || finalPose==6)actor.SetSeated(finalPose==6,(int)(animation*1.4f),seatFacing);
                 else actor.SetPose(finalPose,(int)(animation*2f));
                 return true;
             }
-            actor.TravelPose(actor.transform.position-start,camera,carrying);
+            actor.TravelPose(Position-start,camera,carrying);
             return false;
         }
     }
@@ -93,7 +80,6 @@ internal sealed partial class CohortJourney
     readonly Transform root;
     readonly Walker[] students;
     readonly FloorPlan plan;
-    readonly CampusFloorSpace space;
     CampusRoom room;
     readonly CampusRoom[] lifts;
     readonly AcademicState state;
@@ -128,7 +114,7 @@ internal sealed partial class CohortJourney
     public CohortJourney(CampusWorld world, Material material, FloorPlan plan, CampusRoom room,
                          RoomProgress progress,AcademicState state,bool firstArrival,bool walkFromLift,int scheduledGroup=-1)
     {
-        this.world=world; this.material=material; this.plan=plan; this.room=room;space=new CampusFloorSpace(plan);
+        this.world=world; this.material=material; this.plan=plan; this.room=room;
         this.state=state;group=scheduledGroup;this.attended=group<0?state.attended:0; seats=progress.Seats;
         int groupSize=group<0?AcademicState.GroupSize:progress.Enrolment;
         students=new Walker[groupSize];
@@ -146,8 +132,8 @@ internal sealed partial class CohortJourney
             int person=group<0?i:group*AcademicState.GroupSize+arrival+(i>=AcademicState.GroupSize?1000:0);
             int look=person%CampusSprites.LookCount;
             var actor=CampusSprites.Student(root,look,Vector3.zero,1.08f);
-            actor.Profile=person;actor.IsEnrolled=true;actor.Building=plan.building;actor.Floor=plan.level;
-            students[i]=new Walker{actor=actor,arrivalIndex=arrival,space=space};
+            actor.Profile=person;actor.IsEnrolled=true;
+            students[i]=new Walker{actor=actor,arrivalIndex=arrival};
         }
         if(group>=0){Settle();return;}
         if(CampusCommute.Minute>=AcademicState.GroupEndMinute(0) && string.IsNullOrEmpty(state.manualRoom) && state.diningMask==0 && state.legacyRestMask==0){
@@ -162,14 +148,11 @@ internal sealed partial class CohortJourney
     void Change(Phase next){phase=next;elapsed=0;}
     void Layers(int layer)
     {
-        foreach(var student in students){
-            student.actor.gameObject.layer=layer;student.actor.Building=layer==8?0:plan.building;
-            student.liftBank=-1;
-        }
+        foreach(var student in students)student.actor.gameObject.layer=layer;
     }
     public void Show(bool value)
     {
-        bool show=(value || phase==Phase.Entrance) && CampusCommute.StudentsOnCampus;
+        bool show=value && CampusCommute.StudentsOnCampus;
         if(root.gameObject.activeSelf!=show)root.gameObject.SetActive(show);
     }
 
@@ -259,7 +242,7 @@ internal sealed partial class CohortJourney
         float bank=i/4==0?-1.03f:1.03f;
         bool back=i%4<2;
         float seat=(i%2==0?-.29f:.29f)+(back?.065f:-.065f);
-        return new Vector3(bank+seat,.085f,back?.43f:-.42f);
+        return CohortLift.Origin+new Vector3(bank+seat,.085f,back?.43f:-.42f);
     }
 
     void Board()
@@ -271,10 +254,9 @@ internal sealed partial class CohortJourney
         {
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.04f;
             int order=Mathf.Max(0,i-attended);
-            w.liftBank=order/4;
             var place=CabPlace(order);
-            w.Route(new Vector3(place.x,.08f,-2.20f-(order%4/2)*.60f),(order%4)*.26f,i>=attended && !w.commuting);
-            w.path.Add(new Vector3(place.x,place.y,-.78f));
+            w.Route(CohortLift.Origin+new Vector3(place.x-CohortLift.Origin.x,.08f,-2.20f-(order%4/2)*.60f),(order%4)*.26f,i>=attended && !w.commuting);
+            w.path.Add(new Vector3(place.x,place.y,CohortLift.Origin.z-.78f));
             w.path.Add(place);
         }
     }
@@ -287,7 +269,7 @@ internal sealed partial class CohortJourney
         foreach(var cab in cabs)cab.Pose(height,open);
         for(int i=attended;i<students.Length;i++)
         {
-            var w=students[i];w.Position=CabPlace(i-attended)+Vector3.up*height;
+            var w=students[i];w.actor.transform.position=CabPlace(i-attended)+Vector3.up*height;
             w.actor.SetPose(4,(int)(animation*1.7f+i));
         }
     }
@@ -448,7 +430,7 @@ internal sealed partial class CohortJourney
         for(int i=0;i<plan.rooms.Length && i<blockedWalls.Length;i++){
             var r=plan.rooms[i];
             var inverse=Quaternion.Inverse(r.Rotation);
-            var ray=inverse*space.PlanDirection(space.WorldPoint(r.Position),towardCamera);
+            var ray=inverse*towardCamera;
             bool blocked=false;
             if(Mathf.Abs(ray.z)>.02f){
                 blocked=BlocksWall(r,inverse,ray);
@@ -473,7 +455,7 @@ internal sealed partial class CohortJourney
     bool BlocksWall(CampusRoom r,Quaternion inverse,Vector3 ray)
     {
         foreach(var student in students){
-            if(!student.visible || !student.actor.gameObject.activeInHierarchy || student.actor.gameObject.layer!=0 || student.liftBank>=0)continue;
+            if(!student.visible || !student.actor.gameObject.activeInHierarchy || student.actor.gameObject.layer!=0)continue;
             if(WallBetween(r,inverse,ray,student.Position))return true;
         }
         return false;

@@ -24,7 +24,7 @@ public sealed partial class CampusFloors
         if(!IsTeachingFloor)return;
         var kitchen=System.Array.Find(plan.rooms,r=>r.kind=="canteen");
         var target=food && kitchen!=null?kitchen.Position:CampusStudios.LoungeBounds(plan,State.LoungeSeats(plan)).center;
-        FrameFloorPoint(target+Vector3.up*.35f,Mathf.Max(3.5f,3.6f/world.Cam.aspect));
+        world.Frame(target+Vector3.up*.35f,Mathf.Max(4.25f,3.8f/world.Cam.aspect),0,51);
     }
     bool IsTeachingFloor=>plan!=null && plan.building==1 && plan.level==3;
 
@@ -147,8 +147,7 @@ public sealed partial class CampusFloors
             float width=phrase.EndsWith("Коворкинг")?133:111;
             var chip=new Rect(x-width*.5f,y-19,width,16);
             if(occupied.Exists(other=>other.Overlaps(chip)))chip.y-=18;
-            if(chip.x<4 || chip.xMax>Width-4 || chip.y<63 || chip.yMax>Height-52 || FloorRailRect().Overlaps(chip) ||
-                occupied.Exists(other=>other.Overlaps(chip)))continue;
+            if(chip.x<4 || chip.xMax>Width-4 || chip.y<63 || chip.yMax>Height-52 || occupied.Exists(other=>other.Overlaps(chip)))continue;
             occupied.Add(chip);
             Fill(chip,cohort.GroupLabelIndex%2==0?CampusPalette.Mint:CampusPalette.Violet,5);
             Label(chip,phrase,10,true,true,CampusPalette.Navy);

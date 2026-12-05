@@ -79,7 +79,7 @@ internal sealed partial class CampusSession : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (modal != Modal.None) Back();
-            else if (!AtTitle && (!Running || !(floors.FloorControlsOpen || floors.RankingVisible || CampusTasks.Blocked || CampusServices.Blocked ||
+            else if (!AtTitle && (!Running || !(floors.RankingVisible || CampusTasks.Blocked || CampusServices.Blocked ||
                 CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened))) SetPause(Running);
             return;
         }

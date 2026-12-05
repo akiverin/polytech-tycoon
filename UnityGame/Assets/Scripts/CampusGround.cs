@@ -51,8 +51,6 @@ public static class CampusGround
             triangles=CampusPondScenery.RemoveExportedProps(tex,pos,triangles);
             m.vertices=pos;m.uv=uv;m.colors32=colors;m.triangles=CampusBenches.RemoveBakedSeats(tex,pos,triangles);m.UploadMeshData(true);
             var ink=Surface(tex is 12 or 16?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear);
-            if(tex is >=0 and <=5 or 10 or 15)ink.SetFloat("_CampusShell",1);
-            else if(tex==7)ink.SetFloat("_CampusShell",5);
             if(tex==10)ink.SetFloat("_CampusFacade",2);
             if(tex is 0 or 1 or 3 or 4)ink.SetFloat("_CampusCircuitTile",tex<2?tex:tex-1);
             AddMesh(parent,m.name,m,ink);
