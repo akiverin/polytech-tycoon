@@ -123,7 +123,7 @@ internal sealed class CampusProjectVisit
 
     internal void VisitYacht(bool enabled,Camera camera,Transform hull,bool moored,float dt)
     {
-        Vector3 seat=hull.TransformPoint(new Vector3(-.04f,.36f,-.16f));
+        Vector3 seat=hull.TransformPoint(new Vector3(.13f,.365f,-.41f));
         Vector3 boardingPoint=entrancePath.At(entrancePath.Length);
         if(aboard){
             atSea|=!moored;

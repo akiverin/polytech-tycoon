@@ -238,5 +238,6 @@ internal sealed partial class CampusFloorMesh
             Box(-.07f*(4-i),.165f,-.78f+i*.093f,.092f,.009f,.044f,"608782");
             Box(.07f*(4-i),.165f,-.78f+i*.093f,.092f,.009f,.044f,"608782");
         }
+        Prop("vending-machine",new Vector3(edge-.63f,.158f,.38f),-127,Vector3.one*.76f);
     }
 }

@@ -26,9 +26,9 @@ internal static class CampusVehicleLights
     internal static void Boat(Transform vehicle)
     {
         var glow=new CampusRoadLightMesh();
-        glow.Lens(-.29f,.42f,.76f,.043f,.045f,new Color32(255,99,69,235));
-        glow.Lens(.29f,.42f,.76f,.043f,.045f,new Color32(119,255,158,235));
-        glow.Lens(0,.67f,-1.23f,.034f,.038f,Warm);
+        glow.Lens(-.32f,.242f,.62f,.043f,.045f,new Color32(255,99,69,235));
+        glow.Lens(.32f,.242f,.62f,.043f,.045f,new Color32(119,255,158,235));
+        glow.Lens(0,.26f,-1.24f,.034f,.038f,Warm);
         glow.Build(vehicle,"Навигационные огни");
     }
 

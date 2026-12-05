@@ -9,18 +9,11 @@ internal static class CampusMarinaModels
 
     internal static Transform Build(Transform parent,Material ink,Transform[] upgrades)
     {
-        var pontoon=new CampusPropMesh();
-        Deck(pontoon,0,.3075f,1.74f,2.925f);
-        Deck(pontoon,.66f,-1.65f,3.05f,.99f);
-        for(int side=-1;side<=1;side+=2){
-            for(int i=0;i<3;i++)Post(pontoon,side*.818f,1.47f-i*1.52f,i!=1);
-            pontoon.Box(side*.854f,.24f,.75f,.047f,.045f,1.36f,Trim);
-            pontoon.Box(side*.854f,.382f,.75f,.046f,.043f,1.34f,Trim);
-            pontoon.Box(side*.896f,-.176f,-1.17f,.12f,.29f,.22f,"59635B");
-        }
-        pontoon.Box(0,.112f,1.781f,1.54f,.043f,.085f,"AAA698");
-        for(int i=0;i<11;i++)pontoon.Box((i-5)*.136f,.139f,1.743f,.091f,.016f,.085f,"D7C49A");
-        var pier=pontoon.Build(parent,"Береговой настил яхт-клуба",ink,new Vector3(6.65f,0,-9.60f));
+        var pier=new GameObject("Причал яхт-клуба"){layer=8}.transform;
+        pier.SetParent(parent,false);
+        pier.localPosition=new Vector3(6.65f,0,-9.60f);
+        CampusSelectedModels.Place(pier,"marina-pontoon","Модульный причал",
+            new Vector3(.924f,-.297f,-.13f),180,new Vector3(1.10f,1.15f,1.07f));
 
         var hut=new CampusPropMesh();
         hut.Box(0,.057f,0,2.25f,.336f,1.22f,"A28E78");

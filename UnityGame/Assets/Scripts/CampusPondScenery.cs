@@ -76,7 +76,7 @@ internal static class CampusPondScenery
         var planting=new CampusShoreGarden();
         planting.Planters(mesh);
         var reflection=new CampusPropMesh();
-        CampusRowboats.Append(mesh,reflection);
+        CampusRowboats.Append(parent,mesh,reflection);
         for(int c=0;c<Coves.Length;c++){
             Vector2 inlet=Coves[c];
             for(int i=0;i<6;i++){

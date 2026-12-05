@@ -41,6 +41,7 @@ internal sealed partial class CampusFloorMesh
     {
         var mat = new Material(Resources.Load<Shader>("Plans/CampusFloorInk"));
         mat.SetTexture("_LiftInlays",Resources.Load<Texture2D>("Plans/LiftInlays"));
+        mat.SetTexture("_PropAtlas",CampusSelectedModels.Palette);
         var grain = new Texture2D(32,32,TextureFormat.RGB24,false) { filterMode=FilterMode.Point, wrapMode=TextureWrapMode.Repeat };
         var pixels = new Color32[32*32];
         var random = new System.Random(84352);
@@ -61,6 +62,22 @@ internal sealed partial class CampusFloorMesh
             Palette.Add(value,color);
         }
         return color;
+    }
+
+    void Prop(string id,Vector3 position,float yaw,Vector3 scale)
+    {
+        var model=CampusSelectedModels.Model(id);
+        var points=model.vertices;
+        var rotation=Quaternion.Euler(0,yaw,0);
+        int first=vertices.Count;
+        foreach(var point in points){
+            var p=position+rotation*Vector3.Scale(point,scale);
+            vertices.Add(section.Local(p.x,p.y,p.z));
+            architectural.Add(new Vector2(0,-5));
+        }
+        uv.AddRange(model.uv);
+        colors.AddRange(model.colors32);
+        foreach(int index in model.triangles)indices.Add(first+index);
     }
 
     void Quad(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Color color,float w,float h)
@@ -614,33 +631,8 @@ internal sealed partial class CampusFloorMesh
         const float bar=-1.49f;
         int menu=rec.menu,service=rec.service;
         CanteenWall(w,d);
-        // A tiled counter island and hot pass. Its public edge is clear at x=-0.9.
-        Box(bar,.451f,-1.64f,.56f,.57f,2.77f,"487D73");
-        Box(bar,.795f,-1.64f,.64f,.12f,2.82f,"EEE1BD");
-        Box(bar+.287f,.46f,-1.64f,.018f,.35f,2.55f,"376961");
-        for(int i=0;i<10;i++)
-            Box(bar+.299f,.456f,-2.81f+i*.259f,.017f,.35f,.012f,"719181");
-        Box(bar+.307f,.626f,-1.64f,.022f,.027f,2.59f,"C5A361");
-        Box(bar+.307f,.276f,-1.64f,.024f,.044f,2.59f,"D5C39B");
-        Box(bar+.32f,.169f,-1.64f,.12f,.025f,2.85f,"998C76");
-        ServingPot(bar,-1.66f,false);
-        for(int i=0;i<3;i++){
-            Box(bar-.10f,.91f,-.63f+i*.11f,.13f,.106f,.075f,"B47755");
-            Box(bar-.092f,.977f,-.63f+i*.11f,.11f,.04f,.068f,"E8CCA0");
-        }
-        for(int i=0;i<=menu;i++){
-            float at=-1.60f+.49f*i;
-            Box(bar+.21f,.904f,at,.10f,.091f,.135f,"8D734E");
-            Box(bar+.261f,.926f,at,.014f,.048f,.104f,"F5E5C0");
-        }
-        for(int i=0;i<3;i++) {
-            Octagon(bar,.87f+.022f*i,-2.06f,.135f,.026f,"D6D8BF");
-            Box(bar+.08f,.867f+i*.031f,-2.80f,.37f,.032f,.244f,"79988A");
-        }
-        Box(bar,.874f,-2.49f,.31f,.042f,.195f,"3A5454");
-        Strut(new Vector3(bar,.91f,-2.49f),new Vector3(bar-.02f,1.08f,-2.50f),.048f,"586E65");
-        Box(bar,1.105f,-2.50f,.29f,.18f,.064f,"304C50");
-        Box(bar+.01f,1.11f,-2.54f,.24f,.122f,.013f,"97C3A6");
+        // Keep the new counter in the footprint used by the cook and checkout routes.
+        Prop("canteen-counter",new Vector3(bar,.158f,-1.64f),90,new Vector3(1.02f,.77f,.60f));
         // Even the first canteen has a hand-lettered day's menu with dish symbols.
         float mz=d*.5f-.085f;
         wallIndex=roomIndex;
@@ -653,18 +645,13 @@ internal sealed partial class CampusFloorMesh
             Box(xx-.043f,1.325f,mz-.08f,.028f,.073f,.023f,i>menu?"678475":"E2CB9E");
         }
         wallIndex=0;
-        if(menu>0)ServingPot(bar,-1.16f,true);
+        if(menu>0)ServingPot(bar,-2.70f,true);
         if(menu>1){
             Box(bar,.9f,-.62f,.47f,.072f,.30f,"D9B184");
             for(int i=0;i<4;i++){
                 float xx=bar+(i%2-.5f)*.18f,zz=-.62f+(i/2-.5f)*.13f;
                 Octagon(xx,.97f,zz,.07f,.061f,"B26949");Octagon(xx,1.008f,zz,.062f,.027f,"EAC7A5");
             }
-        }
-        if(service>0){
-            for(int i=0;i<2;i++)Box(bar+.20f,1.033f,-1.94f+i*1.22f,.033f,.38f,.038f,"546E64");
-            Box(bar+.18f,1.23f,-1.33f,.28f,.045f,1.45f,"A5BEA7");
-            Box(bar+.269f,1.22f,-1.33f,.025f,.034f,1.47f,"CFB57E");
         }
         if(service>1){
             Box(-1.73f,.56f,-3.29f,.59f,.74f,.39f,"8B5546");
@@ -868,8 +855,8 @@ internal sealed partial class CampusFloorMesh
             Table(w*.34f,-d*.41f,1.1f,.45f);Monitor(w*.34f,.68f,-d*.41f,true);
         }
         ReadingRunner(w,d);
+        Prop("library-nook",new Vector3(0,.155f,d*.5f-.48f),180,new Vector3(.92f,.77f,.90f));
         if(rec.interior>1){
-            ArchiveDisplay(0,d*.40f);
             LibraryPlanter(w*.40f,d*.41f);
             LibraryPlanter(-w*.40f,d*.41f);
         }

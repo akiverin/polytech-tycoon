@@ -88,7 +88,10 @@ internal sealed partial class CampusFloorMesh
             case StudioCraft.Print: PrintingLine(mx,mz,rec.equipment);break;
             case StudioCraft.Sound: StudioDesk(mx,mz,rec.equipment);break;
             case StudioCraft.Cinema: CameraTripod(mx,mz,rec.equipment);break;
-            case StudioCraft.Robotics: RobotBench(mx,mz,rec.equipment);break;
+            case StudioCraft.Robotics:
+                RobotBench(mx,mz,rec.equipment);
+                Prop("electronics-bench",new Vector3(mx-1.15f,.155f,mz),180,Vector3.one*.75f);
+                break;
         }
         WorkshopBackdrop(room,craft,rec.interior);
         WorkshopSign(room,craft,true);
