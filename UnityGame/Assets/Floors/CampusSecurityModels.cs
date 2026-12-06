@@ -68,6 +68,7 @@ internal sealed partial class CampusFloorMesh
             Box(.21f,1.94f,z+.127f,.053f,.023f,.012f,"B0EAAB");
         }
         if(state.HasSecurity(SecurityUpgrade.Cameras)){
+            Box(-1.45f,.986f,-1.32f,.065f,.758f,.071f,"315866");
             Box(-1.45f,1.36f,-1.23f,.072f,.096f,.29f,"607274");
             Box(-1.45f,1.34f,-1.067f,.156f,.091f,.152f,"CED6C4");
             Box(-1.45f,1.34f,-.988f,.095f,.049f,.024f,"30585F");

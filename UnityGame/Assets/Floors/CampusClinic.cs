@@ -120,6 +120,8 @@ internal sealed partial class CampusFloorMesh
         Box(-.96f,1.096f,-.68f,.14f,.02f,.15f,"FAEAC0");
         wallIndex=roomIndex;
         float signZ=DoorSide(room)*(room.depth*.5f-.04f);
+        if(DoorSide(room)<0)
+            Box(-.90f,.555f,signZ,.057f,.57f,.061f,"54726E");
         Box(-.90f,.94f,signZ,.48f,.44f,.14f,"477F78");
         for(int face=-1;face<=1;face+=2){
             float z=signZ+face*.077f;
