@@ -103,6 +103,7 @@ internal sealed partial class CohortJourney
     public string RoomId => room.Key;
     public bool Settled => phase==Phase.Ready;
     public bool OnPlan(FloorPlan other) => other==plan;
+    internal CampusRoom RoomOnPlan(string id)=>System.Array.Find(plan.rooms,candidate=>candidate.Key==id);
     public string Status
     {
         get

@@ -57,11 +57,10 @@ public sealed partial class CampusFloors
         for(int i=teachingGroups.Count-1;i>=0;i--){
             var group=teachingGroups[i];
             bool sharesSolo=!groupsStarted && group.RoomId==State.assigned;
-            if(!sharesSolo && (group.OnPlan(plan) || group.RoomId==groupsLunch))continue;
+            if(!sharesSolo && State.Get(group.RoomId)?.kind=="class")continue;
             group.Dispose();teachingGroups.RemoveAt(i);
         }
-        // Keep only viewed floors and the active canteen animated. Academic receipts for other floors
-        // are settled by AcademicState even when the map or another building is being viewed.
+        // Materialize a floor on first visit, then keep those groups alive when their floor is hidden.
         if(plan!=null)
             foreach(var room in plan.rooms)
                 if(room.kind=="class")AddTeachingGroup(plan,room);
@@ -117,11 +116,11 @@ public sealed partial class CampusFloors
                 foreach(var group in teachingGroups){
                     var roomId=group.RoomId;
                     var record=State.Get(roomId);
-                    if(IsTeachingFloor && State.Get(AcademicState.FirstRoom)!=null && State.Get(AcademicState.SecondRoom)!=null){
+                    if(State.Get(AcademicState.FirstRoom)!=null && State.Get(AcademicState.SecondRoom)!=null){
                         if(roomId==AcademicState.FirstRoom)record=State.Get(AcademicState.SecondRoom);
                         else if(roomId==AcademicState.SecondRoom)record=State.Get(AcademicState.FirstRoom);
                     }
-                    var room=group.OnPlan(plan)?System.Array.Find(plan.rooms,r=>r.Key==record.id):null;
+                    var room=group.RoomOnPlan(record.id);
                     if(room!=null)group.ExchangeRooms(room,record);
                 }
                 SetUpTimetable();
