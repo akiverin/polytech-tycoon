@@ -244,13 +244,17 @@ internal sealed partial class CohortJourney
         if(state.timetableEnabled && CampusCommute.Minute>=AcademicState.GroupEndMinute(group) &&
             (!state.IsRoomTeaching(room.Key) || CampusClock.CampusMinutes>=state.timetableStart+AcademicState.TimetableLessonMinutes))
             StartCampusDeparture();
-        if(AllAtDestination && (leavingCampus || !root.gameObject.activeSelf && !DiningActive))return;
+        bool restingOffCamera=!root.gameObject.activeSelf && !DiningActive && restroomStudent<0;
+        if(AllAtDestination && (leavingCampus || restingOffCamera))return;
         if(DiningActive)TickLunch(dt);
         bool done=true;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
             w.actor.WaitingRoom=null;
-            if(!leavingCampus && state.timetableStage!=2 && WaitAtCampusGate(w,i,true))continue;
+            if(!leavingCampus && state.timetableStage!=2 && WaitAtCampusGate(w,i,true)){
+                done=false;
+                continue;
+            }
             bool arrived;
             if(DiningActive){
                 if(lunchSteps[i]!=LunchStep.Away){w.actor.Activity=GroupName+" · "+w.actor.Activity;done=false;continue;}
