@@ -244,15 +244,22 @@ internal sealed partial class CohortJourney
 
     void Entrance()
     {
-        Change(Phase.Entrance); Layers(8);
-        for(int i=0;i<students.Length;i++)
-        {
-            float lane=i%2==0?-.44f:.35f;
-            var w=students[i]; w.actor.transform.localScale=Vector3.one*1.48f;
-            int order=Mathf.Max(0,i-attended);
-            w.Route(CampusSite.Entry(lane,.62f*(order/2)+7.2f,CampusSite.WalkY),order*.19f,i>=attended,-1);
-            w.path.Add(CampusSite.EntryFoot+Vector3.right*lane);
-            foreach(var step in CampusSite.EntrySteps)w.path.Add(step+Vector3.right*lane);
+        Change(Phase.Entrance);
+        // The commuters on the map already represent these students; the lift takes over after the door.
+        foreach(var student in students)student.Route(student.Position,0,false);
+    }
+
+    void WaitForFirstLift()
+    {
+        int ready=0;
+        for(int i=attended;i<students.Length;i++){
+            var student=students[i];
+            student.commuting=CampusCommute.ArrivingOutside(student.actor.Profile);
+            if(!student.commuting)ready++;
+        }
+        if(ready>=Mathf.Min(4,SeatCount)){
+            if(stairs!=null)WalkFromLift();
+            else Board();
         }
     }
 
@@ -550,7 +557,8 @@ internal sealed partial class CohortJourney
     {
         animation+=dt; elapsed+=dt;
         if(DiningActive){TickLunch(Mathf.Min(dt,.3f));return false;}
-        string activity=phase==Phase.Ascent || phase==Phase.Boarding ? "Едет на лифте" : phase==Phase.Entrance ? "Идёт на первую пару" : "Идёт по коридору";
+        if(phase==Phase.Entrance){WaitForFirstLift();return false;}
+        string activity=phase==Phase.Ascent || phase==Phase.Boarding ? "Едет на лифте" : "Идёт по коридору";
         foreach(var w in students){
             bool settled=phase==Phase.Ready && w.visible && w.delay<=0 && w.next>=w.path.Count;
             w.actor.WaitingRoom=settled && w.finalPose==4?room.Key:null;
@@ -580,7 +588,6 @@ internal sealed partial class CohortJourney
         if(!done)return false;
         switch(phase)
         {
-            case Phase.Entrance:if(stairs!=null)WalkFromLift();else Board();break;
             case Phase.Boarding:Change(Phase.Ascent);CampusSound.Play("elevator");break;
             case Phase.Leaving:WalkFromLift();break;
             case Phase.ToClass:Settle();return true;

@@ -15,7 +15,7 @@ internal sealed class CampusProjectVisit
     float earliestStart;
     internal bool Participating=>phase==Phase.Activity;
     internal bool Approaching=>phase==Phase.Approach;
-    bool boarding, aboard, atSea, steppingOff;
+    bool boarding, aboard, atSea, steppingOff, leftDoor;
 
     internal CampusProjectVisit(Transform parent,CampusVenue venue,int slot,int look,CampusFootpath entrance,CampusFootpath lap=null)
     {
@@ -58,16 +58,25 @@ internal sealed class CampusProjectVisit
                 earliestStart=now+.9f*(slot+1)+(int)venue*2.35f;
             }
             if(now<earliestStart)return;
-            if(!CampusPedestrians.Admit(actor,CampusCommute.Threshold,CampusPedestrians.OutdoorGap))return;
             float trip=distanceToActivity*CampusClock.MinutesPerSecond/pace;
             float extraReturn=lap==null?0:lap.Length*.5f*CampusClock.MinutesPerSecond/pace;
             float latest=end-trip-extraReturn-2;
             if(now+trip+5>latest)return;
             timeToLeave=Mathf.Min(latest,now+trip+18+seed%7*3);
             earliestStart=float.PositiveInfinity;
-            actor.transform.position=CampusCommute.Threshold;
-            actor.gameObject.SetActive(true);
+            leftDoor=false;
             phase=Phase.Approach;
+        }
+        if(!leftDoor){
+            if(!actor.gameObject.activeSelf && (!enabled || now>=timeToLeave || bookedWindow/1440!=CampusClock.DayIndex)){
+                CampusEntranceFlow.Leave(actor);
+                phase=Phase.Inside;
+                return;
+            }
+            bool visible=CampusEntranceFlow.Cross(actor,false,dt,camera,out leftDoor);
+            actor.gameObject.SetActive(visible);
+            if(leftDoor)distance=CampusCommute.StairMetres;
+            return;
         }
         if(!enabled || now>=timeToLeave || bookedWindow/1440!=CampusClock.DayIndex){
             if(phase==Phase.Activity && lap!=null && lapDistance>lap.Length*.5f)lapDistance-=lap.Length;
@@ -90,13 +99,22 @@ internal sealed class CampusProjectVisit
             return;
         }
         bool arriving=phase==Phase.Approach;
-        float nextDistance=Mathf.MoveTowards(distance,arriving?distanceToActivity:0,step);
+        if(!arriving && distance<=CampusCommute.StairMetres+.02f){
+            bool visible=CampusEntranceFlow.Cross(actor,true,dt,camera,out bool inside);
+            actor.gameObject.SetActive(visible);
+            if(inside)phase=Phase.Inside;
+            return;
+        }
+        float nextDistance=Mathf.MoveTowards(distance,arriving?distanceToActivity:CampusCommute.StairMetres,step);
         float lane=CampusPathTraffic.WalkerLane(arriving,slot);
-        float taper=Mathf.Clamp01(Mathf.Min(nextDistance,campusPath.Length-nextDistance)/1.8f);
-        Vector3 feet=At(nextDistance,lane*taper);
-        float intoSection=nextDistance<=campusPath.Length?campusPath.Length:distanceToActivity;
-        float ahead=arriving?Mathf.Min(intoSection,nextDistance+1.5f):
-            Mathf.Max(intoSection==campusPath.Length?0:campusPath.Length,nextDistance-1.5f);
+        float merge=Mathf.SmoothStep(0,1,Mathf.InverseLerp(CampusCommute.StairMetres,
+            CampusCommute.StairMetres+1.65f,nextDistance));
+        float taper=merge*Mathf.Clamp01((campusPath.Length-nextDistance)/1.8f);
+        Vector3 doorway=CampusSite.EntryAcross*((arriving?1:-1)*CampusEntranceFlow.Lane*(1-merge));
+        Vector3 feet=At(nextDistance,lane*taper)+doorway;
+        float sectionEnd=nextDistance<=campusPath.Length?campusPath.Length:distanceToActivity;
+        float ahead=arriving?Mathf.Min(sectionEnd,nextDistance+1.5f):
+            Mathf.Max(sectionEnd==campusPath.Length?CampusCommute.StairMetres:campusPath.Length,nextDistance-1.5f);
         Vector3 previous=actor.transform.position;
         Move(feet,camera,arriving?OnTheWay():"Возвращается в корпус",dt,At(ahead));
         if((actor.transform.position-feet).sqrMagnitude<.0001f)distance=nextDistance;
@@ -105,12 +123,8 @@ internal sealed class CampusProjectVisit
             float forward=Vector3.Dot(actor.transform.position-previous,direction);
             distance=Mathf.MoveTowards(distance,nextDistance,Mathf.Max(0,forward));
         }
-        if((actor.transform.position-At(distance)).sqrMagnitude>.018f)return;
+        if((actor.transform.position-feet).sqrMagnitude>.018f)return;
         if(arriving && distance>=distanceToActivity)phase=Phase.Activity;
-        if(!arriving && distance<=0){
-            phase=Phase.Inside;
-            actor.gameObject.SetActive(false); // Beyond the entrance, inside the building.
-        }
     }
 
     Vector3 At(float metres,float lane=0)=>metres<=campusPath.Length?campusPath.At(metres,lane):

@@ -22,6 +22,8 @@ internal static class CampusSite
     static readonly Vector3 FacadeOrigin=ModelOffset+Point(-.65f*ModelScale,2.65f*ModelScale,0);
     static readonly Vector3 FacadeRight=new Vector3(11.95f,0,-.8f).normalized;
     static readonly Vector3 FacadeOut=Vector3.Cross(Vector3.up,FacadeRight);
+    internal static Vector3 EntryAcross=>FacadeRight;
+    internal static Vector3 EntryOutward=>FacadeOut;
     internal static Vector3 Entry(float offset,float depth,float height)
         =>FacadeOrigin+FacadeRight*(ModelScale*new Vector2(11.95f,.8f).magnitude*.535f+offset)+FacadeOut*depth+Vector3.up*height;
 

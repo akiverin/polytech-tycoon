@@ -31,7 +31,8 @@ internal sealed class FacultyParking : MonoBehaviour
         internal float start,parked,departureTime,distance;
         internal float halfLength,halfWidth;
         internal Stage stage;
-        internal bool approaching;
+        internal bool approaching,walkingIn,arrived,departed;
+        internal float walkOutStart;
         internal Vector3 point,previous,heading,near,ahead;
     }
 
@@ -168,7 +169,11 @@ internal sealed class FacultyParking : MonoBehaviour
     internal void ResetTraffic()
     {
         junctionOwner=-1;
-        foreach(var trip in trips){
+        for(int i=0;i<trips.Length;i++){
+            var trip=trips[i];
+            trip.departureTime=1217+7.4f*i;
+            trip.walkingIn=trip.arrived=trip.departed=false;
+            trip.walkOutStart=FacultyExit+CampusCommute.StairMinutes;
             trip.stage=Stage.Waiting;
             trip.parked=0;
             trip.distance=0;
@@ -397,33 +402,50 @@ internal sealed class FacultyParking : MonoBehaviour
         var trip=trips[i];
         float stairs=CampusCommute.StairMinutes;
         float walkMinutes=trip.walkLength*CampusClock.MinutesPerSecond/WalkPace;
+        bool morning=minute<FacultyExit;
+        if(morning && trip.arrived)return false;
         bool stillDriving=trip.stage is Stage.HighwayArrival or Stage.Entering;
-        float arrival=trip.stage==Stage.Parked?Mathf.Max(FacultyArrival,trip.parked+walkMinutes+stairs):FacultyArrival;
-        bool morning=minute<FacultyExit && (stillDriving || minute<arrival);
-        if(minute<FacultyExit && !morning)return false;
+        if(morning && !stillDriving && trip.stage!=Stage.Parked && minute>=FacultyArrival){
+            trip.arrived=true;
+            return false;
+        }
+
         actor.Building=actor.Floor=0;actor.gameObject.layer=8;
-        if(trip.stage==Stage.Waiting || stillDriving || minute>=trip.departureTime){
-            actor.transform.position=trip.car.localPosition;
-            actor.Activity=morning?"Едет в кампус на автомобиле":"Уезжает с парковки";
+        actor.transform.localScale=Vector3.one*1.54f;
+        actor.SetRide(CampusRide.OnFoot);
+        if(morning && trip.stage==Stage.Parked){
+            float arrival=Mathf.Max(FacultyArrival,trip.parked+walkMinutes+stairs);
+            if(trip.walkingIn && minute>=arrival-stairs){
+                visible=CampusEntranceFlow.Cross(actor,true,Time.deltaTime,camera,out trip.arrived);
+                return !trip.arrived;
+            }
+            trip.walkingIn=true;
+            float t=Mathf.InverseLerp(arrival-stairs-walkMinutes,arrival-stairs,minute);
+            var position=CampusSite.AtDistance(trip.walk,t*trip.walkLength,out _);
+            CampusCommute.Step(actor,position,t>0?"Идёт с парковки в корпус":"Выходит из автомобиля",camera,t>0);
+            visible=true;
             return true;
         }
 
-        float stairEntry=arrival-stairs;
-        float stairExit=FacultyExit+stairs;
-        float walkingStart=stairEntry-walkMinutes;
-        float walkingEnd=Mathf.Min(trip.departureTime,stairExit+walkMinutes);
-        bool onStairs=morning?minute>=stairEntry:minute<=stairExit;
-        float t=morning?Mathf.InverseLerp(walkingStart,stairEntry,minute):1-Mathf.InverseLerp(stairExit,walkingEnd,minute);
-        Vector3 position=onStairs?
-            CampusCommute.SampleStairs(morning?Mathf.InverseLerp(stairEntry,arrival,minute):1-Mathf.InverseLerp(FacultyExit,stairExit,minute)):
-            CampusSite.AtDistance(trip.walk,t*trip.walkLength,out _);
+        if(!morning && trip.stage==Stage.Parked && minute<trip.departureTime){
+            if(!trip.departed){
+                visible=CampusEntranceFlow.Cross(actor,false,Time.deltaTime,camera,out trip.departed);
+                if(trip.departed)trip.walkOutStart=minute;
+                trip.departureTime=Mathf.Max(trip.departureTime,minute+walkMinutes+1);
+                return true;
+            }
+            float t=Mathf.InverseLerp(trip.walkOutStart,trip.walkOutStart+walkMinutes,minute);
+            var position=CampusSite.AtDistance(trip.walk,(1-t)*trip.walkLength,out _);
+            // Keep the walk in the outbound lane where it joins the bottom of the steps.
+            position+=CampusSite.EntryAcross*CampusEntranceFlow.Lane*(1-Mathf.SmoothStep(0,1,
+                Mathf.InverseLerp(0,1.65f,t*trip.walkLength)));
+            CampusCommute.Step(actor,position,t<1?"Идёт к своему автомобилю":"Готовится выезжать",camera,t<1);
+            visible=true;
+            return true;
+        }
 
-        bool moving=onStairs || (morning?minute>=walkingStart:minute<walkingEnd);
-        string activity=morning?"Идёт с парковки в корпус":"Идёт к своему автомобилю";
-        if(onStairs)activity=morning?"Поднимается ко входу":"Спускается по ступеням";
-        else if(!moving)activity=morning?"Выходит из автомобиля":"Готовится выезжать";
-        visible=true;actor.transform.localScale=Vector3.one*1.54f;
-        CampusCommute.Step(actor,position,activity,camera,moving);
+        actor.transform.position=trip.car.localPosition;
+        actor.Activity=morning?"Едет в кампус на автомобиле":"Уезжает с парковки";
         return true;
     }
 }

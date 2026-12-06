@@ -244,7 +244,7 @@ public sealed partial class CampusFloors
             bool strolling=walk.actor.gameObject.activeSelf && walk.actor.gameObject.layer==8;
             if(world.FacultyParking.SampleFaculty(walk.actor,world.Cam,out bool parkedWalker)){
                 bool visible=parkedWalker && !IsInside;
-                if(visible){
+                if(visible && !CampusEntranceFlow.Controls(walk.actor)){
                     var destination=walk.actor.transform.position;
                     if(strolling)walk.actor.transform.position=CampusPedestrians.Advance(walk.actor,prior,destination,
                         CampusCommute.EntranceSpeed(prior)*Mathf.Min(.12f,Time.deltaTime),CampusPedestrians.OutdoorGap,destination);
