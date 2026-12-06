@@ -319,6 +319,30 @@ public sealed partial class CampusFloors
         return true;
     }
 
+    static bool ContinueBankLeg(StaffPoint from,StaffPoint corner,StaffPoint onward)
+    {
+        if(corner.building!=0 || !from.SameFloor(corner) || !corner.SameFloor(onward) ||
+            corner.feet.z>CampusSite.EastJunction.z+CampusSite.DriveHalfWidth*2f)return false;
+        var incoming=corner.feet-from.feet;
+        var outgoing=onward.feet-corner.feet;
+        if(Mathf.Abs(incoming.y)>.07f || Mathf.Abs(outgoing.y)>.07f || outgoing.sqrMagnitude<.0025f ||
+            Vector3.Dot(incoming.normalized,outgoing.normalized)<.52f)return false;
+        var shore=CampusOutdoorRoutes.Shore;
+        return CampusSite.GroundDistanceSquared(corner.feet,shore.At(shore.Nearest(corner.feet)))<
+            CampusSite.DriveHalfWidth*CampusSite.DriveHalfWidth;
+    }
+
+    static bool ReachedStaffWaypoint(Vector3 feet,StaffPoint from,StaffPoint corner,StaffPoint onward)
+    {
+        var offset=feet-corner.feet;
+        if(offset.sqrMagnitude<.0064f)return true;
+        if(Mathf.Abs(offset.y)>.08f || offset.sqrMagnitude>1.3f*1.3f || !ContinueBankLeg(from,corner,onward))return false;
+        // Bypass a waypoint along the same lane when a pedestrian made room to one side of it.
+        var along=(corner.feet-from.feet).normalized;
+        float forward=Vector3.Dot(offset,along);
+        return forward>=-.08f && (offset-along*forward).sqrMagnitude<.78f*.78f;
+    }
+
     void SampleFaculty(FacultyWalk walk,float minute)
     {
         if(CrossFacultyEntrance(walk,ref minute))return;
@@ -360,18 +384,24 @@ public sealed partial class CampusFloors
             walk.waypoint=left;
         if(visible && walkingHere){
             // Finish traversing the scheduled corner even if someone held up this walk.
-            while(walk.waypoint<left && (prior-stops[walk.waypoint+1].point.feet).sqrMagnitude<.0064f)
+            while(walk.waypoint<left && ReachedStaffWaypoint(prior,stops[walk.waypoint].point,
+                stops[walk.waypoint+1].point,stops[Mathf.Min(stops.Count-1,walk.waypoint+2)].point))
                 walk.waypoint++;
+            int segment=left;
             var segmentStart=a.point.feet;var segmentEnd=b.point.feet;
             if(walk.waypoint<left && stops[walk.waypoint+1].point.SameFloor(current)){
-                segmentStart=stops[walk.waypoint].point.feet;
-                segmentEnd=stops[walk.waypoint+1].point.feet;
+                segment=walk.waypoint;
+                segmentStart=stops[segment].point.feet;
+                segmentEnd=stops[segment+1].point.feet;
                 desired=segmentEnd;direction=segmentEnd-segmentStart;
                 if(current.building==0)actor.Activity=stops[walk.waypoint].activity;
             }
             float pace=current.building==0?CampusCommute.EntranceSpeed(prior):Mathf.Abs(direction.y)>.07f?1.12f:2.9f;
             float step=pace*Mathf.Min(.12f,Time.deltaTime);
-            Vector3 next=CampusPedestrians.Advance(actor,prior,desired,step,gap,segmentEnd);
+            var lookAhead=segmentEnd;
+            if(segment+2<stops.Count && ContinueBankLeg(stops[segment].point,stops[segment+1].point,stops[segment+2].point))
+                lookAhead=Vector3.MoveTowards(segmentEnd,stops[segment+2].point.feet,.95f);
+            Vector3 next=CampusPedestrians.Advance(actor,prior,desired,step,gap,lookAhead);
             if(current.building!=0 && (next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f &&
                 CampusPedestrians.Sidestep(actor,prior,segmentStart,segmentEnd,step,out var side))next=side;
             desired=next;direction=next-prior;
