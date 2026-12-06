@@ -231,7 +231,9 @@ internal static class CampusPedestrians
                 if(!InLobbyAisle(lobby,start+side*(limit*sign)))continue;
             }
             if(limit<=.004f || Clearance(actor,start,side*sign,limit,IndoorGap)<limit-.001f)continue;
-            next=start+side*(limit*sign);
+            var candidate=start+side*(limit*sign);
+            if(!CampusInteriorNavigation.ClearMovement(actor,start,candidate))continue;
+            next=candidate;
             return true;
         }
         return false;
