@@ -77,11 +77,17 @@ internal static class CampusLakeside
         var path=new CampusFootpath(route);
         float lane=CampusPathTraffic.WalkerLane(!returning,slot);
         var result=(Vector3[])route.Clone();
+        var foot=path.Nearest(CampusSite.EntryFoot);
+        var junction=path.Nearest(CampusSite.ForecourtTurn);
         float metres=0;
-        for(int i=1;i<route.Length-1;i++){
-            metres+=Vector3.Distance(route[i-1],route[i]);
-            float fromStairs=Mathf.Clamp01((metres-3.1f)/2f);
-            result[i]=path.At(metres,lane*fromStairs*path.LaneTaper(metres));
+        for(int i=0;i<route.Length-1;i++){
+            if(i>0)metres+=Vector3.Distance(route[i-1],route[i]);
+            // Carry the stair lane around the bend until both directions reach the wider forecourt.
+            float atFoot=Mathf.SmoothStep(0,1,Mathf.InverseLerp(foot,foot+1.6f,metres));
+            float onRoad=Mathf.SmoothStep(0,1,Mathf.InverseLerp(junction,junction+3.1f,metres));
+            float forecourtLane=returning?CampusEntranceFlow.Lane:-CampusEntranceFlow.Lane;
+            var onPath=path.At(metres,Mathf.Lerp(forecourtLane,lane*path.LaneTaper(metres),onRoad));
+            result[i]=Vector3.Lerp(CampusEntranceFlow.LanePoint(route[i],returning),onPath,atFoot);
         }
         return result;
     }
