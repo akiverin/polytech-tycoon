@@ -5,6 +5,14 @@ public sealed partial class CampusFloors
     int cardScreenWidth, cardScreenHeight;
     float cardScale;
 
+    internal bool ViewingDiningCard => chosen?.Key=="1-3-service" && menu==Flyout.None && !RankingVisible;
+    internal void VisitDiningCard()
+    {
+        if (plan?.building!=1 || plan.level!=3) Enter(1);
+        var room=System.Array.Find(plan.rooms,c=>c.Key=="1-3-service");
+        if (room!=null) Select(room);
+    }
+
     internal bool ShowingFirstClassroom => chosen?.Key==AcademicState.FirstRoom && menu==Flyout.None && !RankingVisible;
     bool ClassroomSideDock=>Width>=570 && (Width/Height>1.12f || Height<530);
     bool CompactClassroomCard=>ClassroomSideDock && Height<440;

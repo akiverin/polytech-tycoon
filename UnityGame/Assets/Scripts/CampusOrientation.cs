@@ -1,6 +1,7 @@
 using UnityEngine;
 
-internal enum OrientationStep { Off, Campus, Classroom, Grant, Growth, Day }
+// Values 0–5 are stored in the original five-lesson saves.
+internal enum OrientationStep { Off, Campus, Classroom, Grant, Growth, Day, Ledger, Skills, Investment, Faculty, Services, Save }
 
 internal sealed partial class AcademicState
 {
@@ -36,7 +37,7 @@ internal sealed partial class CampusSession
             state.orientation = OrientationStep.Grant;
         if (state.orientation == OrientationStep.Grant && state.GoalPaid("room-1301"))
             state.orientation = OrientationStep.Growth;
-        if (state.orientation < OrientationStep.Off || state.orientation > OrientationStep.Day)
+        if (state.orientation < OrientationStep.Off || state.orientation > OrientationStep.Save)
             state.orientation = OrientationStep.Off;
         if (state.orientation == OrientationStep.Classroom || state.orientation == OrientationStep.Grant)
             floors.Enter(1);
@@ -71,6 +72,20 @@ internal sealed partial class CampusSession
             else if (!guideTasks.Showing) SetOrientation(OrientationStep.Grant);
             else return false;
         }
+        else if (state.orientation == OrientationStep.Skills)
+        {
+            if (FirstStudyBranch().HasValue)
+            {
+                floors.CloseStudyDesk();
+                SetOrientation(OrientationStep.Investment);
+            }
+            else if (!floors.ViewingSkills) SetOrientation(OrientationStep.Skills);
+            else return false;
+        }
+        else if (state.orientation == OrientationStep.Ledger && !floors.ViewingFinances) SetOrientation(OrientationStep.Skills);
+        else if (state.orientation == OrientationStep.Investment && !InvestmentOpen) SetOrientation(OrientationStep.Faculty);
+        else if (state.orientation == OrientationStep.Faculty && !floors.ManagementVisible) SetOrientation(OrientationStep.Services);
+        else if (state.orientation == OrientationStep.Services && !CampusServices.Blocked) SetOrientation(OrientationStep.Day);
         else return false;
         return true;
     }
@@ -89,31 +104,59 @@ internal sealed partial class CampusSession
         CampusUI.Fill(new Rect(button.x-2,button.y-2,button.width+4,button.height+4),rim,4);
     }
 
+    CampusSkill? FirstStudyBranch()
+    {
+        foreach (var node in CampusSkillTree.Nodes)
+            if (!node.Prerequisite.HasValue && floors.GameState.HasSkill(node.Id)) return node.Id;
+        return null;
+    }
+
+    bool InvestmentOpen => floors.ViewingDiningCard || CampusProjects.Blocked || CampusTransitPanel.Blocked;
+
+    void InspectInvestment()
+    {
+        var branch=FirstStudyBranch();
+        if (branch==CampusSkill.Canteen) floors.VisitDiningCard();
+        else
+        {
+            floors.Exit();
+            if (branch==CampusSkill.Transit) CampusTransitPanel.Open();
+            else GetComponent<CampusProjects>().Open(CampusVenue.Park);
+        }
+    }
+
     void AdvanceOrientation()
     {
+        if (changedFrame == Time.frameCount) return;
         CampusSound.Play("tap");
-        switch (floors.GameState.orientation)
+        var step=floors.GameState.orientation;
+        switch (step)
         {
             case OrientationStep.Campus:
-                floors.Enter(1);
-                SetOrientation(OrientationStep.Classroom);
-                break;
-            case OrientationStep.Classroom:
-            case OrientationStep.Grant:
-                practicing = true;
-                changedFrame = Time.frameCount;
-                if (floors.GameState.orientation == OrientationStep.Classroom && !floors.ShowingFirstClassroom)
-                    floors.Enter(1);
-                if (floors.GameState.orientation == OrientationStep.Grant) guideTasks.ShowTeachingGoals();
-                clock.SetRunning(Running);
-                break;
-            case OrientationStep.Growth:
-                SetOrientation(OrientationStep.Day);
-                break;
-            case OrientationStep.Day:
-                SetOrientation(OrientationStep.Off);
-                break;
+                floors.Enter(1); SetOrientation(OrientationStep.Classroom); return;
+            case OrientationStep.Growth: SetOrientation(OrientationStep.Ledger); return;
+            case OrientationStep.Day: SetOrientation(OrientationStep.Save); return;
+            case OrientationStep.Save: SetOrientation(OrientationStep.Off); return;
         }
+
+        // Release input before opening the same panels used in ordinary play.
+        practicing=true;
+        clock.SetRunning(Running);
+        switch (step)
+        {
+            case OrientationStep.Classroom:
+                if (!floors.ShowingFirstClassroom) floors.Enter(1);
+                break;
+            case OrientationStep.Grant: guideTasks.ShowTeachingGoals(); break;
+            case OrientationStep.Ledger: floors.OpenFinances(); break;
+            case OrientationStep.Skills:
+                if (FirstStudyBranch().HasValue) { SetOrientation(OrientationStep.Investment); return; }
+                floors.OpenSkills(); break;
+            case OrientationStep.Investment: InspectInvestment(); break;
+            case OrientationStep.Faculty: floors.OpenStaff(); break;
+            case OrientationStep.Services: CampusServices.Show(); break;
+        }
+        changedFrame=Time.frameCount;
     }
 
     void DrawNewGameChoice(float width, float height)
@@ -134,7 +177,7 @@ internal sealed partial class CampusSession
             else if (free.Contains(pointer)) chooseGuided=false;
         }
         if (StartOption(guided, CampusIcon.Guide, "С обучением",
-            "Освоить кампус и получить первый грант", chooseGuided)) ChooseNewGame(true);
+            "Первый грант, свой навык и проект", chooseGuided)) ChooseNewGame(true);
         if (StartOption(free, CampusIcon.College, "Без обучения",
             "Сразу приступить к управлению", !chooseGuided)) ChooseNewGame(false);
         if (MenuButton(new Rect(14, 215, 95, 34), "‹ Назад", Secondary, CampusPalette.Paper, 14)) Back();
@@ -154,23 +197,41 @@ internal sealed partial class CampusSession
         return hit;
     }
 
-    static readonly (CampusIcon icon, string heading, string instruction, string detail, string action)[] Lessons =
+    static readonly (OrientationStep step, CampusIcon icon, string heading, string instruction, string detail, string action)[] Lessons =
     {
-        (CampusIcon.College, "Первый день ректора",
-            "Ваша первая цель — открыть аудиторию и провести пару. Начнём в корпусе I у пруда.",
-            "Нажимайте на корпус, чтобы войти. Карту можно перетаскивать и приближать.", "Войти в корпус I"),
-        (CampusIcon.Room, "Откройте аудиторию 1301",
-            "На третьем этаже уже выбрана нужная комната. В её карточке нажмите «Открыть» — рядом указана цена.",
-            "Первый преподаватель займёт аудиторию автоматически. Деньги за обучение поступят после пары.", "К карточке аудитории"),
-        (CampusIcon.Tasks, "Заберите первый грант",
-            "Аудитория открыта. В задачах ректората найдите «Первая аудитория» и нажмите «Взять». Грант сразу поступит на счёт.",
-            "Кнопка «Задачи» находится слева вверху. Число со знаком плюс показывает доступные награды.", "К задачам"),
-        (CampusIcon.Desks, "Куда вложить выручку",
-            "Увеличьте число мест в 1301, чтобы больше студентов приносили доход. Следующая аудитория даст место второй группе.",
-            "Баланс открывает бухгалтерию. В «Ректорате» работают с преподавателями, в «Службах» нанимают персонал, а в «Проектах» развивают кампус.", "Дальше"),
-        (CampusIcon.Calendar, "Ваш учебный день",
-            "Кнопка рядом с часами меняет скорость. Режим ×3 откроется на уровне 5, ×4 — на уровне 10.",
-            "Нажмите паузу, чтобы сохранить игру в именованный слот. Загрузить его можно в паузе или главном меню. Подробные правила есть в «Справочнике».", "Управлять кампусом")
+        (OrientationStep.Campus, CampusIcon.College, "Первый день ректора",
+            "У пруда стоит корпус I. Там начнёт учиться ваша первая группа. Откроем аудиторию, получим грант и выберем, что появится в кампусе следующим.",
+            "Во время подсказок часы стоят. Карту можно перетаскивать и приближать.", "Войти в корпус I"),
+        (OrientationStep.Classroom, CampusIcon.Room, "Откройте аудиторию 1301",
+            "На третьем этаже уже выбрана комната 1301. В её карточке нажмите «Открыть». Цена указана на кнопке.",
+            "Вместе с первой аудиторией появится группа и преподаватель.", "К карточке аудитории"),
+        (OrientationStep.Grant, CampusIcon.Tasks, "Заберите первый грант",
+            "Аудитория открыта. Найдите задачу «Первая аудитория» и нажмите «Взять». Грант сразу поступит на счёт.",
+            "Кнопка «Задачи» находится слева вверху. Плюс показывает, что награду уже можно забрать.", "К задачам"),
+        (OrientationStep.Growth, CampusIcon.Desks, "Первая выручка",
+            "Группа принесёт выручку, когда закончится пара. Добавляйте места в аудитории, если желающих больше, чем парт.",
+            "Ещё одна аудитория позволит учиться второй группе. А за открытие комнат и другие достижения можно получать гранты.", "Дальше"),
+        (OrientationStep.Ledger, CampusIcon.Wallet, "Прочитайте ведомость",
+            "Откройте бухгалтерию. Сравните оплату занятий и гранты с расходами на оснащение. Строка «Остаток бюджета» покажет, сколько осталось на следующий проект.",
+            "Внизу указан день выплаты окладов. Закройте ведомость крестиком, когда будете готовы.", "Открыть ведомость"),
+        (OrientationStep.Skills, CampusIcon.Star, "Ваш первый навык",
+            "У ректора уже есть очко. Выберите столовую, остановки или парк в верхнем ряду дерева и нажмите «Изучить». Ваш выбор определит следующий шаг экскурсии.",
+            "Новый уровень приносит рубли и очко навыков. На уровнях 5 и 10 дают по два очка.", "К дереву навыков"),
+        (OrientationStep.Investment, CampusIcon.Projects, "От навыка к проекту",
+            "Навык даёт право открыть объект. В карточке самого объекта указаны цена и условия. Осмотрите её и решите, тратить ли деньги сейчас.",
+            "Для продолжения достаточно закрыть карточку. Остальные направления можно изучить позже.", "Осмотреть объект"),
+        (OrientationStep.Faculty, CampusIcon.Staff, "Познакомьтесь с командой",
+            "В Ректорате найдите первого преподавателя. Его карточка покажет назначение и условия развития. Новым группам тоже понадобятся преподаватели.",
+            "Осмотрите состав и закройте окно крестиком. Нанимать кого-либо сейчас необязательно.", "В Ректорат"),
+        (OrientationStep.Services, CampusIcon.Broom, "Кто следит за кампусом",
+            "В «Службах» есть уборка, охрана и медпункт. Сравните стоимость найма и оклад, прежде чем брать сотрудника в штат.",
+            "Если студент недоволен, нажмите на него и посмотрите причину. Вернуться к обучению можно крестиком в окне служб.", "Открыть службы"),
+        (OrientationStep.Day, CampusIcon.Calendar, "Ритм учебного дня",
+            "Кнопка рядом с часами меняет скорость. Ускорьте спокойный отрезок, затем вернитесь к ×1, чтобы проследить за группой на перемене.",
+            "Режим ×3 доступен с уровня 5, ×4 — с уровня 10. При переходе в другую вкладку игра и радио встанут на паузу.", "Дальше"),
+        (OrientationStep.Save, CampusIcon.Guide, "Сохраните свой кампус",
+            "В паузе нажмите «Сохранить игру», выберите слот и дайте ему название. Так можно сравнить развитие разных веток с одной исходной точки.",
+            "Загрузить любой слот можно из паузы и главного меню. Правила всегда доступны в справочнике.", "Управлять кампусом")
     };
 
     float CopyHeight(string value, float width, int size, Color ink)
@@ -184,8 +245,11 @@ internal sealed partial class CampusSession
 
     void DrawOrientation(float width, float height)
     {
-        int page = (int)floors.GameState.orientation - 1;
+        int page = System.Array.FindIndex(Lessons, entry => entry.step == floors.GameState.orientation);
+        if (page < 0) return;
         var lesson = Lessons[page];
+        if (lesson.step == OrientationStep.Investment)
+            lesson.heading = FirstStudyBranch() switch { CampusSkill.Canteen => "Ваша столовая", CampusSkill.Transit => "Ваши остановки", _ => "Ваш парк" };
         float w = Mathf.Min(402, width-20);
         float bodyWidth = w-40;
         float mainHeight = CopyHeight(lesson.instruction, bodyWidth, 16, CampusPalette.Navy);

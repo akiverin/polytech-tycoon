@@ -381,7 +381,7 @@ internal sealed class CampusProjects : MonoBehaviour
         return true;
     }
 
-    void Open(CampusVenue venue)
+    internal void Open(CampusVenue venue)
     {
         open=true;Select(venue);CampusSound.Play("tap");
     }

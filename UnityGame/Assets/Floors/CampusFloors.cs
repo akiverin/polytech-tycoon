@@ -316,7 +316,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     public int UniversityLevel => State.Level;
     public int UniversityRank => State.Rank;
     public long Treasury => State.money;
-    enum DeskTab { Closed, Guide, Staff, League, Finance }
+    enum DeskTab { Closed, Guide, Staff, League, Finance, Skills }
     DeskTab desk;
     Vector2 guideScroll;
     int staffPage, roomTarget, orderRecipe, guidePage;
@@ -441,6 +441,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     void DrawDesk()
     {
+        if(desk==DeskTab.Skills){DrawSkillTree();return;}
         CampusPalette.ModalBackground(Width,Height);
         float contentHeight=desk==DeskTab.Guide?GuideHeight(Mathf.Min(470,Width-16)-36):desk==DeskTab.Staff?FacultyDeskHeight:desk==DeskTab.Finance?FinanceContentHeight:LeaguePanelHeight;
         float w=Mathf.Min(470,Width-16),h=Mathf.Min(desk==DeskTab.Finance?644:contentHeight+136,Height-16);
@@ -491,6 +492,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             ("Куда уходят студенты","Пары длятся 90 минут. Большой обед идёт с 13:50 до 14:30. Группы заканчивают день после четырёх, пяти или шести пар."),
             ("Когда открываются кафедры","После открытия восьми аудиторий ищите преподавателей по этажам в Ректорате. Можно улучшать кафедру и её преподавателей.")},
         new[]{("Когда приходят деньги","Учебную выручку начисляют после завершения пары. Доходы от контрактов, проектов и расходы по статьям видны в Бухгалтерии."),
+            ("Что даёт уровень","При повышении университет получает премию в рублях и очко навыков. На пятом и десятом уровнях дают по два очка. Откройте «Навыки», выберите узел и нажмите «Изучить»."),
             ("Как назначить стипендию","Откройте «Бухгалтерия → Стипендии», выберите план и оставьте в бюджете сумму из ведомости. Один расчётный месяц длится три игровых дня."),
             ("Как работает возврат","В конце двенадцатого расчётного месяца государство возмещает выплаченные стипендии. История ведомостей показывает, какие месяцы оплачены.")},
         new[]{("К кому обратиться","На карте откройте «Службы». Там можно нанять уборщиков, охранников и фельдшера. Кнопка в карточке сотрудника покажет его на карте."),
@@ -558,13 +560,13 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(ShowPassage && Button(PassageControl(),plan.building==1?"Переход в корпус II":"Переход в корпус I")){
             CampusSound.Play("tap");SetFloor(3-plan.building,3);return;
         }
-        float width=Mathf.Min(440,Width-12);
+        float width=Mathf.Min(490,Width-12);
         var bar=new Rect((Width-width)/2,Height-47,width,43);
         Plate(bar,CampusPalette.Navy,8);
-        float bw=bar.width/4;
-        string[] labels={"На улицу","Комнаты","Этажи · "+plan.level,"Ректорат"};
-        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff};
-        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint};
+        float bw=bar.width/5;
+        string[] labels={"На улицу","Комнаты","Этажи · "+plan.level,"Ректорат","Навыки"};
+        CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff,CampusIcon.Star};
+        Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint,CampusPalette.Sun};
         for(int i=0;i<labels.Length;i++){
             Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
@@ -573,6 +575,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
             if(i==3){OpenStaff();return;}
+            if(i==4){OpenSkills();return;}
             Toggle(i==1?Flyout.Rooms:Flyout.Floors);
         }
     }
