@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101923">
+<title>Новые лица Политеха · Polytech Tycoon</title>
+<style>
+:root{color-scheme:dark;--base:#101923;--panel:#172430;--line:#364855;--ink:#f8edda;--soft:#bfccd0;--gold:#ffcc80;--sand:#d8a467;--mint:#a9d8bd;--scale:3}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:500 15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:radial-gradient(ellipse at 74% 0,#223444,transparent 58rem),var(--base);min-width:280px}
+button,select{font:inherit}
+button,select,input{accent-color:#ffc877}
+button,select{min-height:40px;padding:.47rem .85rem;color:var(--ink);border:1px solid var(--line);border-radius:8px;background:#1a2935;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:#b69168;background:#223541}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #ffd58a;outline-offset:3px}
+button[aria-pressed=true]{color:#ffe0a6;border-color:#ce9b5b;background:#46382c}
+button:disabled{opacity:.52;cursor:default}
+[hidden]{display:none!important}
+.wrap{width:min(1360px,100% - clamp(28px,6vw,112px));margin-inline:auto}
+.site-head{display:flex;align-items:center;gap:12px;padding:22px 0 16px;font-weight:780;letter-spacing:.025em}
+.brand{width:24px;height:24px;position:relative;background:#d5965c;clip-path:polygon(0 28%,35% 12%,35% 0,100% 0,100% 84%,67% 84%,67% 100%,0 100%)}
+.brand::after{position:absolute;content:"";inset:5px 5px 4px 5px;background:repeating-linear-gradient(0deg,#704b42 0 2px,transparent 2px 4px);clip-path:polygon(0 18%,47% 18%,47% 0,100% 0,100% 100%,0 100%)}
+.hero{min-height:310px;display:grid;grid-template-columns:1fr minmax(420px,1fr);margin:0 0 22px;position:relative;overflow:hidden;border:1px solid #54615d;border-top-color:#bd9869;border-radius:20px;background:#1a2a35;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,transparent 0 45px,#e6bb7c0c 46px 47px),linear-gradient(112deg,#24404b 0,#1a2936 43%,#4a4134 100%)}
+.intro{align-self:center;padding:clamp(26px,4.2vw,64px);position:relative;z-index:1}
+.intro h1{font-size:clamp(42px,5.45vw,80px);line-height:.98;font-weight:880;letter-spacing:-.063em;margin:0 0 21px;text-wrap:balance;color:#ffefcd}
+.intro h1 span{display:block;color:var(--gold);text-shadow:0 2px #774e3b,0 4px #402d2f}
+.intro p{max-width:392px;margin:0;color:#d4dedc;font-size:clamp(14px,1.3vw,17px)}
+.hero-art{align-self:stretch;display:flex;align-items:end;justify-content:center;position:relative;min-height:255px;overflow:hidden;padding-bottom:21px}
+.hero-art::before{content:"";position:absolute;inset:12% 9% 0;background:radial-gradient(ellipse,#c29f6a63,transparent 70%);z-index:-1}
+.hero-art::after{content:"";position:absolute;bottom:22px;left:8%;right:7%;height:13%;border-top:1px solid #d5ab776e;background:linear-gradient(0deg,#1d282e97,transparent);z-index:-1;transform:skewX(-19deg)}
+.hero-person{width:29%;position:relative;align-self:end;margin-inline:-3px;display:grid;justify-items:center;z-index:0}
+.hero-person:nth-child(2){z-index:1;margin-inline:-12px}
+.hero-person:nth-child(3){transform:translateY(-3px)}
+.hero-person::after{content:"";position:absolute;z-index:-1;bottom:0;left:13%;right:5%;height:9px;background:#10181df1;box-shadow:0 0 15px #10181d;transform:skewX(-23deg)}
+.hero-person canvas{display:block;width:min(150px,110%);height:auto;image-rendering:pixelated;filter:drop-shadow(3px 4px 0 #1a2327);margin-bottom:1px}
+.hero-person:nth-child(2) canvas{width:min(176px,123%)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px;padding:10px;border:1px solid #364a54;background:#162430ed;border-radius:12px}
+.filters,.previews,.file-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.filters{margin-right:auto}
+.filters button,.previews button,.previews select,.file-actions button{white-space:nowrap;font-size:13px;font-weight:680}
+.previews{padding-inline:6px}
+.previews label{font-size:12px;font-weight:640;color:var(--soft)}
+.previews select{padding-inline:7px}
+.summary{display:flex;align-items:center;justify-content:space-between;min-height:25px;margin:0 0 13px;color:var(--soft);font-size:13px}
+#selected-count{color:#f3c88a;font-weight:750;white-space:nowrap}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:15px}
+.card{min-width:0;display:flex;flex-direction:column;position:relative;background:#1b2a36;border:1px solid #42535d;border-radius:13px;overflow:hidden;box-shadow:0 5px 18px #09111d47}
+.card[data-picked=true]{border-color:#d6a56c;box-shadow:0 0 0 1px #d6a56c,0 5px 18px #09111d47}
+.sprite-zone{width:100%;height:max(158px,calc(52px * var(--scale) + 10px));display:grid;align-items:end;justify-items:center;isolation:isolate;position:relative;background:#243342;background:radial-gradient(ellipse at 48% 89%,color-mix(in srgb,var(--accent),#75806f 44%),transparent 59%), linear-gradient(122deg,color-mix(in srgb,var(--accent),#1a2734 56%),#1d2c38)}
+.sprite-zone::before{content:"";position:absolute;z-index:-1;inset:0;background:repeating-linear-gradient(0deg,transparent 0 15px,#adc0b416 16px 17px),repeating-linear-gradient(90deg,transparent 0 15px,#adc0b419 16px 17px);mask-image:linear-gradient(transparent 8%,black 72%,transparent 99%)}
+.sprite-zone::after{content:"";position:absolute;z-index:-1;bottom:9px;left:23%;right:23%;height:4px;background:#172630b8;transform:skewX(-25deg);box-shadow:0 0 10px #172630}
+.sprite-zone canvas{display:block;width:calc(36px * var(--scale));height:calc(52px * var(--scale));image-rendering:pixelated;margin-bottom:8px;filter:drop-shadow(2px 2px 0 #1d242850)}
+.figure-measure{position:absolute;right:9px;bottom:10px;color:#eef3eb;font:650 10px/1.15 ui-monospace,Menlo,monospace;text-shadow:0 1px #1a293c}
+.card-body{flex:1;display:flex;flex-direction:column;min-height:169px;padding:12px 12px 11px}
+.card h2{margin:0;font:790 16px/1.19 system-ui,-apple-system,sans-serif;letter-spacing:-.021em;overflow-wrap:anywhere}
+.role{margin:5px 0 0;color:#e8c085;font-size:11.5px;font-weight:690}
+.note{margin:8px 0 12px;flex:1;color:#c6d1d1;font-size:12px;line-height:1.4}
+.pick{display:flex;align-items:center;gap:7px;min-height:33px;padding:4px 7px;border:1px solid #43515a;border-radius:6px;color:#f5ebd6;font-size:12px;font-weight:690;cursor:pointer}
+.pick:hover{background:#32404a;border-color:#af8c61}
+.pick input{width:16px;height:16px;margin:0;flex:none}
+.card[data-picked=true] .pick{background:#4b3b2e;border-color:#996f48}
+.footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 0 25px;margin-top:16px;border-top:1px solid #3c4b50;color:var(--soft);font-size:13px}
+.action-primary{background:var(--gold);border-color:#ddaa68;color:#31271f;font-weight:760}
+.action-primary:hover:not(:disabled){background:#ffe0a5;border-color:#ffe0a5}
+#empty{min-height:140px;padding:30px;border:1px dashed #465a5f;border-radius:11px;color:var(--soft);display:grid;place-items:center;text-align:center}
+#status{color:var(--mint);margin:0}
+@media(max-width:1210px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:990px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{grid-template-columns:1.15fr 1fr}.hero-art{min-height:205px}.toolbar{justify-content:flex-start}.previews{padding:0}}
+@media(max-width:700px){.hero{grid-template-columns:1fr;min-height:0}.hero .intro{padding-bottom:0}.hero-art{max-height:160px;min-height:155px;padding-bottom:10px}.hero-person canvas{width:min(98px,95%)}.hero-person:nth-child(2) canvas{width:min(108px,103%)}.hero-art::after{bottom:11px}.intro h1 span{display:inline}.toolbar{gap:9px}.previews label{font-size:11px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card-body{min-height:160px}.site-head{padding-block:15px 12px}.summary{gap:8px}}
+@media(max-width:380px){.wrap{width:calc(100% - 24px)}.card-body{padding:9px 7px}.intro{padding-inline:18px}.intro h1{font-size:36px}.filters button,.previews button,.previews select{padding-inline:6px}.sprite-zone canvas{max-width:100%;object-fit:contain}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="site-head"><span class="brand" aria-hidden="true"></span>Polytech Tycoon</div>
+  <header class="hero">
+    <div class="intro"><h1>Новые лица <span>Политеха</span></h1><p>20 студентов и преподавателей для кампуса. Сравните их в движении и отметьте тех, кого хотите видеть в игре.</p></div>
+    <div id="hero-art" class="hero-art" aria-hidden="true"></div>
+  </header>
+  <div class="toolbar" aria-label="Управление каталогом">
+    <div class="filters" aria-label="Кого показать">
+      <button type="button" data-filter="all" aria-pressed="true">Все</button>
+      <button type="button" data-filter="student" aria-pressed="false">Студенты</button>
+      <button type="button" data-filter="faculty" aria-pressed="false">Преподаватели</button>
+      <button type="button" data-filter="selected" aria-pressed="false">Выбранные</button>
+    </div>
+    <div class="previews">
+      <button type="button" id="walk" aria-pressed="false">Походка</button>
+      <label for="direction">Ракурс</label><select id="direction"><option value="0">Три четверти</option><option value="1">Слева</option><option value="2">Со спины</option><option value="3">Справа</option></select>
+      <label for="scale">Масштаб</label><select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option></select>
+    </div>
+    <div class="file-actions"><button type="button" id="restore">Открыть JSON</button><button type="button" id="download" class="action-primary" disabled>Скачать выбор</button></div>
+    <input id="file" type="file" accept=".json,application/json" hidden>
+  </div>
+  <div class="summary"><span id="shown">Показано 20 персонажей</span><strong id="selected-count" aria-live="polite">Выбрано 0 из 20</strong></div>
+  <div id="gallery" class="grid"></div>
+  <p id="empty" hidden>Здесь появятся персонажи, которых вы отметите.</p>
+  <noscript><p>Включите JavaScript в браузере, чтобы посмотреть спрайты и сохранить выбор.</p></noscript>
+  <footer class="footer"><p id="status" role="status">Выбор сохраняется в этом браузере. Чтобы передать его, скачайте JSON.</p></footer>
+</main>
+<script>
+'use strict';
+const people = __CATALOG__;
+const namespace = 'campus-faces-02';
+const storageKey = 'polytech.tycoon.avatar-selection.campus-faces-02';
+const schema = 'polytech-avatar-selection-v2';
+const byId = new Map(people.map(person => [person.id, person]));
+const selected = new Set();
+const cards = new Map();
+const canvases = [];
+const get = id => document.getElementById(id);
+const filterButtons = [...document.querySelectorAll('[data-filter]')];
+let filter = 'all';
+let animated = false;
+let direction = 0;
+let frame = 0;
+let timer;
+
+function preview(person, hero = false) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 36;
+  canvas.height = 52;
+  canvas.setAttribute('role','img');
+  if (!hero) canvas.setAttribute('aria-label',`Спрайт персонажа ${person.name}`);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const sheet = new Image();
+  const view = {canvas, ctx, sheet, hero};
+  sheet.onload = () => draw(view);
+  sheet.src = person.image;
+  canvases.push(view);
+  return canvas;
+}
+
+function draw({canvas,ctx,sheet,hero}) {
+  if (!sheet.complete || !sheet.naturalWidth || canvas.closest('[hidden]')) return;
+  const row = hero ? 4 : direction + (animated ? 0 : 4);
+  ctx.clearRect(0,0,36,52);
+  ctx.drawImage(sheet,(animated && !hero ? frame : 0)*36,row*52,36,52,0,0,36,52);
+}
+
+function paint() { canvases.forEach(draw); }
+
+function element(tag, className, value) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (value) node.textContent = value;
+  return node;
+}
+
+const hero = get('hero-art');
+for (const index of [2,18,16]) {
+  const figure = element('div','hero-person');
+  figure.append(preview(people[index],true));
+  hero.append(figure);
+}
+
+for (const person of people) {
+  const card = element('article','card');
+  card.style.setProperty('--accent',person.accent);
+  const art = element('div','sprite-zone');
+  art.append(preview(person),element('span','figure-measure',`${person.height} см`));
+  const body = element('div','card-body');
+  const title = element('h2','',person.name);
+  const details = element('p','role',`${person.role} · ${person.age} ${years(person.age)}`);
+  const box = document.createElement('input');
+  box.type = 'checkbox';
+  box.setAttribute('aria-label',`Выбрать: ${person.name}`);
+  const label = element('label','pick');
+  const caption = element('span','', 'Выбрать');
+  label.append(box,caption);
+  box.addEventListener('change',() => {
+    if (box.checked) selected.add(person.id);
+    else selected.delete(person.id);
+    remember();
+    refresh();
+    if (filter === 'selected' && !box.checked) document.querySelector('[data-filter="selected"]').focus();
+  });
+  body.append(title,details,element('p','note',person.note),label);
+  card.append(art,body);
+  get('gallery').append(card);
+  cards.set(person.id,{card,box,caption});
+}
+
+function years(age) {
+  if (age % 100 >= 11 && age % 100 <= 14) return 'лет';
+  const digit = age % 10;
+  return digit === 1 ? 'год' : digit > 1 && digit < 5 ? 'года' : 'лет';
+}
+
+function refresh() {
+  let shown = 0;
+  for (const person of people) {
+    const {card,box,caption} = cards.get(person.id);
+    const picked = selected.has(person.id);
+    card.dataset.picked = String(picked);
+    card.hidden = filter !== 'all' && filter !== person.group && !(filter === 'selected' && picked);
+    box.checked = picked;
+    caption.textContent = picked ? 'Выбран' : 'Выбрать';
+    if (!card.hidden) shown++;
+  }
+  get('shown').textContent = `Показано ${shown} из ${people.length}`;
+  get('selected-count').textContent = `Выбрано ${selected.size} из ${people.length}`;
+  get('empty').hidden = shown !== 0;
+  get('download').disabled = selected.size === 0;
+  paint();
+}
+
+function snapshot() {
+  return {
+    schema, project:'polytech-tycoon', catalog:namespace,
+    selected:people.filter(person => selected.has(person.id)).map(({id,name,group,role}) => ({id,name,group,role}))
+  };
+}
+
+function applySelection(data) {
+  if (data?.schema !== schema || data.catalog !== namespace || !Array.isArray(data.selected)) throw new Error('catalog mismatch');
+  const ids = data.selected.map(person => person?.id);
+  if (ids.some(id => !byId.has(id))) throw new Error('unknown person');
+  selected.clear();
+  ids.forEach(id => selected.add(id));
+}
+
+function remember() {
+  try { localStorage.setItem(storageKey,JSON.stringify(snapshot())); }
+  catch { get('status').textContent = 'Хранение в браузере недоступно. Скачайте JSON, чтобы сохранить выбор.'; }
+}
+
+for (const button of filterButtons) {
+  button.addEventListener('click',() => {
+    filter = button.dataset.filter;
+    filterButtons.forEach(item => item.setAttribute('aria-pressed',String(item === button)));
+    refresh();
+  });
+}
+
+function syncMotion() {
+  clearInterval(timer);
+  if (animated && !document.hidden) timer = setInterval(() => { frame = (frame+1)%4; paint(); },140);
+}
+
+get('walk').addEventListener('click',event => {
+  animated = !animated;
+  frame = 0;
+  event.currentTarget.setAttribute('aria-pressed',String(animated));
+  syncMotion();
+  paint();
+});
+document.addEventListener('visibilitychange',syncMotion);
+get('direction').addEventListener('change',event => { direction = Number(event.target.value); paint(); });
+get('scale').addEventListener('change',event => { document.documentElement.style.setProperty('--scale', event.target.value); });
+
+get('download').addEventListener('click',() => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(snapshot(),null,2)+'\n'],{type:'application/json'}));
+  link.download = 'polytech-avatar-selection-02.json';
+  link.click();
+  const url = link.href;
+  setTimeout(() => URL.revokeObjectURL(url),2000);
+  get('status').textContent = 'JSON скачан. Его можно передать в чат или открыть здесь, чтобы восстановить выбор.';
+});
+get('restore').addEventListener('click',() => get('file').click());
+get('file').addEventListener('change',async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    applySelection(JSON.parse(await file.text()));
+    get('status').textContent = 'Выбор из файла восстановлен.';
+    remember();
+    refresh();
+  } catch {
+    get('status').textContent = 'Нужен JSON, скачанный из этого каталога. Текущий выбор сохранён.';
+  } finally { event.target.value = ''; }
+});
+
+try {
+  const saved = localStorage.getItem(storageKey);
+  if (saved) applySelection(JSON.parse(saved));
+} catch { /* The catalog also works without browser storage. */ }
+refresh();
+</script>
+</body>
+</html>
