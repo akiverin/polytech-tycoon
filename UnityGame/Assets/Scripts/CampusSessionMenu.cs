@@ -195,6 +195,10 @@ internal sealed partial class CampusSession
         var feedback = new Rect(15, 312, inner, 25);
         if (pausedByFocus && status.Length == 0)
             CampusUI.Label(feedback, "Пауза при смене окна", 13, CampusUI.Soft, false, TextAnchor.MiddleCenter);
+        else if (floors.GameState.orientation != OrientationStep.Off && status.Length == 0)
+        {
+            if (MenuButton(feedback,"Завершить обучение",Secondary,CampusPalette.Paper,13)) { SkipOrientation(); SetPause(false); }
+        }
         else DrawStatus(feedback);
         GUI.EndGroup();
     }

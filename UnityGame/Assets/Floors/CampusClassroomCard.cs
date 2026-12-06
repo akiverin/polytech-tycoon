@@ -114,7 +114,9 @@ public sealed partial class CampusFloors
                 room.IsHall?"Новая группа и преподаватель · 16 мест":"Новая группа и преподаватель · 4 места";
             Label(new Rect(x,y,w,42),requirement,13,true,false,CampusPalette.Quiet,true);
             string action=price>=0?"Открыть · "+Price(price):floorOpen?"Условия открытия":"Перейти к этажам";
-            if(Button(new Rect(x,panel.yMax-41,w,35),action,true,!floorOpen || State.CanAfford(price))){
+            var buy=new Rect(x,panel.yMax-41,w,35);
+            if(room.Key==AcademicState.FirstRoom)CampusSession.MarkOrientationButton(buy,OrientationStep.Classroom);
+            if(Button(buy,action,true,!floorOpen || State.CanAfford(price))){
                 if(!floorOpen){Toggle(Flyout.Floors);return;}
                 if(State.Open(plan,room)){CampusSound.Play("buy");Rebuild();Select(room);}
             }

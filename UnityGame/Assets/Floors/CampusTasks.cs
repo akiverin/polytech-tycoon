@@ -363,7 +363,9 @@ internal sealed class CampusTasks : MonoBehaviour
             ready?CampusPalette.Sun:CampusPalette.Teal,2);
         string payout=state.GoalAward(goal).ToString("N0",Rubles)+" ₽";
         if(ready){
-            if(CampusUI.Button(new Rect(row.xMax-133,row.y+56,124,27),"Взять "+payout,CampusPalette.Sun,CampusPalette.Navy,12)
+            var claim=new Rect(row.xMax-133,row.y+56,124,27);
+            if(goal.Id=="room-1301")CampusSession.MarkOrientationButton(claim,OrientationStep.Grant);
+            if(CampusUI.Button(claim,"Взять "+payout,CampusPalette.Sun,CampusPalette.Navy,12)
                 && state.ClaimGoal(goal.Id)){
                 readFrame=-1;
                 CampusSound.Play("upgrade");

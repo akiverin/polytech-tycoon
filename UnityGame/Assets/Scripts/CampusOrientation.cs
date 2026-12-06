@@ -75,6 +75,20 @@ internal sealed partial class CampusSession
         return true;
     }
 
+    void SkipOrientation()
+    {
+        if (practicing && floors.GameState.orientation == OrientationStep.Grant) guideTasks.Close();
+        SetOrientation(OrientationStep.Off);
+    }
+
+    internal static void MarkOrientationButton(Rect button, OrientationStep step)
+    {
+        if (Event.current.type != EventType.Repaint || !instance || !instance.practicing ||
+            instance.floors.GameState.orientation != step) return;
+        Color rim = Color.Lerp(CampusPalette.Teal, CampusPalette.Mint, .47f+.25f*Mathf.Sin(Time.unscaledTime*3));
+        CampusUI.Fill(new Rect(button.x-2,button.y-2,button.width+4,button.height+4),rim,4);
+    }
+
     void AdvanceOrientation()
     {
         CampusSound.Play("tap");
@@ -110,9 +124,18 @@ internal sealed partial class CampusSession
         GUI.BeginGroup(new Rect((width-w)/2, (height-h)/2, w, h+6));
         Plate(new Rect(0, 0, w, h));
         CampusUI.Label(new Rect(20, 12, w-40, 35), "Новая игра", 27, CampusPalette.Paper, true);
-        if (StartOption(new Rect(14, 58, w-28, 69), CampusIcon.Guide, "С обучением",
+        var guided = new Rect(14, 58, w-28, 69);
+        var free = new Rect(14, 135, w-28, 69);
+        var pointer = Event.current.mousePosition;
+        if (pointer != previousPointer)
+        {
+            previousPointer=pointer;
+            if (guided.Contains(pointer)) chooseGuided=true;
+            else if (free.Contains(pointer)) chooseGuided=false;
+        }
+        if (StartOption(guided, CampusIcon.Guide, "С обучением",
             "Освоить кампус и получить первый грант", chooseGuided)) ChooseNewGame(true);
-        if (StartOption(new Rect(14, 135, w-28, 69), CampusIcon.College, "Без обучения",
+        if (StartOption(free, CampusIcon.College, "Без обучения",
             "Сразу приступить к управлению", !chooseGuided)) ChooseNewGame(false);
         if (MenuButton(new Rect(14, 215, 95, 34), "‹ Назад", Secondary, CampusPalette.Paper, 14)) Back();
         GUI.EndGroup();
@@ -121,7 +144,7 @@ internal sealed partial class CampusSession
     static bool StartOption(Rect rect, CampusIcon icon, string title, string detail, bool selected)
     {
         bool hit = GUI.Button(rect, GUIContent.none, GUIStyle.none);
-        bool bright = selected || rect.Contains(Event.current.mousePosition);
+        bool bright = selected;
         Color ink = bright ? CampusPalette.Navy : CampusPalette.Paper;
         CampusPalette.Tile(rect, bright ? CampusPalette.Sun : Secondary);
         CampusPalette.Icon(new Rect(rect.x+10, rect.y+11, 45, 45), icon);
@@ -190,7 +213,7 @@ internal sealed partial class CampusSession
             AdvanceOrientation();
         if (MenuButton(new Rect(w-105,h-53,93,39),"Пропустить",CampusUI.Soft,CampusPalette.Navy,13))
         {
-            SetOrientation(OrientationStep.Off);
+            SkipOrientation();
             CampusSound.Play("tap");
         }
         GUI.EndGroup();
