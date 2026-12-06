@@ -64,9 +64,9 @@ internal sealed partial class CampusFloorMesh
         Box(0,.163f,1.55f,1.77f,.01f,.22f,"8B978A");
         Box(0,.169f,1.58f,1.69f,.007f,.035f,"DBCCAB");
 
-        // The machine faces into the waiting bay, beside the wall and beyond the hall.
-        Prop("vending-machine",new Vector3(.55f,.158f,-.95f),-112,Vector3.one*.81f);
-        const float benchX=-.75f,benchZ=.27f;
+        // The stocked face points into the open bay and toward the default floor view.
+        Prop("vending-machine",new Vector3(.43f,.158f,.75f),-153,Vector3.one*.81f);
+        const float benchX=-.75f,benchZ=-.80f;
         Mat(benchX,benchZ,1.22f,.57f,"A5A999");
         for(int i=0;i<2;i++){
             float x=benchX+(i-.5f)*.96f;
@@ -76,7 +76,7 @@ internal sealed partial class CampusFloorMesh
         for(int i=0;i<4;i++)
             Box(benchX,.435f,benchZ-.13f+i*.081f,1.14f,.059f,.066f,i%2==0?"B88662":"C49A70");
         Box(benchX,.588f,benchZ-.168f,1.14f,.096f,.051f,"AA795E");
-        Planter(-.90f,-1.23f);
+        Planter(.89f,-1.22f);
     }
 
     void Lobby(CampusRoom room)
