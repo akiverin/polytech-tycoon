@@ -32,8 +32,17 @@ Shader "Polytech/FloorInk"
                 if(v.wall.z < -3.5) return fixed4(CampusGrade(tex2D(_LiftInlays,v.uv).rgb,1),1);
                 half3 material=CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
                 if(v.wall.z<-1.5){
-                    half3 sky=lerp(half3(.22,.37,.59),_CampusSunColor.rgb,_CampusLights.z);
-                    material=lerp(material,sky,.23+.26*_CampusAtmosphere.x);
+                    float2 cell=floor(v.uv*float2(28,36))/float2(28,36);
+                    half height=cell.y;
+                    half horizon=.20+.072*sin(cell.x*6.8)+.035*sin(cell.x*18);
+                    half3 daylight=lerp(half3(.76,.84,.80),half3(.38,.66,.79),height);
+                    half farBank=1-smoothstep(horizon,horizon+.04,height);
+                    daylight=lerp(daylight,half3(.31,.48,.46),farBank*.83);
+                    half reflection=1-smoothstep(.04,.12,abs(frac(cell.x*.72-cell.y*.31)-.48));
+                    daylight+=reflection*half3(.062,.076,.068);
+                    daylight=lerp(daylight,daylight*half3(1,.80,.68)+half3(.17,.057,.024),_CampusAtmosphere.x);
+                    half3 dusk=lerp(half3(.10,.18,.23),half3(.20,.32,.45),height);
+                    material=lerp(daylight,dusk,_CampusNight);
                 } else if(v.wall.z<-.01){
                     half amount=-v.wall.z;
                     half beam=amount*_CampusLights.z;

@@ -1044,21 +1044,26 @@ internal sealed partial class CampusFloorMesh
 
     void Window(float x,float z,float width)
     {
-        Box(x,1.169f,z,width+.043f,.505f,.052f,"5A6868");
-        Box(x,1.174f,z-.029f,width,.473f,.022f,"D0B99A");
+        Box(x,1.169f,z,width+.043f,.505f,.052f,"58666A");
+        Box(x,1.174f,z-.029f,width,.473f,.022f,"C6C4B7");
+        float halfPane=(width-.060f)*.5f;
+        float face=z-.049f;
+        var left=section.Local(x-halfPane,.966f,face);
+        var right=section.Local(x+halfPane,.966f,face);
+        var up=Vector3.up*.410f;
+        // Continue the view outside across neighbouring lights in the same room.
+        float skyStart=left.x*.73f+left.z*.41f;
+        int first=uv.Count;
         luminous=-2;
-        Box(x,1.171f,z-.045f,width-.061f,.410f,.020f,"759FAA");
-        Box(x,1.318f,z-.057f,width-.069f,.096f,.010f,"A6C6C9");
-        Box(x,1.056f,z-.057f,width-.069f,.143f,.010f,"5F8C9C");
-        for(int side=-1;side<=1;side+=2){
-            float px=x+side*width*.24f;
-            Box(px,1.28f,z-.065f,width*.19f,.021f,.010f,"DAE2D0");
-            Box(px+width*.05f,1.251f,z-.065f,width*.10f,.018f,.010f,"BDCFCA");
-        }
+        Quad(left,right,right+up,left+up,Color.white,width,1);
+        for(int i=first;i<first+4;i++)uv[i]+=Vector2.right*skyStart;
         luminous=0;
-        Box(x,1.17f,z-.072f,.025f,.431f,.018f,"DCD2B6");
-        Box(x,1.218f,z-.074f,width-.044f,.023f,.018f,"D2D1B7");
-        Box(x,.919f,z-.055f,width+.067f,.049f,.140f,"CEB397");
+        float sash=x+(x>=0?1:-1)*width*.12f;
+        float opener=(x+(x>=0?1:-1)*halfPane+sash)*.5f;
+        Box(sash,1.171f,z-.062f,.025f,.422f,.018f,"C6CBC0");
+        Box(opener,1.251f,z-.063f,Mathf.Abs(opener-sash)*2,.023f,.019f,"B7C2BE");
+        Box(sash,1.139f,z-.078f,.043f,.015f,.024f,"687778");
+        Box(x,.919f,z-.055f,width+.067f,.049f,.140f,"D3C0A2");
     }
 
     static readonly string[] Numerals={
