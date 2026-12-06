@@ -26,7 +26,7 @@ public sealed partial class CampusFloors
         if(Button(new Rect(panel.xMax-36,panel.y+6,27,28),"×")){CloseRoomCard();return;}
         float x=panel.x+11,y=panel.y+47,w=panel.width-22;
         if(clinic){
-            string summary=State.ClinicOnDuty?"На смене фельдшер  ·  +"+State.ClinicComfort+" к довольству":"Смена свободна  ·  можно нанять фельдшера";
+            string summary=State.ClinicOnDuty?"На смене фельдшер  ·  +"+State.ClinicComfort+" к довольству":(State.ClinicRequirement ?? "Смена свободна  ·  можно нанять фельдшера");
             Label(new Rect(x,y,w,16),summary,12,true);
             if(Button(new Rect(x,y+24,w,30),"Управление медпунктом",true))CampusServices.ShowClinic();
             return;
