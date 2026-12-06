@@ -85,13 +85,9 @@ internal static class CampusEntranceFlow
                     var target=passage.Aligning?outer:start;
                     float travel=CampusCommute.EntranceSpeed(current,2.65f)*Mathf.Clamp(delta,0,.12f);
                     float gap=CampusPedestrians.OutdoorGap;
-                    var next=CampusPedestrians.Advance(actor,current,target,travel,gap,start);
-                    if((next-current).sqrMagnitude<travel*travel*.15f && !StairTarget(current)){
-                        var stepPoint=Vector3.MoveTowards(current,target,travel);
-                        var bearing=stepPoint-current;
-                        if(CampusPathTraffic.TryPass(current,stepPoint,new Vector2(bearing.x,bearing.z),false,actor.Profile,
-                            point=>CampusPedestrians.Clear(actor,current,point,gap),out var around))next=around;
-                    }
+                    var next=StairTarget(current) || (current-target).sqrMagnitude<.25f*.25f
+                        ?CampusPedestrians.Move(actor,current,target,travel,gap)
+                        :CampusPedestrians.Advance(actor,current,target,travel,gap,start);
                     if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,next,Gap))return false;
                     CampusCommute.Step(actor,next,activity,camera,true);
                     return true;
