@@ -35,7 +35,7 @@ internal sealed class CampusSecurityTeam
 
             // One employee keeps the desk. Other shifts alternate between the lobby and the right wing.
             bool seated=i==0;
-            Vector3 at,heading=Vector3.zero;
+            Vector3 at,heading=Vector3.zero,patrolDirection=Vector3.zero;
             if(seated){
                 at=post.Local(-.88f,.18f,-.41f);
                 actor.Activity="Дежурит у поста охраны";
@@ -45,7 +45,7 @@ internal sealed class CampusSecurityTeam
                 float left=i==1?.37f:7.8f;
                 float x=left+(phase<length?phase:2*length-phase);
                 at=new Vector3(x,.174f,i==1?.33f:-.30f);
-                heading=phase<length?Vector3.right:Vector3.left;
+                patrolDirection=phase<length?Vector3.right:Vector3.left;
                 actor.Activity=i==1?"Наблюдает за входом":"Проверяет правое крыло";
             }
             if(actor.gameObject.activeSelf && !seated){
@@ -58,23 +58,32 @@ internal sealed class CampusSecurityTeam
             actor.transform.rotation=Quaternion.Euler(0,camera.transform.eulerAngles.y,0);
             actor.transform.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,camera.transform.up.y),1.11f);
             var render=actor.GetComponent<SpriteRenderer>();
-            int pose;
+            int pose,frame;
             if(seated){
                 Vector3 seatForward=post.Rotation*Vector3.forward;
                 float side=Vector3.Dot(camera.transform.right,seatForward);
                 bool profile=Mathf.Abs(side)>.72f;
                 pose=Seated+(profile?2:Vector3.Dot(camera.transform.forward,seatForward)>0?1:0);
                 render.flipX=profile?side<0:side<-.12f;
+                frame=(int)(Time.time*1.6f)%FrameCount;
             }else{
-                float side=Vector3.Dot(camera.transform.right,heading);
-                float forward=Vector3.Dot(camera.transform.forward,heading);
-                pose=heading.sqrMagnitude<.000001f?Standing:Mathf.Abs(side)>Mathf.Abs(forward)?(side>=0?3:1):(forward>=0?2:0);
-                if(state.HasSecurity(SecurityUpgrade.HandheldDetectors))pose+=WithDetector;
+                bool moving=heading.sqrMagnitude>=.000001f;
+                bool detector=state.HasSecurity(SecurityUpgrade.HandheldDetectors);
+                Vector3 facing=moving?heading:patrolDirection;
+                pose=moving || detector?PatrolFacing(camera,facing)+(detector?WithDetector:0):Standing;
+                // The detector is drawn only in the four directional rows. Hold the neutral cel while yielding.
+                frame=moving?(int)(Time.time*6.4f)%FrameCount:0;
                 render.flipX=false;
             }
-            int frame=(int)(Time.time*(seated?1.6f:6.4f))%FrameCount;
             render.sprite=Frame(i,pose,frame);
         }
+    }
+
+    static int PatrolFacing(Camera camera,Vector3 direction)
+    {
+        float side=Vector3.Dot(camera.transform.right,direction);
+        float forward=Vector3.Dot(camera.transform.forward,direction);
+        return Mathf.Abs(side)>Mathf.Abs(forward)?(side>=0?3:1):(forward>=0?2:0);
     }
 
     CampusActor CreateGuard(int index)
@@ -97,7 +106,7 @@ internal sealed class CampusSecurityTeam
 
     Sprite Frame(int index,int pose,int frame)
     {
-        if(index<0 || index>=actors.Length)return null;
+        if((uint)index>=actors.Length || (uint)pose>=PoseCount || (uint)frame>=FrameCount)return null;
         var sprite=frames[index,pose,frame];
         if(sprite)return sprite;
         if(!sheet)sheet=Resources.Load<Texture2D>("CampusArt/campus-security");
