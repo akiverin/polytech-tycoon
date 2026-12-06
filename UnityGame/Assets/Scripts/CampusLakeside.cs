@@ -11,8 +11,17 @@ internal static class CampusLakeside
     static readonly Vector3[] ShoreWest=CampusSite.Follow(CampusSite.WaterfrontDrive,CampusSite.RampEnd,TerraceJoin);
     static readonly Vector3[] ShoreEast=CampusSite.Follow(CampusSite.WaterfrontDrive,TerraceJoin,CampusSite.WaterfrontDrive[^1]);
     internal static readonly Vector3[] Shore=Join(ShoreWest,ShoreEast);
+    static Vector3 ApronPoint(float z,float lane)
+    {
+        Vector3 position=CampusTraffic.Road(z,lane);
+        position.y=CampusSite.DriveHeight(position);
+        return position;
+    }
+
     static readonly Vector3[] CrosswalkBranch=Curve(CampusTraffic.PathPoint(CampusTraffic.Crosswalk),
-        P(-41.3f,-3.35f),P(-41.0f,-6.2f),ShoreWest[0]);
+        CampusTraffic.Road(CampusSite.DriveZ-CampusSite.DriveMouth-.35f,5.85f,CampusStreet.SidewalkY+.016f),
+        ApronPoint(CampusSite.DriveZ-CampusSite.DriveMouth+.87f,6.15f),
+        ApronPoint(CampusSite.DriveZ-1.6f,7.7f),ShoreWest[0]);
     internal static readonly Vector3[] WestGate=Join(CrosswalkBranch,ShoreWest);
 
     internal static readonly Vector3[] SouthGate=Curve(TerraceJoin,P(-.72f,-6.04f),P(-.72f,-7.26f));
@@ -25,8 +34,6 @@ internal static class CampusLakeside
     static readonly Vector3[] EastPark=AlongEastDrive(CampusSite.ParkWalk[0],CampusSite.ParkWalk);
     static readonly Vector3[] Engineering=AlongEastDrive(CampusSite.CircuitWalk[0],CampusSite.CircuitWalk);
     static readonly Vector3[] Court=AlongEastDrive(CampusSite.CourtWalk[0],CampusSite.CourtWalk);
-    const float RearEntryZ=70f;
-    static readonly Vector3[] CourtLoop=Curve(P(CampusStreet.SidewalkEdgeX(RearEntryZ),RearEntryZ),P(-30,RearEntryZ));
 
     internal static readonly Vector3[] ToPark=Join(Part(ShoreEast,CampusSite.EastJunction),EastPark);
     internal static readonly Vector3[] ToCourt=Join(Part(ShoreEast,CampusSite.EastJunction),Court);
@@ -34,12 +41,13 @@ internal static class CampusLakeside
     internal static readonly Vector3[] ToFishing=Join(Part(ShoreEast,FishFork[0]),FishFork);
     internal static readonly Vector3[] ToMarina=Join(SouthGate,NearBank);
     internal static readonly Vector3[] CampusStroll=Join(
-        Part(Reverse(ShoreWest),CampusSite.DriveFork),CampusSite.WestWalk,CampusSite.OuterDrive,
+        CampusSite.Follow(CampusSite.WaterfrontDrive,TerraceJoin,CampusSite.WestWalk[0]),
+        CampusSite.WestWalk,CampusSite.OuterDrive,
         Reverse(CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.EastJunction,CampusSite.OuterJunction)),
         Reverse(Part(ShoreEast,CampusSite.EastJunction)));
 
     static readonly Vector3[][] WalkRoutes={Shore,CrosswalkBranch,CampusSite.Approach,SouthGate,NearBank,
-        EastPark,Engineering,FishFork,CampusSite.WestWalk,CourtLoop,DockWalk,Court};
+        EastPark,Engineering,FishFork,CampusSite.WestWalk,DockWalk,Court};
 
     static Vector3[] AlongEastDrive(Vector3 branch,params Vector3[] destination)
         =>Join(CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.EastJunction,CampusSite.OuterJunction),
@@ -117,7 +125,6 @@ internal static class CampusLakeside
         // Keep the new mouths clear even where they flare beyond the ordinary path width.
         float roadside=point.x-CampusStreet.SidewalkEdgeX(point.z);
         if(roadside> -2.35f-margin && roadside<margin)return false;
-        if(Mathf.Abs(point.z-RearEntryZ)<2.6f+margin && roadside>=0 && roadside<2f+margin)return false;
         if(CampusGroundPaths.NearWestPond(point,margin))return false;
         var park=point-CampusProjects.Park;
         // Leave the shrub crowns clear of the outside curve as well as their stems.

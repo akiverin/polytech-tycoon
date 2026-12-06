@@ -4,7 +4,7 @@ using UnityEngine;
 
 internal static class CampusSite
 {
-    internal const float ModelScale=56f/23.8f, ModelNorth=19f;
+    internal const float ModelScale=56f/23.8f, ModelNorth=19f, ModelEast=8.5f;
     internal const float LawnY=-.14f, WalkY=LawnY+.03f;
     internal const float DriveZ=-7.25f, DriveMouth=3.85f, GateX=-36.8f, GateZ=-7.7f, DriveHalfWidth=2.38f;
     internal const float ParkingZ=7.6f, ParkingAisle=11.0f;
@@ -13,11 +13,13 @@ internal static class CampusSite
     internal static readonly Vector3 StreetMouth=CampusTraffic.Road(DriveZ,4.75f,.108f);
     internal static readonly Vector3 RampEnd=Point((StreetMouth+RoadRight*4.7f).x,(StreetMouth+RoadRight*4.7f).z,WalkY);
 
-    internal static readonly Vector3 ModelOffset=new(0,0,ModelNorth);
+    internal static readonly Vector3 ModelOffset=new(ModelEast,0,ModelNorth);
     internal static Vector3 Point(float x,float z,float y=WalkY)=>new(x,y,z);
 
+    static Vector3 Forecourt(float x,float z)=>Point(x+ModelEast,z);
+
     // The entrance in the photo mesh is measured along the east half of the folded facade.
-    static readonly Vector3 FacadeOrigin=Point(-.65f*ModelScale,2.65f*ModelScale+ModelNorth,0);
+    static readonly Vector3 FacadeOrigin=ModelOffset+Point(-.65f*ModelScale,2.65f*ModelScale,0);
     static readonly Vector3 FacadeRight=new Vector3(11.95f,0,-.8f).normalized;
     static readonly Vector3 FacadeOut=Vector3.Cross(Vector3.up,FacadeRight);
     internal static Vector3 Entry(float offset,float depth,float height)
@@ -28,19 +30,23 @@ internal static class CampusSite
     internal static readonly Vector3[] EntrySteps={
         Entry(0,5.22f,.148f),Entry(0,4.84f,.295f),Entry(0,4.48f,.443f),Entry(0,4.1f,.59f),EntryDoor
     };
-    // The lower drive follows the bank. The diagonal leads into the parking loop.
+    // The bank drive stays by the water. Its long inside bend feeds the parking aisle and the woodland loop.
+    internal static readonly Vector3 DriveFork=Point(-24,-4.75f);
+    internal static readonly Vector3 EastJunction=Forecourt(29,-1.94f);
+    internal static readonly Vector3 OuterWestJunction=Point(-17.8f,3.8f);
+    internal static readonly Vector3 OuterJunction=Forecourt(25.06f,2.95f);
+    internal static readonly Vector3 ForecourtTurn=Forecourt(17,9.40f);
     internal static readonly Vector3[] WaterfrontDrive=Curve(RampEnd,Point(GateX-1,GateZ-.15f),
-        Point(GateX+2,GateZ+.50f),Point(-28,-4.95f),Point(-16,-3.50f),Point(-7,-3.75f),
-        Point(8,-3.59f),Point(21,-2.62f),Point(29,-1.94f),Point(40,-.20f),Point(49,1.30f));
-    internal static readonly Vector3 DriveFork=Point(-28,-4.95f);
-    internal static readonly Vector3[] ParkingEntry=Curve(DriveFork,Point(-24,-.26f),Point(-22,3.8f),
-        Point(-16,7.1f),Point(-11,9.5f),Point(-8.3f,ParkingAisle),Point(-3,ParkingAisle));
-    internal static readonly Vector3[] ForecourtDrive=Curve(Point(-11,9.5f),Point(-5,ParkingAisle),
-        Point(9,ParkingAisle),Point(17,9.4f),Point(23,5.5f),Point(29,-1.94f));
-    internal static readonly Vector3[] OuterDrive=Curve(Point(-22,3.8f),Point(-25,7.2f),Point(-31,11.5f),
-        Point(-35,20),Point(-35.5f,33),Point(-33.8f,50),Point(-31,64),Point(-30,71),
-        Point(-22,75),Point(19,75),Point(29,71),Point(31,63),Point(33,50),Point(34,37),
-        Point(35,25),Point(33,13),Point(25.5f,3.3f));
+        Point(GateX+2,GateZ+.50f),Point(-30.5f,-5.7f),DriveFork,Point(-16,-3.50f),Point(-7,-3.75f),
+        Point(8,-3.59f),Point(21,-2.62f),Point(29,-2.31f),EastJunction,Point(47.8f,-.2f),Point(57,1.3f));
+    internal static readonly Vector3[] ParkingEntry=Curve(DriveFork,Point(-20.3f,-.5f),
+        OuterWestJunction,Point(-12.4f,7.6f),Forecourt(-11,9.5f),Forecourt(-8.3f,ParkingAisle),Forecourt(-3,ParkingAisle));
+    internal static readonly Vector3[] ForecourtDrive=Curve(Forecourt(-11,9.5f),Forecourt(-5,ParkingAisle),
+        Forecourt(9,ParkingAisle),ForecourtTurn,Forecourt(23,5.5f),EastJunction);
+    internal static readonly Vector3[] OuterDrive=Curve(OuterWestJunction,Point(-22.8f,7.7f),
+        Point(-26.1f,13.3f),Point(-27.3f,22),Point(-27.1f,34),Point(-26.5f,50),Point(-24.6f,64),
+        Point(-23.1f,73.4f),Point(-14.6f,76),Point(27,76),Point(36.7f,72.7f),Point(39.2f,63),
+        Point(41.8f,50),Point(43,38),Point(43.2f,25),Point(41.3f,14),OuterJunction);
     internal static readonly Vector3[][] Drives={WaterfrontDrive,ParkingEntry,ForecourtDrive,OuterDrive};
     // This side of each drive is continuous with the forest tracks and the forecourt.
     internal static readonly Vector3[][] Verges={
@@ -48,10 +54,7 @@ internal static class CampusSite
         Offset(ForecourtDrive,-3.40f),Offset(OuterDrive,-3.40f)
     };
     internal static readonly Vector3 Terrace=Point(-.72f,-3.70f);
-    internal static readonly Vector3 ForecourtTurn=Point(17,9.40f);
-    internal static readonly Vector3 EastJunction=Point(29,-1.94f);
-    internal static readonly Vector3 OuterJunction=OuterDrive[^1];
-    internal static readonly Vector3[] EntranceDrive=Curve(ForecourtTurn,Point(17.1f,13.2f),
+    internal static readonly Vector3[] EntranceDrive=Curve(ForecourtTurn,Forecourt(17.1f,13.2f),
         Entry(2.6f,7.7f,WalkY),Entry(.4f,6.3f,WalkY),EntryFoot);
     internal static readonly Vector3[] Approach=Follow(ParkingEntry,DriveFork,ForecourtDrive[0])
         .Concat(Follow(ForecourtDrive,ForecourtDrive[0],ForecourtTurn).Skip(1))
@@ -59,12 +62,18 @@ internal static class CampusSite
     internal static readonly Vector3[] AdmissionWalk=Follow(WaterfrontDrive,RampEnd,Approach[0])
         .Concat(Approach.Skip(1)).Concat(EntrySteps).ToArray();
 
-    internal static readonly Vector3[] WestWalk=Follow(ParkingEntry,DriveFork,OuterDrive[0]);
+    internal static readonly Vector3[] WestWalk=Follow(ParkingEntry,DriveFork,OuterWestJunction);
     internal static readonly Vector3[] CheckpointWalk={RampEnd,Point(-40.55f,-6.85f),Point(-39.5f,-5.7f)};
-    internal static readonly Vector3[] CourtWalk=Curve(Point(35,25),Point(38,25),Point(40,25.3f));
-    internal static readonly Vector3[] CircuitWalk=Curve(Point(33,50),Point(41,47.5f),Point(46.4f,45.8f),Point(49,45.4f));
-    internal static readonly Vector3[] ParkWalk=Curve(Point(31,63),Point(33.1f,65.8f),Point(36.7f,68f),Point(37,68.2f));
-    internal static readonly Vector3[][] AccessRoads={EntranceDrive,CourtWalk,CircuitWalk,ParkWalk};
+    internal static readonly Vector3 CourtSite=Point(56.5f,26.8f,0), CircuitSite=Point(61,50,0), ParkSite=Point(45.8f,79,0);
+    internal static readonly Vector3[] CourtWalk=Curve(Point(42.4f,20.2f),Point(46.4f,20.75f),
+        Point(52.4f,21.5f),Point(55.8f,22.7f),Point(CourtSite.x,CourtSite.z-2.85f));
+    internal static readonly Vector3[] CircuitWalk=Curve(Point(41.8f,50),Point(45.1f,51.25f),
+        Point(48.4f,56.9f),Point(53.3f,59.45f),Point(58.9f,59.8f),Point(CircuitSite.x,CircuitSite.z+8.15f));
+    internal static readonly Vector3[] ParkWalk=Curve(Point(37.36f,70.06f),Point(40.9f,71.9f),
+        Point(44.5f,72.5f),Point(ParkSite.x,ParkSite.z-4.8f));
+    internal static readonly Vector3[] EntryRampLink=Curve(Entry(2.6f,7.7f,WalkY),
+        Entry(5.7f,6.48f,WalkY),Entry(9.4f,4.7f,WalkY),Entry(12.1f,2.4f,WalkY));
+    internal static readonly Vector3[][] AccessRoads={EntranceDrive,EntryRampLink,CourtWalk,CircuitWalk,ParkWalk};
     internal const float AccessHalfWidth=1.27f;
     internal static Vector3[] Follow(Vector3[] road,Vector3 from,Vector3 to)
         =>new CampusFootpath(road).Between(from,to);
@@ -150,13 +159,13 @@ internal static class CampusSite
         return RampHeight(distance)+.025f;
     }
 
-    internal static float BayX(int bay)=>-7.75f+bay*3.1f;
+    internal static float BayX(int bay)=>ModelEast-7.75f+bay*3.1f;
     internal const int BayCount=6;
-    internal static readonly Rect Parking=new(-10.05f,5.45f,19.65f,5.55f);
-    internal static readonly Rect ExtraParking=new(-2.2f,12.30f,11.38f,5.1f);
+    internal static readonly Rect Parking=new(ModelEast-10.05f,5.45f,19.65f,5.55f);
+    internal static readonly Rect ExtraParking=new(ModelEast-2.2f,12.30f,11.38f,5.1f);
     internal const int ExtraBayCount=3;
     internal const float ExtraParkingZ=15.0f;
-    internal static float ExtraBayX(int bay)=>.37f+bay*3.1f;
+    internal static float ExtraBayX(int bay)=>ModelEast+.37f+bay*3.1f;
 
     internal static float Distance(Vector3[] route)
     {
@@ -192,10 +201,11 @@ internal static class CampusSite
         float road=CampusTraffic.Road(z,0).x;
         if(Mathf.Abs(x-road)<7.3f)return false;
         // Front wings and historic T footprint have different courtyard clearances.
-        float fold=ModelNorth+2.65f*ModelScale+(x+.65f*ModelScale)*(x<-.65f*ModelScale?4.65f/11.85f:-.80f/11.95f);
-        if(x>-30.9f && x<28f && z>fold-2.7f && z<fold+13.3f)return false;
+        float localX=x-ModelEast;
+        float fold=ModelNorth+2.65f*ModelScale+(localX+.65f*ModelScale)*(localX<-.65f*ModelScale?4.65f/11.85f:-.80f/11.95f);
+        if(localX>-30.9f && localX<28f && z>fold-2.7f && z<fold+13.3f)return false;
         float localZ=z-(ModelNorth-14f);
-        if(x>-11f && x<2.6f && localZ>28 && localZ<57 || x>-30 && x<23 && localZ>54 && localZ<67.5f)return false;
+        if(localX>-11f && localX<2.6f && localZ>28 && localZ<57 || localX>-30 && localX<23 && localZ>54 && localZ<67.5f)return false;
         var location=new Vector2(x,z);
         var extendedParking=Rect.MinMaxRect(Parking.xMin-1,Parking.yMin-1,Parking.xMax+1,Parking.yMax+1);
         var reservedParking=Rect.MinMaxRect(ExtraParking.xMin-.60f,ExtraParking.yMin-.70f,
@@ -214,15 +224,24 @@ internal static class CampusSite
         float Pick(float min,float max)=>Mathf.Lerp(min,max,(float)random.NextDouble());
         var planted=new List<Vector2>();
         var belts=new[]{
-            new Rect(-43,6,16,50),new Rect(-57,-4,9,71),
-            new Rect(-43,1.3f,13,13),new Rect(-30,25,20,29),new Rect(-33,65,62,18),new Rect(25,1,22,19),new Rect(42,59,13,24)
+            new Rect(-40,3,14,66),new Rect(-57,-6,9,77),
+            new Rect(-33,4,19,17),new Rect(-25,25,22,32),new Rect(-25,65,58,18),
+            new Rect(31,2,23,26),new Rect(45,28,21,17),new Rect(27,48,19,26),
+            new Rect(48,59,19,24),new Rect(66,52,10,27)
         };
-        // The small forecourt and shore copses leave the front door and both lots in view.
+        // Layer lower trees near the buildings and taller forest behind them and on the shore.
         (float x,float z,float h,int kind)[] copses={
-            (-19.6f,12.2f,5.25f,1),(-16.5f,14.4f,4.35f,4),(-13.1f,15.8f,5.5f,2),(-10.3f,16.3f,4.2f,0),
-            (-9.3f,3.8f,4.25f,3),(-4.15f,3.55f,3.75f,4),(.7f,3.35f,4.3f,1),(4.5f,3.6f,3.8f,3),
-            (9.5f,3.15f,4.45f,2),(14.6f,1.35f,3.8f,4),(20.8f,16.2f,4.4f,0),
-            (30.4f,20.1f,4.8f,2),(39.4f,32.8f,5.2f,0),(41.1f,36.4f,4.45f,1)
+            (-36.6f,2.7f,5.9f,2),(-34.2f,5.9f,6.35f,0),(-32.8f,11.3f,5.75f,1),
+            (-31.8f,15.9f,6.75f,0),(-32.4f,22.9f,6.15f,3),(-33.8f,28.2f,7.2f,1),
+            (-29.9f,44.4f,6.9f,3),(-30.2f,50.2f,6.1f,2),
+            (-14.4f,13.0f,5.6f,1),(-11.4f,15.0f,4.35f,4),(-8.6f,13.4f,5.4f,2),
+            (-5.35f,16.3f,5.9f,0),(-2.0f,15.4f,4.95f,1),(1.2f,17.4f,5.43f,3),
+            (3.4f,14.4f,4.55f,4),(25.8f,16.8f,4.9f,0),(29.2f,15.2f,4.1f,1),
+            (-13.9f,1.0f,4.82f,1),(-10.4f,3.7f,4.45f,3),(-6.9f,3.7f,3.88f,4),
+            (-3.26f,2.3f,4.8f,0),(.7f,3.35f,4.3f,1),(4.5f,3.6f,3.8f,3),
+            (8.5f,2.25f,4.79f,2),(11.8f,3.6f,4.6f,1),(15.1f,1.9f,4.1f,3),
+            (19.15f,2.65f,5.08f,2),(45.9f,33.8f,6.05f,1),(52.5f,33.5f,5.6f,0),
+            (55.9f,35.9f,5.25f,2),(59.2f,38.2f,6.55f,3)
         };
         foreach(var tree in copses){
             if(!KeepTree(tree.x,tree.z))continue;
@@ -230,10 +249,10 @@ internal static class CampusSite
             yield return (tree.x,tree.z,tree.h,tree.kind,tree.kind%2==0);
         }
         foreach(var belt in belts)
-            for(int i=0;i<Mathf.CeilToInt(belt.width*belt.height*(belt.xMin>20?.18f:.44f));i++){
+            for(int i=0;i<Mathf.CeilToInt(belt.width*belt.height*(belt.xMin>20?.24f:.48f));i++){
                 float x=Pick(belt.xMin,belt.xMax),z=Pick(belt.yMin,belt.yMax);
                 var site=new Vector2(x,z);
-                if(!KeepTree(x,z) || planted.Exists(other=>(site-other).sqrMagnitude<(belt.xMin>20?7.2f:4.65f)))continue;
+                if(!KeepTree(x,z) || planted.Exists(other=>(site-other).sqrMagnitude<(belt.xMin>20?10f:7.7f)))continue;
                 planted.Add(site);
                 yield return (x,z,Pick(4.0f,9.1f),i%8==0?4:i%4,random.Next(2)==0);
                 if(i%3==0)yield return (x+.8f,z+.75f,Pick(.75f,1.45f),8+i%3,false);

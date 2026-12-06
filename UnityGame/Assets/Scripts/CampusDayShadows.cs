@@ -16,12 +16,12 @@ public sealed class CampusDayShadows : MonoBehaviour
         Shader shader = Resources.Load<Shader>("Shaders/CampusGroundLight");
         if (!shader) return;
         material = new Material(shader);
-        material.SetFloat(CampusShift,CampusSite.ModelNorth-14f);
+        material.SetVector(CampusShift,new Vector4(CampusSite.ModelEast,CampusSite.ModelNorth-14f,0,0));
         patch = new Mesh { name = "Освещение площади" };
         const float y = .132f;
         patch.vertices = new[] {
-            new Vector3(-50, y, -9), new Vector3(61, y, -9),
-            new Vector3(61, y, 85), new Vector3(-50, y, 85)
+            new Vector3(-50, y, -9), new Vector3(73, y, -9),
+            new Vector3(73, y, 89), new Vector3(-50, y, 89)
         };
         patch.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         patch.UploadMeshData(true);
@@ -60,7 +60,7 @@ public sealed class CampusDayShadows : MonoBehaviour
         foreach(float x in new[]{-10.23f,-7.21f,-4.43f,3.55f,5.87f,8.35f,10.43f}){
             float slope=x<-.65f?4.65f/11.85f:-.80f/11.95f;
             float z=CampusSite.ModelNorth+(2.65f+(x+.65f)*slope)*CampusSite.ModelScale;
-            float worldX=x*CampusSite.ModelScale;
+            float worldX=CampusSite.ModelEast+x*CampusSite.ModelScale;
             Vector3 outward=new Vector3(slope,0,-1).normalized;
             Vector3 across=new Vector3(1,0,slope).normalized;
             var sill=new Vector3(worldX,2.4f,z)+outward*.072f;
@@ -76,7 +76,7 @@ public sealed class CampusDayShadows : MonoBehaviour
         // The entrance retains a low courtesy light after the final classroom circuits are off.
         Fan(CampusSite.Entry(0,3.23f,.65f),CampusSite.Entry(0,7.57f,.14f),Vector3.right,2.15f,2.68f,2,0);
         foreach(int bay in new[]{1,4,7,10,14}){
-            float x=CampusArchitecture.ParkBrickWindowX(bay)*CampusSite.ModelScale;
+            float x=CampusSite.ModelEast+CampusArchitecture.ParkBrickWindowX(bay)*CampusSite.ModelScale;
             float circuit=CampusArchitecture.BrickCircuit(CampusArchitecture.ParkBrickFace,bay,CampusArchitecture.ParkBrickBays,0)/255f;
             float z=CampusSite.ModelNorth+22.1f*CampusSite.ModelScale;
             var sill=new Vector3(x,2.05f,z);

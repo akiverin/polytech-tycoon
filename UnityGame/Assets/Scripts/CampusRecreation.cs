@@ -2,7 +2,7 @@ using UnityEngine;
 
 internal sealed class CampusRecreation
 {
-    internal static readonly Vector3 Court=new(40,0,28f), Fishing=new(23.8f,0,-6.8f);
+    internal static readonly Vector3 Court=CampusSite.CourtSite, Fishing=new(23.8f,0,-6.8f);
     internal static readonly Vector3 FishingShelter=Fishing+new Vector3(-2.80f,0,.90f);
     readonly Transform[] court=new Transform[3], fishing=new Transform[3];
     readonly Transform[] rods=new Transform[4], floats=new Transform[4];

@@ -23,10 +23,12 @@ internal sealed class CampusGroundPaths
             var mask=new CampusGroundPaths();
             mask.CutWestPond();
             foreach(var road in CampusSite.Drives)mask.Stroke(road,CampusSite.DriveHalfWidth,Layer.Drive);
-            foreach(var road in CampusSite.AccessRoads)mask.Stroke(road,CampusSite.AccessHalfWidth,Layer.Drive);
-            mask.CurveJunction(CampusSite.DriveFork,2.77f);
-            mask.CurveJunction(CampusSite.EastJunction,2.71f);
-            mask.CurveJunction(CampusSite.OuterDrive[0],2.65f);
+            foreach(var road in CampusSite.AccessRoads)
+                mask.Stroke(road,CampusSite.AccessHalfWidth+(road==CampusSite.EntryRampLink?.24f:0),Layer.Parking);
+            mask.CurveJunction(CampusSite.DriveFork,2.62f);
+            mask.CurveJunction(CampusSite.EastJunction,2.58f);
+            mask.CurveJunction(CampusSite.OuterWestJunction,2.56f);
+            mask.CurveJunction(CampusSite.OuterJunction,2.56f);
             mask.PaintParking(CampusSite.Parking);
             mask.PaintParking(CampusSite.ExtraParking);
             texture=new Texture2D(Size,Size,TextureFormat.RGBA32,false,true){
@@ -183,12 +185,12 @@ internal sealed class CampusGroundPaths
         var uv=new Vector2[vertices.Length];
         var colors=new Color32[vertices.Length];
         var triangles=new int[steps*6];
-        var curb=CampusSite.StreetMouth;
+        var curb=CampusSite.StreetMouth-CampusSite.RoadRight*.035f;
         var streetAcross=new Vector3(CampusTraffic.Slope,0,1).normalized;
         var end=CampusSite.RampEnd;
         var endHeading=(CampusSite.WaterfrontDrive[1]-end).normalized;
-        var leave=curb+CampusSite.RoadRight*1.52f;
-        var meet=end-endHeading*1.15f;
+        var leave=curb+CampusSite.RoadRight*1.66f;
+        var meet=end-endHeading*1.26f;
         for(int i=0;i<=steps;i++){
             float t=i/(float)steps;
             float distance=4.7f*t;
@@ -198,11 +200,12 @@ internal sealed class CampusGroundPaths
             var from=Vector3.Lerp(near,middle,t);
             var to=Vector3.Lerp(middle,far,t);
             var center=Vector3.Lerp(from,to,t);
-            center.y=CampusSite.RampHeight(distance);
+            center.y=CampusSite.RampHeight(distance)+Mathf.Lerp(.003f,0,t);
             Vector3 tangent=to-from;
             tangent.y=0;
             var across=Vector3.Cross(tangent.normalized,Vector3.up);
-            float width=Mathf.SmoothStep(CampusSite.DriveMouth/streetAcross.z,CampusSite.DriveHalfWidth,Mathf.Clamp01(t/.89f));
+            float taper=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.08f,.96f,t));
+            float width=Mathf.Lerp(CampusSite.DriveMouth/streetAcross.z+.09f,CampusSite.DriveHalfWidth,taper);
             for(int side=0;side<2;side++){
                 int index=i*2+side;
                 Vector3 p=center+across*(side==0?-width:width);

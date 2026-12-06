@@ -3,8 +3,8 @@ using UnityEngine;
 
 internal sealed class CampusProjects : MonoBehaviour
 {
-    internal static readonly Vector3 Park=new Vector3(37,0,73);
-    internal static readonly Vector3 Circuit=new Vector3(50,0,49f);
+    internal static readonly Vector3 Park=CampusSite.ParkSite;
+    internal static readonly Vector3 Circuit=CampusSite.CircuitSite;
     static CampusProjects instance;
     internal static bool Blocked=>instance && (instance.open || instance.closed==Time.frameCount);
     static readonly CultureInfo Russian=CultureInfo.GetCultureInfo("ru-RU");
@@ -234,9 +234,9 @@ internal sealed class CampusProjects : MonoBehaviour
         asphalt.Box(3.76f,.83f,1.49f,.096f,1.48f,.119f,"495D61");
         Sign(asphalt,3.76f,1.55f,1.49f,new[]{".X..X.","XX.XX.","XXXXX.",".X..X."},"344653","FFCC83");
         var path=new CampusPropMesh();
-        for(int i=0;i<12;i++)
+        for(int i=0;i<4;i++)
             path.Box(0,.075f,6.4f+i*.48f,1.32f,.07f,.44f,i%3==0?"C4A87C":"D5B992");
-        path.Build(transform,"Дорожка к инженерному участку",ink,Circuit);
+        path.Build(transform,"Терраса инженерного участка",ink,Circuit);
         track[0]=asphalt.Build(transform,"Испытательный полигон",ink,Circuit);
         var pits=new CampusPropMesh();
         for(int i=0;i<3;i++){

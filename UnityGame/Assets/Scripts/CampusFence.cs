@@ -3,11 +3,15 @@ using UnityEngine;
 internal static class CampusFence
 {
     const string Iron="3E5356", Cap="6B8180", Stone="A58D76", Mortar="C5AA88";
+    static Vector3 Boundary(float z,float setback)=>CampusSite.Point(CampusStreet.SidewalkEdgeX(z)+setback,z,0);
+
+    // Stay on the campus side of the sidewalk; the woodland drives run inside this boundary.
     static readonly Vector3[] Outline={
-        new(CampusSite.GateX,0,CampusSite.GateZ+2.78f),new(-38.75f,0,.4f),new(-38.4f,0,9.7f),
-        new(-34.2f,0,10.8f),new(-32.8f,0,18.1f),new(-39.2f,0,34),
-        new(-36.3f,0,56.5f),new(-34.8f,0,73.2f),new(-25.8f,0,79.7f),
-        new(28.3f,0,79.7f),new(42.8f,0,69.7f),new(44,0,55.3f)
+        new(CampusSite.GateX,0,CampusSite.GateZ+2.78f),Boundary(1.3f,4.45f),Boundary(9.7f,3.8f),
+        Boundary(17.2f,3.1f),Boundary(33,2.65f),Boundary(54.5f,2.95f),Boundary(70.5f,2.9f),
+        new(-23.3f,0,80.8f),new(-13.8f,0,84.8f),new(25.3f,0,85.6f),
+        new(45.3f,0,88.6f),new(61.0f,0,82.4f),new(73.5f,0,67.1f),
+        new(75.4f,0,51.4f),new(70.2f,0,33.6f),new(66.2f,0,22.0f),new(61.7f,0,17.1f)
     };
     static readonly Vector3[] ShoreReturn={
         new(CampusSite.GateX,0,CampusSite.GateZ-2.70f),new(-37.45f,0,CampusSite.GateZ-3.85f)
@@ -41,7 +45,7 @@ internal static class CampusFence
             var inward=Vector3.Cross(direction,Vector3.up);
             float distance=Vector3.Dot(spot-a,inward);
             if(Mathf.Abs(distance)>=clearance)continue;
-            spot+=inward*(Mathf.Sign(distance)*clearance-distance);
+            spot+=inward*((distance>=0?1:-1)*clearance-distance);
         }
         return spot;
     }
