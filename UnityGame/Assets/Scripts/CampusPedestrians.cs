@@ -137,7 +137,7 @@ internal static class CampusPedestrians
     }
 
     internal static Vector3 Advance(CampusActor actor,Vector3 start,Vector3 target,float travel,float gap,
-        Vector3 lookAhead,bool recover=true,bool eastMerge=false)
+        Vector3 lookAhead,bool recover=true,bool eastMerge=false,bool steer=true,float recoveryWait=RecoverAfter)
     {
         var motion=target-start;
         float distance=motion.magnitude,step=Mathf.Min(travel,distance);
