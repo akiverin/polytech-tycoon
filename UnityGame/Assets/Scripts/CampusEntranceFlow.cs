@@ -93,7 +93,8 @@ internal static class CampusEntranceFlow
                     return true;
                 }
             }
-            if(!CampusPedestrians.Admit(actor,start,Gap) || !EntryAvailable(actor,inbound)){
+            bool joining=!inbound || !actor.gameObject.activeSelf;
+            if(joining && !CampusPedestrians.Admit(actor,start,Gap) || !EntryAvailable(actor,inbound)){
                 if(inbound)CampusCommute.Step(actor,actor.transform.position,"Ждёт перед ступенями",camera,false);
                 return inbound && (actor.gameObject.activeSelf ||
                     CampusPedestrians.Admit(actor,actor.transform.position,Gap));
