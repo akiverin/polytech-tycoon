@@ -8,6 +8,8 @@ using UnityEngine;
 
 public sealed class CampusPixels : AssetPostprocessor
 {
+    public override uint GetVersion() => 1;
+
     void OnPreprocessTexture()
     {
         if (!assetPath.StartsWith("Assets/Resources/Campus", StringComparison.Ordinal)) return;
@@ -27,7 +29,10 @@ public sealed class CampusPixels : AssetPostprocessor
             importer.wrapModeV = TextureWrapMode.Repeat;
         }
         importer.textureCompression = TextureImporterCompression.Uncompressed;
-        importer.alphaIsTransparency = true;
+        // The facade atlases store window illumination in alpha. Preserve the wall colours at zero alpha.
+        bool glassMask = assetPath.StartsWith("Assets/Resources/CampusModel/", StringComparison.Ordinal) &&
+            (tile is "photo-20" or "photo-21" or "photo-23" or "photo-24");
+        importer.alphaIsTransparency = !glassMask;
     }
 }
 
