@@ -3,8 +3,8 @@ using UnityEngine;
 
 internal sealed class CampusProjects : MonoBehaviour
 {
-    internal static readonly Vector3 Park=new Vector3(33,0,66);
-    internal static readonly Vector3 Circuit=new Vector3(47,0,39f);
+    internal static readonly Vector3 Park=new Vector3(37,0,73);
+    internal static readonly Vector3 Circuit=new Vector3(50,0,49f);
     static CampusProjects instance;
     internal static bool Blocked=>instance && (instance.open || instance.closed==Time.frameCount);
     static readonly CultureInfo Russian=CultureInfo.GetCultureInfo("ru-RU");
@@ -117,15 +117,15 @@ internal sealed class CampusProjects : MonoBehaviour
         }
         for(int i=0;i<46;i++){
             float angle=i*2.39996f,offset=(i%7-3)*.14f;
-            var p=Loop(angle,3.55f+offset,3.25f+offset,.131f);
+            var p=Loop(angle,3.55f+offset,3.25f+offset,CampusSite.LawnY+.012f);
             clearing.Box(p.x,p.y,p.z,.075f+(i%4)*.03f,.008f,.075f,i%3==0?"D28952":i%3==1?"E6C795":"AC946F");
         }
         clearing.Box(0,2.37f,-2.61f,2.61f,.48f,.142f,"3A605A");
         clearing.Box(-.56f,2.42f,-2.692f,.89f,.080f,.02f,"E7CF9B");
         clearing.Box(-.37f,2.29f,-2.692f,1.31f,.031f,.02f,"99B099");
         Sign(clearing,.80f,2.37f,-2.70f,new[]{"..X..",".XXX.","XXXXX",".XXX.","..X.."},"46645C","F2C878");
-        clearing.Box(0,.134f,-2.80f,1.97f,.025f,1.13f,"C8B29A");
-        for(int i=0;i<5;i++)clearing.Box(0,.150f,-3.26f+i*.24f,1.98f,.009f,.023f,"A29279");
+        clearing.Box(0,CampusSite.LawnY+.014f,-2.80f,1.97f,.025f,1.13f,"C8B29A");
+        for(int i=0;i<5;i++)clearing.Box(0,CampusSite.LawnY+.030f,-3.26f+i*.24f,1.98f,.009f,.023f,"A29279");
         park[0]=clearing.Build(transform,"Вход в прогулочный парк",ink,Park);
 
         var pavilion=new CampusPropMesh();

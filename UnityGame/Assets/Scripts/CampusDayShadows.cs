@@ -9,17 +9,19 @@ public sealed class CampusDayShadows : MonoBehaviour
     Mesh patch, beams;
     Material spill;
     static readonly int Cast = Shader.PropertyToID("_Cast");
+    static readonly int CampusShift = Shader.PropertyToID("_CampusShift");
 
     void Start()
     {
         Shader shader = Resources.Load<Shader>("Shaders/CampusGroundLight");
         if (!shader) return;
         material = new Material(shader);
+        material.SetFloat(CampusShift,CampusSite.ModelNorth-14f);
         patch = new Mesh { name = "Освещение площади" };
         const float y = .132f;
         patch.vertices = new[] {
-            new Vector3(-50, y, -9), new Vector3(46, y, -9),
-            new Vector3(46, y, 80), new Vector3(-50, y, 80)
+            new Vector3(-50, y, -9), new Vector3(61, y, -9),
+            new Vector3(61, y, 85), new Vector3(-50, y, 85)
         };
         patch.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         patch.UploadMeshData(true);

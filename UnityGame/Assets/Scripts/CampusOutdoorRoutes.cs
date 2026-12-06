@@ -30,6 +30,18 @@ internal sealed class CampusFootpath
         return position+Vector3.Lerp(before,after,blend)*lane;
     }
 
+    internal Vector3[] Between(Vector3 from,Vector3 to)
+    {
+        float a=Nearest(from),b=Nearest(to);
+        float start=Mathf.Min(a,b),end=Mathf.Max(a,b);
+        var section=new System.Collections.Generic.List<Vector3>{At(start)};
+        for(int i=1;i<offsets.Length-1;i++)
+            if(offsets[i]>start+.001f && offsets[i]<end-.001f)section.Add(points[i]);
+        if(end-start>.001f)section.Add(At(end));
+        if(a>b)section.Reverse();
+        return section.ToArray();
+    }
+
     static Vector3 Normal(Vector3 tangent)=>new Vector3(tangent.z,0,-tangent.x).normalized;
 
     internal float Nearest(Vector3 position)

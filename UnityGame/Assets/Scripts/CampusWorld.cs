@@ -67,6 +67,7 @@ public sealed class CampusWorld : MonoBehaviour
         bool installed=floors.GameState.HasSecurity(SecurityUpgrade.Perimeter);
         if(installed && !fence)fence=CampusFence.Build(exterior);
         if(fence && fence.gameObject.activeSelf!=installed)fence.gameObject.SetActive(installed);
+        if(FacultyParking)FacultyParking.RefreshCheckpoint();
     }
     void HitBuilding(string id,Vector3 position,Vector3 size,float rotation)
     {
@@ -81,7 +82,7 @@ public sealed class CampusWorld : MonoBehaviour
         Cam.backgroundColor=visible?new Color32(179,188,153,255):new Color32(224,215,193,255);
         if(visible)Home();
     }
-    void Home()=>Frame(new Vector3(-3,6.6f,23),Mathf.Max(39f,43f/Cam.aspect),-25,42);
+    void Home()=>Frame(new Vector3(-3,6.6f,25),Mathf.Max(39f,43f/Cam.aspect),-25,42);
     internal void ShowTitleView()
     {
         bool wide=CampusSession.WideMenu;
@@ -89,7 +90,7 @@ public sealed class CampusWorld : MonoBehaviour
         const float elevation=42;
         var rotation=Quaternion.Euler(elevation,angle,0);
         float size=Mathf.Max(49,(wide?79f:47f)/Cam.aspect);
-        var center=new Vector3(-4,8,24);
+        var center=new Vector3(-4,8,26);
         if(wide)center-=rotation*Vector3.right*(size*Cam.aspect*.30f);
         else center-=rotation*Vector3.up*(size*.13f);
         focus=center;yaw=angle;pitch=elevation;

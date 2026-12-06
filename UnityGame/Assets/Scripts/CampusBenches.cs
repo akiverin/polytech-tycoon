@@ -34,11 +34,14 @@ internal static class CampusBenches
     }
 
     static readonly Bay[] Bays={
-        new(CampusLakeside.Shore,-7.65f,-5.27f,1,1.76f),
-        new(CampusLakeside.Shore,9.85f,-4.24f,1,1.76f),
-        new(CampusLakeside.Shore,18.3f,-3.69f,1,1.76f),
-        new(CampusLakeside.Shore,-12.1f,-4.81f,-1,1.69f),
-        new(CampusLakeside.ToPark,18.2f,23.1f,-1,1.56f)
+        new(CampusSite.Verges[0],-19.7f,-8.1f,-1,1.26f),
+        new(CampusSite.Verges[0],-.9f,-7.3f,-1,1.26f),
+        new(CampusSite.Verges[0],18.7f,-6.5f,-1,1.26f),
+        new(CampusSite.Verges[0],34.6f,-4.9f,-1,1.26f),
+        new(CampusSite.WestWalk,-25.5f,-2.7f,-1,1.35f),
+        new(CampusSite.Verges[1],-20.1f,5.1f,-1,1.28f),
+        new(CampusSite.Verges[2],10.1f,14.4f,1,1.35f),
+        new(CampusSite.Verges[3],36.8f,17.1f,1,1.32f)
     };
     internal static int Count=>Bays.Length;
     internal static Vector3 Seat(int i)=>Bays[i].position+Vector3.up*.49f;

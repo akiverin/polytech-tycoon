@@ -19,7 +19,8 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal const float MotorLane=3.66f;
     static readonly float[] Lanes={MotorLane,1.15f,-MotorLane,-1.15f};
     static readonly int[] Arrival={482,502,554,604};
-    static readonly float[] CampusStops={-8.3f,-8.3f,4.6f,4.6f};
+    // The east-side bus platform is up the street from the new driveway.
+    static readonly float[] CampusStops={4.6f,-8.3f,4.6f,4.6f};
     CarAppearance[] carAppearances;
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[4];
@@ -110,7 +111,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     }
     internal static Vector3 CrossingPoint(bool morning,int cohort)=>Road(Crosswalk,Platform(Line(cohort)),.18f);
     internal static Vector3 PathPoint(float z)=>Road(z,5.48f,.18f);
-    internal static Vector3 WalkPoint(bool morning,int cohort)=>CampusSite.Waterfront[0];
+    internal static Vector3 WalkPoint(bool morning,int cohort)=>CampusSite.RampEnd;
     internal static bool TryRide(bool morning,int cohort,out Vector3 door,out float openProgress,int pickup=-1)
     {
         int line=Line(cohort);

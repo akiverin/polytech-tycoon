@@ -5,7 +5,7 @@ using UnityEngine;
 internal static class CampusStreet
 {
     const float End=122f;
-    const float DriveStart=3.10f, DriveEnd=8.55f;
+    const float DriveStart=CampusSite.DriveZ-CampusSite.DriveMouth, DriveEnd=CampusSite.DriveZ+CampusSite.DriveMouth;
     internal const float SidewalkInner=4.76f, SidewalkOuter=7.08f, SidewalkY=.164f;
     internal const float RailTop=.138f, CrossingTop=.199f;
     static readonly Vector3 Axis=new Vector3(CampusTraffic.Slope,0,1).normalized;
@@ -60,7 +60,12 @@ internal static class CampusStreet
                 markings.Box(4.75f,.115f,(end+End)*.5f,.125f,.095f,End-end,"D2C2A4");
             }
             markings.Box(side*2.85f,.127f,0,.064f,.019f,End*2,"AEA48E");
-            markings.Box(side*4.46f,.113f,0,.06f,.020f,End*2,"A9AEA4");
+            if(side<0)markings.Box(-4.46f,.113f,0,.06f,.020f,End*2,"A9AEA4");
+            else{
+                float start=DriveStart/Axis.z,end=DriveEnd/Axis.z;
+                markings.Box(4.46f,.113f,(start-End)*.5f,.06f,.020f,End+start,"A9AEA4");
+                markings.Box(4.46f,.113f,(end+End)*.5f,.06f,.020f,End-end,"A9AEA4");
+            }
             float track=side*1.15f;
             markings.Box(track,2.24f,0,.019f,.019f,End*2,"4B5A5D");
             for(float z=-112;z<End;z+=19f){

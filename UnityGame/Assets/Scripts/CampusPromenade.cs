@@ -6,7 +6,8 @@ internal static class CampusPromenade
     static readonly Vector3 LensCenter=new(0,2.604f,.28f);
     static readonly Color32 Warm=new(255,215,154,225);
     static readonly Vector3[] ShorePosts={
-        new(-10f,-.01f,-3.72f),new(-3f,-.01f,-6.92f),new(6f,-.01f,-6.37f),new(14f,-.01f,-5.52f)
+        new(-10f,CampusSite.LawnY,-6.85f),new(-3f,CampusSite.LawnY,-6.92f),
+        new(6f,CampusSite.LawnY,-6.37f),new(14f,CampusSite.LawnY,-6.10f)
     };
 
     internal static void BuildLamps(Transform parent,Shader shader)
@@ -14,8 +15,8 @@ internal static class CampusPromenade
         var frames=new CampusPropMesh();
         var lenses=new CampusPropMesh();
         var light=new CampusRoadLightMesh();
-        const float roadsideZ=-5.12f;
-        var roadside=new Vector3(CampusStreet.SidewalkEdgeX(roadsideZ)+.42f,-.01f,roadsideZ);
+        const float roadsideZ=-13.5f;
+        var roadside=new Vector3(CampusStreet.SidewalkEdgeX(roadsideZ)+.42f,CampusSite.LawnY,roadsideZ);
         var roadAxis=new Vector3(CampusTraffic.Slope,0,1).normalized;
         var sidewalk=CampusTraffic.Road(0,(CampusStreet.SidewalkInner+CampusStreet.SidewalkOuter)*.5f,CampusStreet.SidewalkY);
         var roadsideTarget=sidewalk+roadAxis*Vector3.Dot(roadside-sidewalk,roadAxis);

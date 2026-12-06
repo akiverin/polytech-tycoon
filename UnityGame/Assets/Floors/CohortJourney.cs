@@ -230,7 +230,7 @@ internal sealed partial class CohortJourney
             float lane=i%2==0?-.44f:.35f;
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.48f;
             int order=Mathf.Max(0,i-attended);
-            w.Route(CampusSite.Entry(lane,.62f*(order/2)+7.2f,.12f),order*.19f,i>=attended,-1);
+            w.Route(CampusSite.Entry(lane,.62f*(order/2)+7.2f,CampusSite.WalkY),order*.19f,i>=attended,-1);
             w.path.Add(CampusSite.EntryFoot+Vector3.right*lane);
             foreach(var step in CampusSite.EntrySteps)w.path.Add(step+Vector3.right*lane);
         }

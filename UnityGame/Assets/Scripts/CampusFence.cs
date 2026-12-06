@@ -4,18 +4,22 @@ internal static class CampusFence
 {
     const string Iron="3E5356", Cap="6B8180", Stone="A58D76", Mortar="C5AA88";
     static readonly Vector3[] Outline={
-        new(-33.3f,0,3.38f),new(-29,0,-.25f),new(-6,0,-.59f),
-        new(15.7f,0,1.65f),new(31.5f,0,7.5f),new(32.2f,0,52.6f),
-        new(23.9f,0,68.2f),new(-29.5f,0,68.2f),new(-33.3f,0,9.55f)
+        new(CampusSite.GateX,0,CampusSite.GateZ+2.78f),new(-38.75f,0,.4f),new(-38.4f,0,9.7f),
+        new(-34.2f,0,10.8f),new(-32.8f,0,18.1f),new(-39.2f,0,34),
+        new(-36.3f,0,56.5f),new(-34.8f,0,73.2f),new(-25.8f,0,79.7f),
+        new(28.3f,0,79.7f),new(42.8f,0,69.7f),new(44,0,55.3f)
+    };
+    static readonly Vector3[] ShoreReturn={
+        new(CampusSite.GateX,0,CampusSite.GateZ-2.70f),new(-37.45f,0,CampusSite.GateZ-3.85f)
     };
 
-    static readonly System.Collections.Generic.List<Vector2>[] GateGaps=BuildGateGaps();
+    static readonly System.Collections.Generic.List<Vector2>[] GateGaps=BuildGateGaps(Outline);
+    static readonly System.Collections.Generic.List<Vector2>[] ShoreGaps=BuildGateGaps(ShoreReturn);
 
-    static System.Collections.Generic.List<Vector2>[] BuildGateGaps(){
-        var gaps=new System.Collections.Generic.List<Vector2>[Outline.Length];
-        for(int i=0;i<Outline.Length;i++)gaps[i]=CampusLakeside.Openings(Outline[i],Outline[(i+1)%Outline.Length]);
-        gaps[^1].Clear();
-        gaps[^1].Add(new Vector2(0,Vector3.Distance(Outline[^1],Outline[0])));
+    static System.Collections.Generic.List<Vector2>[] BuildGateGaps(Vector3[] trace)
+    {
+        var gaps=new System.Collections.Generic.List<Vector2>[trace.Length-1];
+        for(int i=0;i<gaps.Length;i++)gaps[i]=CampusLakeside.Openings(trace[i],trace[i+1]);
         return gaps;
     }
 
@@ -23,8 +27,8 @@ internal static class CampusFence
     {
         var spot=new Vector3(x,y,z);
         float clearance=shrub?.79f:.52f;
-        for(int i=0;i<Outline.Length;i++){
-            Vector3 a=Outline[i],direction=Outline[(i+1)%Outline.Length]-a;
+        for(int i=0;i<Outline.Length-1;i++){
+            Vector3 a=Outline[i],direction=Outline[i+1]-a;
             float length=direction.magnitude;
             direction/=length;
             float along=Vector3.Dot(spot-a,direction);
@@ -45,14 +49,23 @@ internal static class CampusFence
     internal static Transform Build(Transform parent)
     {
         var mesh=new CampusPropMesh();
-        for(int i=0;i<Outline.Length;i++){
-            Vector3 a=Outline[i],b=Outline[(i+1)%Outline.Length];
+        Append(mesh,Outline,GateGaps);
+        Append(mesh,ShoreReturn,ShoreGaps);
+        var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
+        Transform fence=mesh.Build(parent,"Кирпичные столбы и металлическая ограда",ink,Vector3.zero);
+        fence.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
+        return fence;
+    }
+
+    static void Append(CampusPropMesh mesh,Vector3[] trace,System.Collections.Generic.List<Vector2>[] openings)
+    {
+        for(int i=0;i<trace.Length-1;i++){
+            Vector3 a=trace[i],b=trace[i+1];
             Vector3 forward=(b-a).normalized;
             float length=Vector3.Distance(a,b);
-            mesh.Place(a,Quaternion.LookRotation(forward));
             var rotation=Quaternion.LookRotation(forward);
             float next=0;
-            foreach(var gap in GateGaps[i]){
+            foreach(var gap in openings[i]){
                 mesh.Place(a,rotation);
                 if(gap.x>next+.13f){
                     if(next==0)Pillar(mesh,0,false);
@@ -64,12 +77,11 @@ internal static class CampusFence
             }
             mesh.Place(a,rotation);
             if(next==0)Pillar(mesh,0,false);
-            if(next<length-.13f)Rail(mesh,next,length);
+            if(next<length-.13f){
+                Rail(mesh,next,length);
+                if(i==trace.Length-2)Pillar(mesh,length,true);
+            }
         }
-        var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
-        Transform fence=mesh.Build(parent,"Кирпичные столбы и металлическая ограда",ink,Vector3.zero);
-        fence.GetComponent<MeshFilter>().sharedMesh.UploadMeshData(true);
-        return fence;
     }
 
     static void Gate(CampusPropMesh mesh,Vector3 start,Vector3 forward,Quaternion rotation,float at,int hand)

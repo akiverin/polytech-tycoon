@@ -16,8 +16,8 @@ internal static class CampusCycleParking
     internal static void Build(Transform parent,Shader shader)
     {
         var ink=new Material(shader);
-        BuildBay(parent,ink,CampusSite.Point(-35.34f,.23f,.148f),true);
-        BuildBay(parent,ink,CampusSite.Point(-35.34f,1.96f,.148f),false);
+        BuildBay(parent,ink,CampusSite.Point(-39.35f,-5.51f,CampusSite.WalkY),true);
+        BuildBay(parent,ink,CampusSite.Point(-39.35f,-4.15f,CampusSite.WalkY),false);
     }
 
     static void BuildBay(Transform parent,Material ink,Vector3 position,bool bicycle)

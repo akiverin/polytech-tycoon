@@ -91,6 +91,7 @@ public static class CampusSprites
 
 internal enum CampusJob { Student, Faculty, Cleaner, Cook, Guard, Medic }
 
+[DefaultExecutionOrder(-25)]
 [RequireComponent(typeof(SpriteRenderer))]
 public sealed class CampusActor : MonoBehaviour
 {
@@ -102,7 +103,8 @@ public sealed class CampusActor : MonoBehaviour
     float turnDistance, stride, lastStride=-1;
     SpriteRenderer travelArt;
     bool sitting,eating;
-    Vector3 seatForward;
+    Vector3 seatForward,roadOffset,roadDisplayPosition;
+    bool showingRoadOffset;
     public int Look => look;
     internal CampusJob Job;
     internal int EmployeeId, Building, Floor;
@@ -205,7 +207,38 @@ public sealed class CampusActor : MonoBehaviour
         travelArt.sprite=CampusTravelArt.Rider(riding,poseRow,poseFrame,look);
     }
 
+    void RestoreRoadPosition()
+    {
+        if(!showingRoadOffset)return;
+        // A schedule can rehome an actor before disabling it.
+        if((transform.position-roadDisplayPosition).sqrMagnitude<.000001f)transform.position-=roadOffset;
+        showingRoadOffset=false;
+    }
+
+    void Update()=>RestoreRoadPosition();
+
+    void OnDisable()
+    {
+        RestoreRoadPosition();
+        roadOffset=Vector3.zero;
+    }
+
+    void YieldAtRoad()
+    {
+        if(gameObject.layer!=8 || sitting || look==CampusSprites.LookCount){
+            roadOffset=Vector3.zero;
+            return;
+        }
+        Vector3 target=FacultyParking.PedestrianOffset(transform.position);
+        roadOffset=Vector3.MoveTowards(roadOffset,target,Time.deltaTime*(target==Vector3.zero?2.45f:6.4f));
+        if(roadOffset.sqrMagnitude<.000001f)return;
+        roadDisplayPosition=transform.position+roadOffset;
+        transform.position=roadDisplayPosition;
+        showingRoadOffset=true;
+    }
+
     void LateUpdate(){
+        YieldAtRoad();
         if(Job==CampusJob.Medic)return;
         if(Job==CampusJob.Cleaner || Job==CampusJob.Guard){UpdateTravelArt();return;}
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));

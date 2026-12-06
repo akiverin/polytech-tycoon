@@ -217,6 +217,7 @@ internal sealed class CampusServices : MonoBehaviour
                 SecurityUpgrade.Sirens=>CampusIcon.Siren,
                 SecurityUpgrade.FireSafety=>CampusIcon.Fire,
                 SecurityUpgrade.Perimeter=>CampusIcon.Fence,
+                SecurityUpgrade.Checkpoint=>CampusIcon.Staff,
                 SecurityUpgrade.Cameras=>CampusIcon.Camera,
                 _=>CampusIcon.Scanner
             };
@@ -228,7 +229,7 @@ internal sealed class CampusServices : MonoBehaviour
             if(ServiceAction(new Rect(w-ticket-12,y+7,ticket,33),installed?"Готово":Cash(price),
                 !installed && requirement==null && state.CanAfford(price)) && state.InstallSecurity(upgrade)){
                 CampusSound.Play("upgrade");
-                if(upgrade==SecurityUpgrade.Perimeter)world.RefreshFence();
+                if(upgrade is SecurityUpgrade.Perimeter or SecurityUpgrade.Checkpoint)world.RefreshFence();
                 else floors.RefreshEntryService();
             }
         }

@@ -13,7 +13,7 @@ internal static class CampusTravelArt
     static readonly Vector3 ForecourtJoin=CampusSite.Approach[0];
     internal static readonly Vector3 PromenadeJoin=CampusLakeside.TerraceJoin;
     static readonly Vector3[] RackApproaches={
-        ForecourtJoin,CampusSite.Point(-35.42f,-.7f,.15f),CampusSite.Point(-35.42f,1.17f,.15f)
+        ForecourtJoin,CampusSite.Point(-39.35f,-6.68f,CampusSite.WalkY),CampusSite.Point(-39.35f,-4.82f,CampusSite.WalkY)
     };
     static readonly Vector3[] WalkIn=CampusSite.Approach.Concat(CampusSite.EntrySteps).ToArray();
     static readonly Way[] Approaches=BuildApproaches();

@@ -69,6 +69,7 @@ public static class CampusGround
             m.UploadMeshData(true);
             string texture=(building?"photo-":"surface")+tex;
             var ink=Surface(!building && tex is 12 or 16?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/"+texture):null,clear);
+            if(!building && tex==11)CampusGroundPaths.Apply(ink);
             if(building){
                 ink.SetFloat("_CampusStorey",3.6f);
                 if(tex>=20 && tex<=24){
