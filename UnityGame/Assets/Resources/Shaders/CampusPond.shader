@@ -12,7 +12,7 @@ Shader "Campus/Painted pond" {
     struct Input { float4 vertex : POSITION; float2 uv : TEXCOORD0; };
     struct Output { float4 position : SV_POSITION; float2 uv : TEXCOORD0; float2 ground:TEXCOORD1; };
     sampler2D _MainTex;
-    float _CampusWind, _CampusModelEast;
+    float _CampusWind, _CampusModelEast, _CampusModelScale;
 
     Output vert(Input v) {
         Output o; o.position=UnityObjectToClipPos(v.vertex); o.uv=v.uv;
@@ -52,14 +52,14 @@ Shader "Campus/Painted pond" {
         // Warm panes, and a second cooler band like a broken reflection of the sky.
         float reflectionDepth=saturate(waterDistance/12.3);
         float xf=p.x+shift*.16+reflectionDepth*sin(p.y*3.1+phase)*1.25;
-        float facadeX=xf-_CampusModelEast;
+        float facadeX=(xf-_CampusModelEast)/_CampusModelScale;
         float track=1-abs(frac((facadeX+12.65)*.71)-.5)*2;
         float pulse=Speckle(floor(float2(xf*3.6,p.y*10)));
         float bank=smoothstep(-13,-10,facadeX)*(1-smoothstep(10,13,facadeX))*(1-smoothstep(.04,1,reflectionDepth));
         float onWater=step(.51,pulse)*smoothstep(.18,.88,track)*bank;
         float right=step(-.65,facadeX);
         float ribbon=lerp((facadeX+12.5)/11.85,(facadeX+.65)/11.95,right);
-        float circuit=CampusRibbonSeed(ribbon,right*2,312,7);
+        float circuit=CampusRibbonCircuit(ribbon,right*2,312,7).r;
         float shine=onWater*CampusCircuitPower(circuit)*_CampusAtmosphere.y;
         float lampDistance=min(min(abs(xf+18),abs(xf+10)),min(abs(xf+3),min(abs(xf-6),abs(xf-14))));
         float lampRipple=step(.54,pulse)*exp(-lampDistance*lampDistance*3.9)*
@@ -67,7 +67,7 @@ Shader "Campus/Painted pond" {
         float sky=smoothstep(.54,.94,weave)*smoothstep(.52,.96,pulse);
         float sunSmear=sky*(1-smoothstep(2.15,13,abs(xf-4.1+drift*2.1)))*
             (1-smoothstep(.2,1,reflectionDepth))*_CampusAtmosphere.x;
-        painted+=half3(.64,.36,.15)*shine*(.4+_CampusAtmosphere.z*.15);
+        painted+=CampusCircuitHue(circuit)*shine*(.22+_CampusAtmosphere.z*.12);
         painted+=half3(.39,.28,.14)*lampRipple;
         painted+=_CampusSunColor.rgb*.33*sunSmear;
         painted+=half3(.08,.15,.23)*sky*_CampusAtmosphere.w*.41;

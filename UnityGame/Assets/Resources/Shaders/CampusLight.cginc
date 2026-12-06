@@ -5,7 +5,7 @@ float _CampusNight;
 float _CampusColorGrade;
 // Golden hour, lit windows, rain, and blue hour.
 float4 _CampusAtmosphere;
-// Street lamps, campus closing, and daylight reaching a room.
+// Street lamps, progress toward closing time, daylight and the saved evening’s room roster.
 float4 _CampusLights;
 float4 _CampusSunColor;
 sampler2D _CampusWindowCircuits;
@@ -34,15 +34,20 @@ half3 CampusGrade(half3 baseColor,half indoors)
     return saturate(pigment*tint+coolShadow);
 }
 
-float CampusRibbonSeed(float u,float tile,float pixels,float band)
+float2 CampusRibbonCircuit(float u,float tile,float pixels,float band)
 {
     float column=min(pixels-1,floor(saturate(u)*pixels))+.5;
-    return tex2D(_CampusWindowCircuits,float2((tile*312+column)/1248,1-(band+.5)/8)).r;
+    return tex2D(_CampusWindowCircuits,float2((tile*312+column)/1248,1-(band+.5)/8)).rg;
 }
 
 half CampusCircuitPower(float seed)
 {
-    return step(.02,seed);
+    // A stable roster for each calendar day. The vestibule is the last room to close.
+    float roster=frac(seed*13.37+_CampusLights.w);
+    bool entrance=seed>.994;
+    float cutoff=entrance?1.0:lerp(.075,.955,saturate((roster-.32)/.68));
+    float off=1-smoothstep(cutoff-.028,cutoff,_CampusLights.y);
+    return seed>.001 && (entrance || roster>=.32)?off:0;
 }
 
 float CampusWindowSeed(float x,float floorIndex)
@@ -58,7 +63,17 @@ half CampusWindowPower(float x,float floorIndex)
 
 half3 CampusCircuitHue(float seed)
 {
-    return lerp(half3(1,.89,.62),half3(1,.61,.32),frac(seed*2.7+.17));
+    return lerp(half3(1,.72,.44),half3(1,.85,.66),frac(seed*9.73+.17));
+}
+
+// A soft ceiling lamp brightens the top of the room and falls away towards its jambs and sill.
+half3 CampusLampFace(float seed,half down,half across)
+{
+    half shade=saturate(down);
+    half radius=(across-.49)*1.6;
+    half core=saturate(1-radius*radius)*(.32+.68*(1-shade));
+    half3 amber=CampusCircuitHue(seed);
+    return lerp(amber*half3(.73,.65,.64),amber+half3(.035,.045,.055),.16+.84*core);
 }
 
 half3 CampusWindowHue(float x,float floorIndex)

@@ -91,9 +91,10 @@ Shader "Campus/Pixel Surface" {
       half3 shaded=CampusGrade(c.rgb,0);
       if(_CampusRoofSign>.5) return fixed4(lerp(shaded,half3(1,1,1),smoothstep(.57,.84,_CampusNight)),c.a);
       if(_CampusFacade>4.5){
-        // Solid panes of the vestibule, bridge and brick wing share the evening lighting.
-        half3 hot=lerp(half3(.98,.78,.55),half3(1,.90,.70),saturate(c.g));
-        shaded=lerp(shaded,hot,_CampusAtmosphere.y);
+        float seed=i.color.a;
+        half power=CampusCircuitPower(seed)*_CampusAtmosphere.y;
+        shaded=lerp(shaded,CampusLampFace(seed,1-i.uv.y,i.uv.x),power);
+        c.a=1;
       }
       else if(_CampusFacade>3.5){
         float seed=i.color.a;
@@ -117,12 +118,17 @@ Shader "Campus/Pixel Surface" {
       }
       else if(_CampusFacade>.5){
         // Glass coverage is painted per pixel; frames and the high ground-floor wall stay opaque.
-        half glass=c.a;
-        float band=min(7,floor((1-saturate(i.uv.y))*8));
-        float section=floor(saturate(i.uv.x)*8);
-        half warmth=frac(section*.37+band*.19+_CampusCircuitTile*.13);
-        half3 interior=lerp(half3(1,.85,.66),half3(.96,.91,.77),warmth);
-        shaded=lerp(shaded,interior,glass*_CampusAtmosphere.y);
+        float row=(1-saturate(i.uv.y))*284;
+        float band=clamp(floor(row/34),0,7);
+        float down=band>6.5?(row-247)/11:(row-8-band*34)/22;
+        float2 circuit=CampusRibbonCircuit(i.uv.x,_CampusCircuitTile,_MainTex_TexelSize.z,band);
+        half power=CampusCircuitPower(circuit.x)*_CampusAtmosphere.y;
+        half3 lamp=CampusLampFace(circuit.x,down,circuit.y);
+        half3 glass=lerp(shaded,lamp,power);
+        // Amber catching the reveals, without flooding the opaque spandrel between floors.
+        half falloff=1-smoothstep(0,.27,max(-down,down-1));
+        half3 reveal=shaded+CampusCircuitHue(circuit.x)*power*falloff*.105;
+        shaded=lerp(reveal,glass,c.a);
         c.a=1;
       }
       #ifdef CAMPUS_PAVING

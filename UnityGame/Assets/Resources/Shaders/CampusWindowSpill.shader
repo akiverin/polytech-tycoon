@@ -25,14 +25,14 @@ Shader "Campus/Pixel window spill" {
        float strength;
        half3 amber;
        if (kind>1.5 && kind<2.5) {
-           strength=.34*(1-_CampusLights.y*.70)*_CampusAtmosphere.y*body*shape;
+           strength=.30*CampusCircuitPower(1)*_CampusAtmosphere.y*body*shape;
            amber=half3(1,.76,.49);
        } else {
            float seed=i.window.x;
            if(kind<3.5){
                float right=step(-.65,i.window.x);
                float u=lerp((i.window.x+12.5)/11.85,(i.window.x+.65)/11.95,right);
-               seed=CampusRibbonSeed(u,right*2,312,i.window.y);
+               seed=CampusRibbonCircuit(u,right*2,312,i.window.y).r;
            }
            float air=step(.5,kind)*(1-step(1.5,kind))+step(4.5,kind);
            float gain=lerp(.46,.065+_CampusAtmosphere.z*.09,air);

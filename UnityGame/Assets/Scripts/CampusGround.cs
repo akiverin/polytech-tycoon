@@ -27,6 +27,7 @@ public static class CampusGround
         var shader=Resources.Load<Shader>("Shaders/CampusSurface");
         var pond=Resources.Load<Shader>("Shaders/CampusPond");
         Shader.SetGlobalFloat("_CampusModelEast",CampusSite.ModelEast);
+        Shader.SetGlobalFloat("_CampusModelScale",CampusSite.ModelScale);
         Shader.SetGlobalTexture("_CampusWindowCircuits",Resources.Load<Texture2D>("CampusModel/window-circuits"));
         ReadLayers(parent,shader,pond,"grounds");
         var campus=new GameObject("Кампус по фотографиям").transform;
@@ -59,6 +60,7 @@ public static class CampusGround
                 colors[i]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
             }
             var triangles=new int[indices];for(int i=0;i<indices;i++) triangles[i]=reader.ReadInt32();
+            if(building && tex==-2)AssignGlassCircuits(pos,triangles,colors);
             var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
             m.vertices=pos;m.uv=uv;m.colors32=colors;
             if(!building){
@@ -84,6 +86,30 @@ public static class CampusGround
             AddMesh(parent,building?"Фасады и кровля "+tex:m.name,m,ink);
         }
     }
+    // In the photo mesh each glass face is an indexed quad. Assign its room at the centre so
+    // both triangles, including panes straddling a room boundary, use a single light switch.
+    static void AssignGlassCircuits(Vector3[] vertices,int[] triangles,Color32[] colours)
+    {
+        for(int i=0;i<triangles.Length;i+=6){
+            var bounds=new Bounds(vertices[triangles[i]],Vector3.zero);
+            for(int j=1;j<6;j++)bounds.Encapsulate(vertices[triangles[i+j]]);
+            byte circuit=PhotoRoomCircuit(bounds.center);
+            for(int j=0;j<6;j++)colours[triangles[i+j]].a=circuit;
+        }
+    }
+
+    internal static byte PhotoRoomCircuit(Vector3 local)
+    {
+        if(local.z<10)return 255; // Vestibule doors, side glazing and transoms.
+        if(local.z<22.5f && local.y>7 && local.y<10.5f)return 217; // Enclosed bridge.
+        int col=Mathf.FloorToInt((local.x+30)/5.1f);
+        int row=Mathf.FloorToInt((local.z+.25f)/5.1f);
+        int floor=Mathf.FloorToInt(local.y/3.6f);
+        uint key=unchecked((uint)(col*73856093 ^ row*19349663 ^ floor*83492791));
+        key=(key^(key>>16))*0x7feb352du;
+        return (byte)(1+((key^(key>>15))%249));
+    }
+
     [System.Serializable] class Plant {public float x,y,h;public int k;public bool flip;}
     [System.Serializable] class Grove {public Plant[] plants;}
     static void AddPark(Transform parent,Shader surface)

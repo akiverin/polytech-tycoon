@@ -146,7 +146,7 @@ public sealed class CampusClock : MonoBehaviour
         float beam=Sunlight*(1-cloud*.66f);
         Shader.SetGlobalVector("_CampusTint",new Vector4(tint.r,tint.g,tint.b,1));
         Shader.SetGlobalVector("_CampusAtmosphere",new Vector4(gold,windowLight,wet,blueHour));
-        Shader.SetGlobalVector("_CampusLights",new Vector4(lamps,closing,beam,0));
+        Shader.SetGlobalVector("_CampusLights",new Vector4(lamps,closing,beam,((DayIndex-1)%17)*.381966f));
         Shader.SetGlobalColor("_CampusSunColor",incoming);
         Shader.SetGlobalFloat("_CampusNight",1-Sunlight);
 

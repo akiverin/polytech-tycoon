@@ -73,13 +73,13 @@ public sealed class CampusDayShadows : MonoBehaviour
                 Fan(high,path+outward*(length+1.5f),across,.25f,.69f,1,x,6);
         }
 
-        // The entrance retains a low courtesy light after the final classroom circuits are off.
+        // The last glow on the landing follows the same switch as the doors.
         Fan(CampusSite.Entry(0,3.23f,.65f),CampusSite.Entry(0,7.57f,.14f),Vector3.right,2.15f,2.68f,2,0);
-        foreach(int bay in new[]{1,4,7,10,14}){
-            float x=CampusSite.ModelEast+CampusArchitecture.ParkBrickWindowX(bay)*CampusSite.ModelScale;
-            float circuit=CampusArchitecture.BrickCircuit(CampusArchitecture.ParkBrickFace,bay,CampusArchitecture.ParkBrickBays,0)/255f;
-            float z=CampusSite.ModelNorth+22.1f*CampusSite.ModelScale;
-            var sill=new Vector3(x,2.05f,z);
+        // Centres of the north-facing ground-floor bays of the photographic brick wing.
+        foreach(int bay in new[]{1,5,9,13,17}){
+            var local=new Vector3(19.23f-bay*2.555f,2.18f,51.86f);
+            float circuit=CampusGround.PhotoRoomCircuit(local)/255f;
+            var sill=CampusSite.ModelOffset+local;
             var ground=sill+new Vector3(.1f,-1.91f,4f);
             Fan(sill,ground,Vector3.right,.50f,1.23f,5,circuit);
             Fan(sill+new Vector3(0,-1.91f,.03f),ground,Vector3.right,.50f,1.35f,4,circuit);
