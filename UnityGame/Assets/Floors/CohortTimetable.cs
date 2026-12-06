@@ -244,7 +244,7 @@ internal sealed partial class CohortJourney
         if(state.timetableEnabled && CampusCommute.Minute>=AcademicState.GroupEndMinute(group) &&
             (!state.IsRoomTeaching(room.Key) || CampusClock.CampusMinutes>=state.timetableStart+AcademicState.TimetableLessonMinutes))
             StartCampusDeparture();
-        if(leavingCampus && AllAtDestination)return;
+        if(AllAtDestination && (leavingCampus || !root.gameObject.activeSelf && !DiningActive))return;
         if(DiningActive)TickLunch(dt);
         bool done=true;
         for(int i=0;i<students.Length;i++){

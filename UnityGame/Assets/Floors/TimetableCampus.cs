@@ -102,7 +102,8 @@ public sealed partial class CampusFloors
                 break;
             case 1:
                 if(CampusClock.CampusMinutes<State.timetableStart+AcademicState.TimetableLessonMinutes){
-                    foreach(var cohort in teachingGroups)cohort.TryRestroomVisit();
+                    foreach(var cohort in teachingGroups)
+                        if(cohort.OnPlan(plan))cohort.TryRestroomVisit();
                     return;
                 }
                 State.RingScheduledBell();
