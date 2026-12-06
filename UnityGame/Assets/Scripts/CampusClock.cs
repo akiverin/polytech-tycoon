@@ -27,12 +27,12 @@ public sealed class CampusClock : MonoBehaviour
     public static float Sunlight {get;private set;}
     public static Vector2 GroundShadow {get;private set;}
     double previous,nextSave;
-    internal const int TripleSpeedLevel=11;
+    const int TripleSpeedLevel=5, QuadrupleSpeedLevel=10;
     const string SpeedKey="polytech.clock.speed";
-    static int speed=1;
+    int speed=1;
     int previousMinute=-1, settledDay;
     float dawnUntil;
-    bool restoringNight,speedValidated;
+    bool restoringNight;
     CampusWorld world;
     CampusStorm storm;
     CampusOptions options;
@@ -41,7 +41,7 @@ public sealed class CampusClock : MonoBehaviour
         world=GetComponent<CampusWorld>();
         options=GetComponent<CampusOptions>();
         storm=new CampusStorm(transform);
-        speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,3);
+        speed=Mathf.Clamp(PlayerPrefs.GetInt(SpeedKey,1),1,4);
         calendar=ReadSavedClock(saved,out restoringNight);
         if(CampusSession.AtTitle)calendar=(16.7-Opening)*SecondsPerHour;
         SetRunning(false);
@@ -70,6 +70,10 @@ public sealed class CampusClock : MonoBehaviour
     internal void SetRunning(bool running)
     {
         previous=Time.realtimeSinceStartupAsDouble;
+        if(running){
+            if(!floors)floors=GetComponent<CampusFloors>();
+            if(floors)speed=Mathf.Min(speed,MaximumSpeed(floors.UniversityLevel));
+        }
         Time.timeScale=!CampusSession.InForeground?0:CampusSession.AtTitle?1:running?speed:0;
         PaintLight();
     }
@@ -86,10 +90,6 @@ public sealed class CampusClock : MonoBehaviour
         calendar+=(now-previous)*speed;
         previous=now;
         if(!floors)floors=GetComponent<CampusFloors>();
-        if(floors && !speedValidated){
-            speedValidated=true;
-            if(speed==3 && floors.UniversityLevel<TripleSpeedLevel)ChangeSpeed(2);
-        }
         if(floors && settledDay!=DayIndex){
             if(settledDay>0 || restoringNight)dawnUntil=Time.unscaledTime+5;
             settledDay=DayIndex;floors.GameState.AdvanceFinancialDay(settledDay);
@@ -202,7 +202,7 @@ public sealed class CampusClock : MonoBehaviour
         float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         float width=Screen.width/s;
         if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && (!CampusProjects.Blocked || CampusProjects.ShowHud) && !CampusTransitPanel.Blocked)
-            Draw(width,floors.UniversityLevel>=TripleSpeedLevel);
+            Draw(width,MaximumSpeed(floors.UniversityLevel));
         if(dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
             float bw=Mathf.Min(width-24,302);var r=new Rect((width-bw)/2,101,bw,52);
@@ -224,13 +224,18 @@ public sealed class CampusClock : MonoBehaviour
         return ClockRect(width).Contains(point) || CampusOptions.ConsoleEnabled && ConsoleRect(width).Contains(point);
     }
 
-    void ChangeSpeed(int value)
+    internal static int MaximumSpeed(int universityLevel)
+        =>universityLevel>=QuadrupleSpeedLevel?4:universityLevel>=TripleSpeedLevel?3:2;
+
+    void CycleSpeed(int maximum)
     {
-        speed=value;SetRunning(true);
-        PlayerPrefs.SetInt(SpeedKey,value);Store();
+        speed=speed<maximum?speed+1:1;
+        SetRunning(CampusSession.Running);
+        PlayerPrefs.SetInt(SpeedKey,speed);
+        Store();
     }
 
-    void Draw(float width,bool triple)
+    void Draw(float width,int maximum)
     {
         bool day=Sunlight>.30f;
         Rect r=ClockRect(width);
@@ -245,8 +250,21 @@ public sealed class CampusClock : MonoBehaviour
         CampusPalette.Icon(new Rect(speedButton.x+2,speedButton.y+5,17,17),CampusIcon.Speed);
         CampusUI.Label(new Rect(speedButton.x+19,speedButton.y,24,26),"×"+speed,13,CampusPalette.Navy,true);
         if(GUI.Button(speedButton,GUIContent.none,GUIStyle.none)){
-            ChangeSpeed(speed<(triple?3:2)?speed+1:1);
+            CycleSpeed(maximum);
             CampusSound.Play("tap");
+        }
+        if(Event.current.type==EventType.Repaint && speedButton.Contains(Event.current.mousePosition)){
+            string hint=maximum switch {
+                2=>$"×3 с уровня {TripleSpeedLevel}   ·   ×4 с уровня {QuadrupleSpeedLevel}",
+                3=>$"Скорость ×1–×3   ·   ×4 с уровня {QuadrupleSpeedLevel}",
+                _=>"Скорость ×1–×4"
+            };
+            var tip=new Rect(r.x,r.yMax+4,209,26);
+            if(CampusOptions.ConsoleEnabled)tip.x=Mathf.Max(5,ConsoleRect(width).x-tip.width-6);
+            int depth=GUI.depth;GUI.depth=-84;
+            CampusPalette.Tile(tip,CampusPalette.Navy);
+            CampusUI.Label(new Rect(tip.x+9,tip.y,tip.width-18,tip.height),hint,11,CampusPalette.Paper,true,TextAnchor.MiddleCenter);
+            GUI.depth=depth;
         }
         if(CampusPalette.IconButton(new Rect(r.xMax-35,r.y+1,33,31),CampusIcon.Radio,"Радио кампуса",CampusPalette.Navy))
             options.OpenRadio();

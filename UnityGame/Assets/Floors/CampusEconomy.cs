@@ -13,6 +13,7 @@ internal sealed class CampusEconomy
     public int perimeterPrice, checkpointPrice, extraParkingPrice;
     public int firstWingFloorPrice, firstWingFloorStep, secondWingFloorPrice, secondWingFloorStep;
     public int baseTuition, interiorTuition, equipmentTuition, trainingTuition;
+    public int earlyTuitionBonus, earlyTuitionLessons;
     public int profileBonusPercent, experienceBonusPercent, studioBonusPercent, departmentBonusPercent;
     public int mentoringTuition, practiceTuition;
     public int baseTeachingCost, teachingCostPerStudent, equipmentCost;

@@ -77,6 +77,7 @@ internal sealed partial class AcademicState
         var balance=CampusEconomy.Data;
         var t=Teacher(instructor);
         int rate=balance.baseTuition+balance.interiorTuition*interior+balance.equipmentTuition*equipment;
+        if(lessons<balance.earlyTuitionLessons && PrimaryClassrooms(room.id))rate+=balance.earlyTuitionBonus;
         rate+=(CampusStudios.For(room.id)?.Premium??0)*balance.studioBonusPercent/100;
         rate+=DepartmentTuition(room.id);
         if(t!=null){
