@@ -14,7 +14,8 @@ Shader "Campus/Pixel Surface" {
     sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile, _CampusRoofSign, _CampusStorey;
     sampler2D _CampusGroundPaths;
     float4 _CampusPathMap;
-    float _CampusRoadApron;
+    float _CampusRoadApron, _CampusExtraParking;
+    float4 _CampusExtraParkingBounds;
     half GroundGrain(float2 id) {
       float3 h=frac(float3(id.xyx)*float3(.1031,.1027,.1099));
       h+=dot(h,h.yzx+19.19);
@@ -24,14 +25,16 @@ Shader "Campus/Pixel Surface" {
       half cobble=GroundGrain(floor(position*13));
       half freckles=GroundGrain(floor(position*26)+13.8);
       half oldTar=GroundGrain(floor(position*2.7)+37.0);
-      half3 asphalt=lerp(half3(.356,.364,.334),half3(.52,.501,.430),oldTar*.53+cobble*.37);
-      asphalt+=step(.927,freckles)*half3(.047,.036,.022)-step(freckles,.047)*.021;
+      half3 asphalt=lerp(half3(.368,.381,.365),half3(.49,.488,.445),oldTar*.52+cobble*.39);
+      asphalt+=step(.958,freckles)*half3(.034,.028,.019)-step(freckles,.035)*.019;
       return asphalt;
     }
     half3 GroundMaterials(half3 lawn,float2 position) {
       float2 texel=(position-_CampusPathMap.xy)*_CampusPathMap.z;
       half4 mask=tex2D(_CampusGroundPaths,texel);
       clip(.5-mask.r);
+      if(all(abs(position-_CampusExtraParkingBounds.xy)<_CampusExtraParkingBounds.zw))
+        mask.b*=_CampusExtraParking;
       half grit=GroundGrain(floor(position*18));
       half field=GroundGrain(floor(position*3.4)+7);
       half clump=lerp(.24,-.26,grit);
@@ -40,6 +43,9 @@ Shader "Campus/Pixel Surface" {
       half3 sand=lerp(half3(.505,.444,.293),half3(.702,.619,.425),grit*.61+field*.25);
       half3 color=lerp(lawn,sand,cover.a*.86);
       color=lerp(color,gravel,cover.b*.98);
+      half edge=smoothstep(.04,.44,mask.g)*(1-smoothstep(.55,.88,mask.g));
+      half3 dust=lerp(half3(.43,.410,.345),half3(.53,.504,.422),grit*.55+field*.25);
+      color=lerp(color,dust,edge*.58);
       return lerp(color,WornDrive(position),cover.g);
     }
     V vert(A v){

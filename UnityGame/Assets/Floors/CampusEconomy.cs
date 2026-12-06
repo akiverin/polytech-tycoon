@@ -10,7 +10,7 @@ internal sealed class CampusEconomy
 
     public int startingCash, firstRoomPrice, secondRoomPrice, classroomPrice, lectureHallPrice, conferenceHallPrice;
     public int upperFloorPremium, expansionPremium;
-    public int perimeterPrice, checkpointPrice;
+    public int perimeterPrice, checkpointPrice, extraParkingPrice;
     public int firstWingFloorPrice, firstWingFloorStep, secondWingFloorPrice, secondWingFloorStep;
     public int baseTuition, interiorTuition, equipmentTuition, trainingTuition;
     public int profileBonusPercent, experienceBonusPercent, studioBonusPercent, departmentBonusPercent;

@@ -12,37 +12,53 @@ internal static class CampusBenches
     {
         internal readonly Vector3 position;
         internal readonly Quaternion rotation;
-        internal Bay(Vector3[] path,float x,float z,float side,float setback,float ground=Lawn)
+        internal Bay(Vector3 point,Vector3 facing)
+        {
+            position=new Vector3(point.x,Lawn,point.z);
+            rotation=Quaternion.LookRotation(facing,Vector3.up);
+        }
+
+        internal bool Fits => CampusSite.FurnitureClear(position,rotation,.92f,.40f) &&
+            CampusSite.FurnitureClear(position+rotation*new Vector3(BinOffset,0,-.05f),rotation,.23f,.23f);
+    }
+
+    static readonly Bay[] Bays=BuildBays();
+
+    static Bay[] BuildBays()
+    {
+        var bays=new List<Bay>();
+        Add(CampusSite.WaterfrontDrive,-19.7f,-3.6f,-1,3.55f);
+        Add(CampusSite.WaterfrontDrive,-.9f,-3.6f,-1,3.55f);
+        Add(CampusSite.WaterfrontDrive,18.7f,-2.8f,-1,3.55f);
+        Add(CampusSite.WaterfrontDrive,34.6f,-1.2f,-1,3.55f);
+        Add(CampusSite.ParkingEntry,-25.5f,-2.7f,-1,3.60f);
+        Add(CampusSite.ParkingEntry,-20.1f,5.1f,1,3.60f);
+        Add(CampusSite.ForecourtDrive,10.1f,11.4f,1,3.65f);
+        Add(CampusSite.OuterDrive,34.8f,17.1f,1,3.65f);
+        return bays.ToArray();
+
+        void Add(Vector3[] path,float x,float z,float side,float setback)
         {
             var sample=new Vector3(x,CampusLakeside.SurfaceY,z);
-            float best=float.PositiveInfinity;
-            Vector3 at=sample,inward=Vector3.forward;
-            for(int i=1;i<path.Length;i++){
-                var a=path[i-1];var delta=path[i]-a;
-                float length=delta.sqrMagnitude;
-                if(length<.00001f)continue;
-                var nearest=a+delta*Mathf.Clamp01(Vector3.Dot(sample-a,delta)/length);
-                float distance=(sample-nearest).sqrMagnitude;
-                if(distance>=best)continue;
-                best=distance;at=nearest;
-                inward=Vector3.Cross(Vector3.up,delta).normalized*side;
+            var road=new CampusFootpath(path);
+            float station=road.Nearest(sample);
+            foreach(float shift in new[]{0f,1.9f,-1.9f,3.8f,-3.8f}){
+                float at=station+shift;
+                var point=road.At(at);
+                var normal=Vector3.Cross(Vector3.up,road.At(at+.25f)-road.At(at-.25f)).normalized;
+                if(normal.sqrMagnitude<.0001f)continue;
+                foreach(float bank in new[]{side,-side}){
+                    var facing=normal*bank;
+                    var bay=new Bay(point-facing*setback,facing);
+                    if(!bay.Fits)continue;
+                    if(bays.Exists(other=>CampusSite.GroundDistanceSquared(other.position,bay.position)<7.8f))continue;
+                    bays.Add(bay);
+                    return;
+                }
             }
-            at-=inward*setback;
-            position=new Vector3(at.x,ground,at.z);
-            rotation=Quaternion.LookRotation(inward,Vector3.up);
         }
     }
 
-    static readonly Bay[] Bays={
-        new(CampusSite.Verges[0],-19.7f,-8.1f,-1,1.26f),
-        new(CampusSite.Verges[0],-.9f,-7.3f,-1,1.26f),
-        new(CampusSite.Verges[0],18.7f,-6.5f,-1,1.26f),
-        new(CampusSite.Verges[0],34.6f,-4.9f,-1,1.26f),
-        new(CampusSite.WestWalk,-25.5f,-2.7f,-1,1.35f),
-        new(CampusSite.Verges[1],-20.1f,5.1f,-1,1.28f),
-        new(CampusSite.Verges[2],10.1f,14.4f,1,1.35f),
-        new(CampusSite.Verges[3],36.8f,17.1f,1,1.32f)
-    };
     internal static int Count=>Bays.Length;
     internal static Vector3 Seat(int i)=>Bays[i].position+Vector3.up*.49f;
     internal static Vector3 Facing(int i)=>Bays[i].rotation*Vector3.forward;
