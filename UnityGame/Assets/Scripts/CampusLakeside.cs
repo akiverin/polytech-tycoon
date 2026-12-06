@@ -26,7 +26,6 @@ internal static class CampusLakeside
 
     internal static readonly Vector3[] SouthGate=Curve(TerraceJoin,P(-.72f,-6.04f),P(-.72f,-7.26f));
     static readonly Vector3[] NearBank=Curve(SouthGate[^1],P(2.07f,-7.33f),P(5.75f,-7.01f));
-    internal static readonly Vector3[] FromTerrace=Join(CampusSite.Follow(CampusSite.WaterfrontDrive,TerraceJoin,CampusSite.Approach[0]),CampusSite.Approach,CampusSite.EntrySteps);
     static readonly Vector3[] DockWalk=Curve(CampusSite.CheckpointWalk);
     static readonly Vector3[] FishFork=Curve(P(21,-2.62f),P(22.46f,-4.31f),P(23.04f,-5.55f));
 
@@ -35,11 +34,23 @@ internal static class CampusLakeside
     static readonly Vector3[] Engineering=AlongEastDrive(CampusSite.CircuitWalk[0],CampusSite.CircuitWalk);
     static readonly Vector3[] Court=AlongEastDrive(CampusSite.CourtWalk[0],CampusSite.CourtWalk);
 
-    internal static readonly Vector3[] ToPark=Join(Part(ShoreEast,CampusSite.EastJunction),EastPark);
-    internal static readonly Vector3[] ToCourt=Join(Part(ShoreEast,CampusSite.EastJunction),Court);
-    internal static readonly Vector3[] ToCircuit=Join(Part(ShoreEast,CampusSite.EastJunction),Engineering);
-    internal static readonly Vector3[] ToFishing=Join(Part(ShoreEast,FishFork[0]),FishFork);
+    // Each waterfront outing starts where its route actually leaves the promenade.
+    internal static readonly Vector3[] ToPark=EastPark, ToCourt=Court, ToCircuit=Engineering, ToFishing=FishFork;
     internal static readonly Vector3[] ToMarina=Join(SouthGate,NearBank);
+
+    internal static Vector3[] FromUniversity(CampusVenue venue)
+    {
+        var toForecourt=Reverse(Join(CampusSite.EntranceDrive,CampusSite.EntrySteps));
+        if(venue==CampusVenue.Marina || venue==CampusVenue.Fishing){
+            var destination=venue==CampusVenue.Marina?ToMarina:FishFork;
+            return Join(toForecourt,
+                CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.ForecourtTurn,CampusSite.EastJunction),
+                CampusSite.Follow(CampusSite.WaterfrontDrive,CampusSite.EastJunction,destination[0]),destination);
+        }
+        var branch=venue==CampusVenue.Court?CampusSite.CourtWalk:venue==CampusVenue.Circuit?CampusSite.CircuitWalk:CampusSite.ParkWalk;
+        return Join(toForecourt,CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.ForecourtTurn,CampusSite.OuterJunction),
+            CampusSite.Follow(CampusSite.OuterDrive,CampusSite.OuterJunction,branch[0]),branch);
+    }
     internal static readonly Vector3[] CampusStroll=Join(
         CampusSite.Follow(CampusSite.WaterfrontDrive,TerraceJoin,CampusSite.WestWalk[0]),
         CampusSite.WestWalk,CampusSite.OuterDrive,

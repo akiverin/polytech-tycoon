@@ -23,7 +23,8 @@ public sealed class CampusLife : MonoBehaviour
     Material shadowInk;
     bool[] occupied;
     CampusFootpath shore,stroll;
-    float junction;
+    readonly float[] shoreForks=new float[5];
+    float PedestrianGap=>CampusClock.Raining?.69f:WalkGap;
 
     void Start()
     {
@@ -31,7 +32,8 @@ public sealed class CampusLife : MonoBehaviour
         gameObject.AddComponent<CampusPublicWalkers>();
         shore=CampusOutdoorRoutes.Shore;
         stroll=CampusOutdoorRoutes.Stroll;
-        junction=shore.Nearest(CampusTravelArt.PromenadeJoin);
+        for(int i=0;i<shoreForks.Length;i++)
+            shoreForks[i]=shore.Nearest(CampusOutdoorRoutes.To((CampusVenue)i).At(0));
         occupied=new bool[CampusBenches.Count];
         shadowShape=FootShadow();
         shadowInk=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
@@ -43,7 +45,7 @@ public sealed class CampusLife : MonoBehaviour
             var visitor=new Visitor
             {
                 number=i,path=shore,direction=i%2==0?1:-1,speed=.78f+RandomUnit()*.26f,
-                lane=.27f+RandomUnit()*.16f,nextVisit=10+i*2.7f,
+                lane=CampusPathTraffic.WalkerLane(true,i)+RandomUnit()*.06f,nextVisit=10+i*2.7f,
                 distance=shore.Length*(i+.54f)/StudentCount
             };
             if(i%2==1 && i<11){
@@ -119,16 +121,17 @@ public sealed class CampusLife : MonoBehaviour
 
     bool TryProject(Visitor visitor)
     {
-        if(Time.time<visitor.nextVisit || Mathf.Abs(visitor.distance-junction)>.70f)return false;
-        int choice=(visitor.number+visitor.visit++)%5;
-        visitor.nextVisit=Time.time+34+visitor.number%5*5;
-        for(int offset=0;offset<5;offset++){
-            var destination=(CampusVenue)((choice+offset)%5);
-            if(!CanVisit(destination))continue;
+        if(visitor.chair>=0 || Time.time<visitor.nextVisit)return false;
+        int choice=(visitor.number+visitor.visit)%shoreForks.Length;
+        for(int offset=0;offset<shoreForks.Length;offset++){
+            var destination=(CampusVenue)((choice+offset)%shoreForks.Length);
+            if(Mathf.Abs(visitor.distance-shoreForks[(int)destination])>.68f || !CanVisit(destination))continue;
             bool reserved=false;
             foreach(var other in visitors)
                 if(other!=visitor && other.venue==destination){reserved=true;break;}
             if(reserved)continue;
+            visitor.visit++;
+            visitor.nextVisit=Time.time+34+visitor.number%5*5;
             visitor.venue=destination;
             visitor.path=CampusOutdoorRoutes.To(destination);
             visitor.distance=0;
@@ -178,7 +181,7 @@ public sealed class CampusLife : MonoBehaviour
         float lane=visitor.direction*visitor.lane;
         Vector3 end=visitor.path.At(visitor.distance,lane);
         var lookAhead=visitor.path.At(visitor.distance+visitor.direction*1.28f,lane);
-        Vector3 next=CampusPedestrians.Advance(visitor.actor,visitor.position,end,dt*.95f,WalkGap,lookAhead);
+        Vector3 next=CampusPedestrians.Advance(visitor.actor,visitor.position,end,dt*.95f,PedestrianGap,lookAhead);
         if((next-visitor.position).sqrMagnitude>.000002f){
             Move(visitor,next,"Идёт по набережной",camera,true);
             visitor.blocked=0;
@@ -218,11 +221,13 @@ public sealed class CampusLife : MonoBehaviour
         if(!rolling && TryBench(visitor,dt,camera))return;
         visitor.actor.SetRide(ride);
         float multiplier=ride==CampusRide.Bicycle?1.98f:ride==CampusRide.Scooter?1.72f:1;
-        bool junctionZone=onShore && Mathf.Abs(visitor.distance-junction)<1.9f;
+        bool junctionZone=false;
+        if(rolling)foreach(float fork in shoreForks)
+            if(Mathf.Abs(visitor.distance-fork)<1.9f){junctionZone=true;break;}
         float pace=visitor.speed*multiplier*(rolling && junctionZone?.77f:1f);
         float distance=Mathf.Clamp(visitor.distance+dt*pace*visitor.direction,0,limit);
-        float lane=visitor.direction*(rolling?CampusPathTraffic.RollingLane:visitor.lane);
-        float gap=rolling?RollingGap:WalkGap;
+        float lane=visitor.direction*(rolling?1.46f:visitor.lane);
+        float gap=rolling?RollingGap:PedestrianGap;
         string activity=ride==CampusRide.Bicycle?"Едет по велодорожке":ride==CampusRide.Scooter?
             "Едет на электросамокате":visitor.venue.HasValue?VisitActivity(visitor.venue.Value):
             visitor.path==stroll?"Гуляет во дворе кампуса":"Гуляет по набережной";
@@ -241,7 +246,7 @@ public sealed class CampusLife : MonoBehaviour
             visitor.pause=9+visitor.number%4*2;
             return;
         }
-        visitor.distance=junction;
+        visitor.distance=shoreForks[(int)visitor.venue.Value];
         visitor.direction=visitor.number%2==0?1:-1;
         visitor.path=shore;
         visitor.venue=null;
@@ -252,9 +257,12 @@ public sealed class CampusLife : MonoBehaviour
     {
         float nextLane=Mathf.MoveTowards(visitor.lateral,lane,step*.87f);
         var direct=visitor.path.At(distance,nextLane);
-        if(!rolling)direct=CampusPathTraffic.Spread(direct,visitor.actor.Profile);
         var lookAhead=visitor.path.At(distance+visitor.direction*1.52f,nextLane);
         target=CampusPedestrians.Advance(visitor.actor,visitor.position,direct,step,gap,lookAhead);
+        if((target-direct).sqrMagnitude<.000004f){
+            visitor.distance=distance;visitor.lateral=nextLane;
+            return true;
+        }
         if((target-visitor.position).sqrMagnitude>step*step*.16f){
             if((target-direct).sqrMagnitude<.0004f){visitor.distance=distance;visitor.lateral=nextLane;}
             else TrackProgress(visitor,target,distance);
@@ -302,7 +310,7 @@ public sealed class CampusLife : MonoBehaviour
         if(visitor.chair<0)return false;
         var seat=CampusBenches.Seat(visitor.chair);
         var next=Vector3.MoveTowards(visitor.position,seat,dt*1.05f);
-        if(CanAdvance(visitor,next,WalkGap)){
+        if(CanAdvance(visitor,next,PedestrianGap)){
             Move(visitor,next,"Идёт к скамейке",camera,true);
             visitor.blocked=0;
         }else if((visitor.blocked+=dt)>1.2f){

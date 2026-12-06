@@ -149,7 +149,6 @@ internal sealed class CampusCommute : MonoBehaviour
         Vector3 current=rider.transform.position;
         bool joining=!rider.gameObject.activeSelf;
         bool walkingOnCampus=walking && activity!="Переходит улицу" && SharedPath(Ground(position));
-        if(walkingOnCampus && !rolling)position=CampusPathTraffic.Spread(position,rider.Profile);
         float gap=rolling?.67f:ForecourtGap;
         if(joining){
             CampusPedestrians.Stop(rider);
@@ -457,16 +456,7 @@ internal sealed class CampusCommute : MonoBehaviour
     internal static CampusFootpath LeisurePath(CampusVenue venue)
     {
         int index=(int)venue;
-        if(leisurePaths[index]!=null)return leisurePaths[index];
-        Vector3[] destination=venue switch{
-            CampusVenue.Marina=>CampusLakeside.ToMarina,
-            CampusVenue.Fishing=>CampusLakeside.ToFishing,
-            CampusVenue.Court=>CampusLakeside.ToCourt,
-            CampusVenue.Park=>CampusLakeside.ToPark,
-            _=>CampusLakeside.ToCircuit
-        };
-        var route=CampusLakeside.FromTerrace.Reverse().Concat(destination.Skip(1)).ToArray();
-        return leisurePaths[index]=new CampusFootpath(route);
+        return leisurePaths[index]??=new CampusFootpath(CampusLakeside.FromUniversity(venue));
     }
 
     static CampusFootpath PublicApproach()
@@ -489,7 +479,7 @@ internal sealed class CampusCommute : MonoBehaviour
         if(elapsed>=stairStart)return SampleStairs(Mathf.InverseLerp(stairStart,duration,elapsed));
         var approach=PublicApproach();
         float t=Mathf.InverseLerp(0,stairStart,elapsed);
-        var walking=approach.At(approach.Length*t,lane*Mathf.Sin(t*Mathf.PI));
+        var walking=approach.At(approach.Length*t,lane*approach.LaneTaper(approach.Length*t));
         return walking+(start-approach.At(0))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(t*8)));
     }
 
@@ -504,7 +494,8 @@ internal sealed class CampusCommute : MonoBehaviour
         float trip=VisitTravelMinutes(venue);
         float distance=path.Length*Mathf.Clamp01(Mathf.Min(now-start,end-now)/trip);
         moving=distance<path.Length-.015f;
-        float lane=(person%4-1.5f)*.37f*Mathf.Min(1,distance/2.3f);
+        bool outbound=now-start<=end-now;
+        float lane=CampusPathTraffic.WalkerLane(outbound,person)*path.LaneTaper(distance);
         spot=path.At(distance,lane);
         return true;
     }

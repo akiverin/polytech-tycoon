@@ -12,7 +12,6 @@ internal static class CampusTravelArt
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
     static readonly Sprite[,,,] Riders=new Sprite[2,3,BicycleFrames,CampusSprites.LookCount];
     static readonly Vector3 ForecourtJoin=CampusSite.AdmissionWalk[0];
-    internal static readonly Vector3 PromenadeJoin=CampusLakeside.TerraceJoin;
     static readonly Vector3[] RackApproaches={
         ForecourtJoin,CampusSite.Point(-39.35f,-6.68f,CampusSite.WalkY),CampusSite.Point(-39.35f,-4.82f,CampusSite.WalkY)
     };
@@ -114,7 +113,8 @@ internal static class CampusTravelArt
     internal static Vector3 WalkFromParking(float progress,CampusRide mode,int person,bool morning,bool alongShore)
     {
         var path=CampusWalk(mode,alongShore);
-        return path.At(path.Length*progress,CampusPathTraffic.WalkerLane(morning,person)*Mathf.Sin(progress*Mathf.PI));
+        float metres=path.Length*progress;
+        return path.At(metres,CampusPathTraffic.WalkerLane(morning,person)*path.LaneTaper(metres));
     }
 
     // The original bikes occupy this narrow grass verge in two baked materials.

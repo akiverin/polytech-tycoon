@@ -5,8 +5,9 @@ using UnityEngine;
 internal static class CampusPathTraffic
 {
     internal const float RollingLane=.94f;
+    // Signed against the route tangent, including on road segments shared by different itineraries.
     internal static float WalkerLane(bool forward,int person)
-        =>(forward?1:-1)*(.35f+(person%3-1)*.17f);
+        =>(forward?1:-1)*(.59f+(person%3)*.25f);
 
     readonly struct RoadSample
     {
@@ -51,18 +52,6 @@ internal static class CampusPathTraffic
     static float GateProximity(Vector3 position)
         =>1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(1.0f,4.0f,
             Mathf.Max(Mathf.Abs(position.x-CampusSite.GateX),Mathf.Abs(position.z-CampusSite.GateZ))));
-
-    internal static Vector3 Spread(Vector3 position,int profile)
-    {
-        if(position.y>.24f || !RoadAt(position,1.65f,out var road))return position;
-        float cross=Vector3.Dot(position-road.center,road.right);
-        float gate=GateProximity(position);
-        float spacing=Mathf.Min(Mathf.Lerp(.75f,.69f,gate),road.width*.34f);
-        float access=Mathf.SmoothStep(0,1,Mathf.InverseLerp(3.1f,6f,Vector3.Distance(position,CampusSite.EntryFoot)));
-        float pavement=1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.6f,1.65f,Mathf.Sqrt(CampusSite.GroundDistanceSquared(position,road.center))));
-        var next=position+road.right*((WalkingSlot(profile)*spacing-cross)*access*pavement);
-        return CampusSite.DryLand(next,.22f)?next:position;
-    }
 
     internal static Vector3 Refuge(Vector3 feet,Vector3 original,int profile)
     {

@@ -13,6 +13,9 @@ internal sealed class CampusFootpath
         for(int i=1;i<points.Length;i++)offsets[i]=offsets[i-1]+Vector3.Distance(points[i-1],points[i]);
     }
 
+    // Only the last few metres merge into a shared endpoint. Long road sections retain full lanes.
+    internal float LaneTaper(float metres)=>Mathf.Clamp01(Mathf.Min(metres,Length-metres)/1.8f);
+
     internal Vector3 At(float metres,float lane=0)
     {
         metres=Mathf.Clamp(metres,0,Length);
