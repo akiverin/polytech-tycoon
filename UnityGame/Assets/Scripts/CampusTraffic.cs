@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // The two traffic lanes flank a double-track tramway. Positive z runs toward the park.
@@ -6,13 +7,13 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal const float Slope=.16f, Crosswalk=-1.85f, DwellMinutes=17f;
     internal const float VehicleGround=.126f;
     // Each direction has a three-hour headway; no two lines share a stop window.
-    const int ServiceCycle=180, ExtraConvoyOffset=90;
+    const int ServiceCycle=180;
     const float Portal=118f, SignalCycle=32f, SignalOffset=22f;
     const float ExitAt=83f, ApproachMinutes=37f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
-    const float TramCrossing=4.2f, RoadCrossing=4.9f, MaxHeadway=.61f;
-    const float BusLength=4.15f, MaximumCarLength=3.19f;
-    const int CarsPerConvoy=5;
+    const float TramCrossing=4.2f, RoadCrossing=4.9f, BusLength=4.15f;
+    const float TrafficStep=.20f, Brake=3.4f, Gap=.88f;
+    const int CarsPerLane=15;
     static readonly Vector3 Axis=new Vector3(Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
@@ -24,24 +25,31 @@ internal sealed class CampusTraffic : MonoBehaviour
     CarAppearance[] carAppearances;
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[4];
-    readonly Follower[][] extraConvoys=new Follower[2][];
+    readonly MotorTraffic[] motor={new MotorTraffic(),new MotorTraffic()};
     readonly Transform[] stops=new Transform[4];
     CampusStreet.Signals signals;
     AcademicState state;
-    int visibleRouteStage=-1, visibleStopStage=-1;
+    int visibleRouteStage=-1, visibleStopStage=-1, trafficDay=-1;
+    float trafficTime,lastTrafficMinute;
 
     sealed class Vehicle
     {
         public Transform hull, leftDoor, rightDoor;
-        public Follower[] followers;
     }
 
-    sealed class Follower
+    sealed class StreetCar
     {
         internal Transform hull;
         internal MeshFilter silhouette,lights;
-        internal float lag,setback;
-        internal int series,slot,trip=int.MinValue;
+        internal float distance,previous,speed,cruise,halfLength;
+    }
+
+    sealed class MotorTraffic
+    {
+        internal readonly List<StreetCar> active=new(CarsPerLane);
+        internal readonly Stack<StreetCar> parked=new(CarsPerLane);
+        internal int seed,serial,burst;
+        internal float nextEntry;
     }
 
     readonly struct CarAppearance
@@ -154,9 +162,18 @@ internal sealed class CampusTraffic : MonoBehaviour
         return arrival+SignalCycle-phase+WalkClear;
     }
 
+    static float LastVehicleRelease(float deadline,float allowance)
+    {
+        float phase=SignalPhase(deadline);
+        float latest=RoadGreen-allowance;
+        return phase<WalkClear ? deadline-phase-SignalCycle+latest :
+            deadline-Mathf.Max(0,phase-latest);
+    }
+
     static float Sample(int line,float phase,float minute,out float open)
     {
         float stop=CampusStops[line],direction=Direction(line);
+        if(line==0)return NorthboundBus(phase,minute,out open);
         open=0;
         if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
 
@@ -167,7 +184,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         float atLine=start+DwellMinutes+1.6f;
         float crossing=tram?TramCrossing:RoadCrossing;
         // The entire queued group clears the zebra before amber starts.
-        float release=VehicleRelease(atLine,crossing+(tram?.45f:MaxHeadway*CarsPerConvoy+.65f));
+        float release=VehicleRelease(atLine,crossing+.55f);
         float crossed=release+crossing;
         float after=Crosswalk+direction*(tram?8.15f:31f);
         if(minute<atLine)return Approach(stop,lineHold,(minute-start-DwellMinutes)/(atLine-start-DwellMinutes),true,true);
@@ -187,30 +204,24 @@ internal sealed class CampusTraffic : MonoBehaviour
         return Approach(Mathf.Lerp(entry,stop,brake),stop,(arriving-brake)/(1-brake),false,true);
     }
 
-    static float WithoutBus(int line,float phase,float minute)
+    // This platform is beyond the zebra. Cross on arrival and continue north after the stop.
+    const float NorthboundEntry=112f;
+    static float NorthboundBus(float phase,float minute,out float open)
     {
-        float direction=Direction(line),start=minute-phase;
-        int trip=Mathf.FloorToInt(start/ServiceCycle);
-        float hold=Crosswalk-direction*3.1f;
-        float startDrive=7+Variation(trip*7919+line*113)*7;
-        float reach=44+Variation(trip*2213+line*863)*4;
-        float release=VehicleRelease(start+reach,RoadCrossing+MaxHeadway*CarsPerConvoy+.65f);
-        if(phase<reach)return Approach(-direction*Portal,hold,(phase-startDrive)/(reach-startDrive),false,true);
-        if(minute<release)return hold;
-        float crossed=release+RoadCrossing;
-        float past=Crosswalk+direction*31f;
-        if(minute<crossed)return Approach(hold,past,(minute-release)/RoadCrossing,true,false);
-        float farSide=start+93;
-        return Approach(past,direction*Portal,(minute-crossed)/(farSide-crossed),false,false);
-    }
+        float stop=CampusStops[0];
+        open=0;
+        if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
+        if(phase<ExitAt)return Approach(stop,Portal,(phase-DwellMinutes)/(ExitAt-DwellMinutes),true,false);
+        if(phase<NorthboundEntry)return Portal;
 
-    static float FollowPosition(int line,float minute,float offset,Follower follower,bool bus)
-    {
-        float lagged=minute-follower.lag;
-        float direction=Direction(line);
-        float phase=Mathf.Repeat(lagged-Arrival[line]+offset,ServiceCycle);
-        float behind=bus?Sample(line,phase,lagged,out _):WithoutBus(line,phase,lagged);
-        return Mathf.Repeat(behind-direction*follower.setback+Portal,2*Portal)-Portal;
+        float nextArrival=minute-phase+ServiceCycle;
+        float hold=Crosswalk-2.36f-BusLength*.5f*Axis.z;
+        float reachLine=nextArrival-41;
+        float release=LastVehicleRelease(nextArrival-3.4f,3.8f);
+        if(minute<reachLine)
+            return Approach(-Portal,hold,(phase-NorthboundEntry)/(ServiceCycle-41-NorthboundEntry),false,true);
+        if(minute<release)return hold;
+        return Approach(hold,stop,(minute-release)/3.4f,true,true);
     }
 
     void Awake()=>instance=this;
@@ -226,10 +237,9 @@ internal sealed class CampusTraffic : MonoBehaviour
             bool tram=IsTram(line);
             Transform hull=Carriage(tram,i).Build(transform,tram?"Трамвай":"Рейсовый автобус",ink,Vector3.zero);
             hull.localRotation=Along*Quaternion.Euler(0,Direction(line)>0?0:180,0);
-            fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram),
-                followers=tram?System.Array.Empty<Follower>():BuildConvoy(i/2,hull.localRotation,ink)};
+            fleet[i]=new Vehicle{hull=hull,leftDoor=BuildDoor(hull,ink,tram),rightDoor=BuildDoor(hull,ink,tram)};
             CampusVehicleLights.Street(hull,tram);
-            if(!tram)extraConvoys[line/2]=BuildConvoy(line/2+2,hull.localRotation,ink);
+            if(!tram)BuildMotorPool(motor[line/2],hull.localRotation,ink);
         }
         Update();
     }
@@ -258,14 +268,9 @@ internal sealed class CampusTraffic : MonoBehaviour
         Destroy(library);
     }
 
-    Follower[] BuildConvoy(int index,Quaternion rotation,Material ink)
+    void BuildMotorPool(MotorTraffic lane,Quaternion rotation,Material ink)
     {
-        var convoy=new Follower[CarsPerConvoy];
-        float setback=(BusLength-MaximumCarLength)*.5f,lag=0;
-        for(int i=0;i<convoy.Length;i++){
-            int seed=3701+index*6163+i*721;
-            setback+=(MaximumCarLength+.79f+Variation(seed)*.55f)*Axis.z;
-            lag+=Mathf.Lerp(.29f,MaxHeadway,Variation(seed+413));
+        for(int i=0;i<CarsPerLane;i++){
             var obj=new GameObject("Машина в городском потоке"){layer=gameObject.layer};
             var hull=obj.transform;
             hull.SetParent(transform,false);
@@ -276,24 +281,131 @@ internal sealed class CampusTraffic : MonoBehaviour
             glow.transform.SetParent(hull,false);
             var lights=glow.AddComponent<MeshFilter>();
             glow.AddComponent<MeshRenderer>().sharedMaterial=carAppearances[0].lighting;
-            convoy[i]=new Follower{hull=hull,silhouette=silhouette,lights=lights,lag=lag,setback=setback,series=index,slot=i};
+            obj.SetActive(false);
+            lane.parked.Push(new StreetCar{hull=hull,silhouette=silhouette,lights=lights});
         }
-        return convoy;
     }
 
-    void PickAppearance(Follower car,int trip)
+    static int TrafficKind(int seed,float minute)
     {
-        if(car.trip==trip)return;
-        car.trip=trip;
-        uint itinerary=Mix(3701+car.series*6163+trip*11717);
-        // An odd stride visits each of the eight road models once per convoy.
-        int stride=1+2*(int)((itinerary>>11)&3);
-        int kind=((int)(itinerary&7)+stride*car.slot)&7;
-        if((itinerary>>16)%9==0 && car.slot==(int)((itinerary>>20)%CarsPerConvoy))kind=8;
-        var design=carAppearances[kind];
-        car.hull.name=design.name;
-        car.silhouette.sharedMesh=design.silhouette;
-        car.lights.sharedMesh=design.lights;
+        float pick=Variation(seed);
+        if(pick>.97f && minute<680)return 8;
+        if(pick>.85f)return minute<780?6:5;
+        if(pick>.76f)return 4;
+        if(pick>.67f)return 7;
+        return (int)(Mix(seed+429)&3);
+    }
+
+    void EnterMotorLane(MotorTraffic lane,int direction,int seed,float minute)
+    {
+        var car=lane.parked.Pop();
+        int kind=TrafficKind(seed,minute);
+        var appearance=carAppearances[kind];
+        car.hull.name=appearance.name;
+        car.silhouette.sharedMesh=appearance.silhouette;
+        car.lights.sharedMesh=appearance.lights;
+        car.halfLength=CampusRoadVehicles.Designs[kind].Length*.5f*Axis.z;
+        car.distance=car.previous=-Portal;
+        car.cruise=kind==8?4.25f:Mathf.Lerp(4.85f,6.65f,Variation(seed+117));
+        car.speed=car.cruise;
+        car.hull.localPosition=Road(-direction*Portal,direction*MotorLane,VehicleGround);
+        car.hull.gameObject.SetActive(true);
+        lane.active.Add(car);
+    }
+
+    static float NextMotorGap(MotorTraffic lane,int direction,int seed,float minute)
+    {
+        bool peak=direction>0?minute<570 || minute>1080 && minute<1150:
+            minute<518 || minute>1110 && minute<1220;
+        if(lane.burst>0){
+            lane.burst--;
+            return Mathf.Lerp(1.35f,3.75f,Variation(seed+90));
+        }
+        if(Variation(seed+42)<(peak?.73f:.42f))
+            lane.burst=1+(int)(Mix(seed+676)%(peak?4u:3u));
+        return Mathf.Lerp(peak?5.8f:9f,peak?13.5f:22f,Variation(seed+311));
+    }
+
+    void AdvanceMotorLane(int line,float at,bool busRuns)
+    {
+        var lane=motor[line/2];
+        int direction=Direction(line);
+        float signal=SignalPhase(at);
+        float phase=Mathf.Repeat(at-Arrival[line],ServiceCycle);
+        float busProgress=busRuns?direction*Sample(line,phase,at,out _):Portal;
+        float zebra=direction*Crosswalk;
+        float leadPosition=Portal+20;
+        float leadHalf=0;
+
+        foreach(var car in lane.active){
+            car.previous=car.distance;
+            float limit=leadPosition-leadHalf-car.halfLength-Gap;
+            if(busRuns && busProgress>car.distance && busProgress<Portal)
+                limit=Mathf.Min(limit,busProgress-BusLength*.5f*Axis.z-car.halfLength-Gap);
+
+            float limitBeforeZebra=zebra-2.45f-car.halfLength;
+            bool clearExit=limit>=zebra+2.42f+car.halfLength;
+            bool canEnter=signal>=WalkClear && signal+3.4f<=RoadGreen && clearExit;
+            if(car.distance<=limitBeforeZebra+.001f && !canEnter)limit=Mathf.Min(limit,limitBeforeZebra);
+
+            float room=Mathf.Max(0,limit-car.distance);
+            float target=Mathf.Min(car.cruise,Mathf.Sqrt(2*Brake*room));
+            car.speed=Mathf.MoveTowards(car.speed,target,(target<car.speed?Brake:2.2f)*TrafficStep);
+            car.distance+=Mathf.Min(room,car.speed*TrafficStep);
+            leadPosition=car.distance;
+            leadHalf=car.halfLength;
+        }
+
+        if(lane.active.Count>0 && lane.active[0].previous>=Portal){
+            var cleared=lane.active[0];
+            cleared.hull.gameObject.SetActive(false);
+            lane.active.RemoveAt(0);
+            lane.parked.Push(cleared);
+        }
+
+        if(at<lane.nextEntry || lane.parked.Count==0)return;
+        if(lane.active.Count>0 && lane.active[^1].distance<-Portal+7)return;
+        // Reserve the portal for the scheduled bus, then settle into the queue behind it.
+        float busEntry=line==0?NorthboundEntry:ServiceCycle-ApproachMinutes;
+        float toBus=Mathf.Repeat(busEntry-phase,ServiceCycle);
+        if(busRuns && (busProgress<-Portal+10 || toBus<97))return;
+        int seed=lane.seed+lane.serial++*2411;
+        lane.nextEntry=at+NextMotorGap(lane,direction,seed,at);
+        EnterMotorLane(lane,direction,seed,at);
+    }
+
+    void RefreshMotorTraffic(float minute,int routeStage)
+    {
+        int day=CampusClock.DayIndex;
+        if(day!=trafficDay || minute<lastTrafficMinute-.1f){
+            trafficDay=day;
+            trafficTime=390;
+            for(int i=0;i<motor.Length;i++){
+                var lane=motor[i];
+                foreach(var car in lane.active){
+                    car.hull.gameObject.SetActive(false);
+                    lane.parked.Push(car);
+                }
+                lane.active.Clear();
+                lane.seed=1913+day*7147+i*1319;
+                lane.serial=lane.burst=0;
+                lane.nextEntry=trafficTime+7*Variation(lane.seed);
+            }
+        }
+
+        lastTrafficMinute=minute;
+        while(trafficTime<minute){
+            trafficTime+=TrafficStep;
+            for(int i=0;i<motor.Length;i++)AdvanceMotorLane(i*2,trafficTime,Runs(routeStage,i*2));
+        }
+        float blend=1-Mathf.Clamp01((trafficTime-minute)/TrafficStep);
+        for(int i=0;i<motor.Length;i++){
+            int direction=Direction(i*2);
+            foreach(var car in motor[i].active){
+                float z=direction*Mathf.Lerp(car.previous,car.distance,blend);
+                car.hull.localPosition=Road(z,direction*MotorLane,VehicleGround);
+            }
+        }
     }
 
     static CampusPropMesh Carriage(bool tram,int variant)
@@ -401,14 +513,13 @@ internal sealed class CampusTraffic : MonoBehaviour
             foreach(var stop in stops)if(stop)stop.gameObject.SetActive(stopStage>=1);
         }
         bool switchRoutes=routeStage!=visibleRouteStage;visibleRouteStage=routeStage;
+        RefreshMotorTraffic(minute,routeStage);
         for(int i=0;i<fleet.Length;i++){
             int line=i%4;
             var vehicle=fleet[i];
             if(vehicle==null)continue;
             bool inService=Runs(routeStage,line);
             if(switchRoutes)vehicle.hull.gameObject.SetActive(inService);
-            MoveConvoy(vehicle.followers,line,minute,0,inService);
-            if(!IsTram(line))MoveConvoy(extraConvoys[line/2],line,minute,ExtraConvoyOffset,false);
             if(!inService)continue;
             float phase=Mathf.Repeat(minute-Arrival[line],ServiceCycle);
             float z=Sample(line,phase,minute,out float open);
@@ -416,17 +527,6 @@ internal sealed class CampusTraffic : MonoBehaviour
             float door=DoorZ(IsTram(line)),slide=.145f+open*.38f;
             vehicle.leftDoor.localPosition=new Vector3(.758f,.91f,door-slide);
             vehicle.rightDoor.localPosition=new Vector3(.758f,.91f,door+slide);
-        }
-    }
-
-    void MoveConvoy(Follower[] convoy,int line,float minute,int offset,bool followsBus)
-    {
-        // Phase repeats at dawn. The appearance still rotates between days.
-        int trip=(CampusClock.DayIndex-1)*8+Mathf.FloorToInt((minute-Arrival[line]+offset)/ServiceCycle);
-        foreach(var follower in convoy){
-            float z=FollowPosition(line,minute,offset,follower,followsBus);
-            if(follower.trip==int.MinValue || Mathf.Abs(z)>87)PickAppearance(follower,trip);
-            follower.hull.localPosition=Road(z,Lanes[line],VehicleGround);
         }
     }
 

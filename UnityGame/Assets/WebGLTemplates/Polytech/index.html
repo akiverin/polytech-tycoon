@@ -3,51 +3,116 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-  <meta name="theme-color" content="#102927">
+  <meta name="theme-color" content="#101d26">
   <title>Polytech Tycoon</title>
   <link rel="icon" href="data:,">
+  <link rel="preload" href="loading-campus.webp" as="image">
   <style>
-    :root{color-scheme:dark;--forest:#102927;--paper:#fff1d2;--muted:#e4d7b8;--gold:#ffbf59;--rust:#c86945}
-    *{box-sizing:border-box}html,body,#campus{width:100%;height:100%;margin:0;display:block;overflow:hidden}
-    body{background:var(--forest);font:16px/1.45 system-ui,-apple-system,sans-serif;color:var(--paper)}
+    :root{color-scheme:dark;--night:#101d26;--ink:#131f27;--paper:#f9edce;--muted:#c0ccca;--amber:#ffd081;--copper:#b97450}
+    *{box-sizing:border-box}
+    html,body,#campus{width:100%;height:100%;margin:0;display:block;overflow:hidden}
+    body{background:var(--night);font:16px/1.45 system-ui,-apple-system,sans-serif;color:var(--paper)}
     @supports(padding:max(0px)){
-      body{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+      body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
     }
     #campus{touch-action:none;image-rendering:pixelated;outline:none}
-    #loading{position:fixed;inset:0;display:grid;align-items:end;isolation:isolate;overflow:auto;background:var(--forest)}
     #loading[hidden],#retry[hidden]{display:none}
-    .scene{position:absolute;inset:0;z-index:-3;background:#1f4943 url('loading-art.jpg') center 53%/cover no-repeat}
-    #loading::before{content:"";position:absolute;inset:0;z-index:-2;background:linear-gradient(88deg,#0b2322 0%,#0b2322e8 23%,#0b23226b 48%,transparent 79%),linear-gradient(0deg,#0b2322e9 0%,transparent 67%)}
-    .panel{width:min(100%,555px);padding:max(26px,env(safe-area-inset-top)) min(8vw,56px) max(32px,calc(env(safe-area-inset-bottom) + 22px));}
-    .mark{display:flex;align-items:center;gap:12px;color:var(--gold);font:750 11px/1.2 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.15em}
-    .mark::before{content:"";width:19px;height:7px;box-shadow:0 6px var(--gold),0 -6px var(--rust);background:#eee1b9;margin-block:6px}
-    h1{margin:11px 0 14px;font-size:clamp(41px,8vw,99px);line-height:.88;font-weight:950;letter-spacing:-.045em;text-transform:uppercase;text-wrap:nowrap;text-shadow:0 4px #071d1c}
-    h1 span{display:block;color:var(--gold);margin-top:.11em}
-    .readout{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-top:clamp(13px,4vh,30px);color:var(--muted);font-size:clamp(12px,2.4vw,15px)}
-    #percent{color:var(--gold);font:800 14px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums}
-    progress{display:block;appearance:none;width:100%;height:12px;margin:6px 0 13px;border:2px solid #6f826f;border-radius:0;background:#274541;color:var(--gold)}
-    progress::-webkit-progress-bar{background:#274541}progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#ffbf59 0 12px,#e29348 12px 14px)}
-    progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,#ffbf59 0 12px,#e29348 12px 14px)}
-    .tip{min-height:1.5em;margin:0;color:#e4d7b8;font-size:12px}
-    #retry{border:2px solid var(--gold);padding:8px 14px;background:#1c3e3a;color:var(--paper);font:700 14px system-ui;cursor:pointer;margin-top:12px}
+    #loading{
+      position:fixed;inset:0;display:grid;align-items:end;isolation:isolate;overflow:auto;
+      padding:max(24px,env(safe-area-inset-top)) max(5.5vw,env(safe-area-inset-right))
+              max(7vh,calc(env(safe-area-inset-bottom) + 22px)) max(5.5vw,env(safe-area-inset-left));
+    }
+    .scene,.rain{position:absolute;inset:0;pointer-events:none}
+    .scene{z-index:-3;background:#21343d url('loading-campus.webp') 61% 55%/cover no-repeat}
+    .rain{z-index:-2;overflow:hidden;opacity:.34}
+    .rain::before{
+      content:"";position:absolute;inset:-40px;
+      background:repeating-linear-gradient(116deg,transparent 0 157px,#d8eaff3d 158px 159px,transparent 160px 281px);
+      -webkit-mask-image:repeating-linear-gradient(0deg,#000 0 14px,transparent 15px 64px);
+      mask-image:repeating-linear-gradient(0deg,#000 0 14px,transparent 15px 64px);
+      animation:rainfall 2.4s linear infinite;
+    }
+    @keyframes rainfall{to{transform:translate(-32px,64px)}}
+    #loading::after{
+      content:"";position:absolute;inset:0;z-index:-1;
+      background:linear-gradient(90deg,#0d1826c9 0%,#111d2582 28%,transparent 61%),
+                 linear-gradient(0deg,#0d1a26f2 0%,#0d1a2688 29%,transparent 65%);
+      pointer-events:none;
+    }
+    .loader{width:min(100%,440px);min-width:0}
+    h1{position:relative;margin:0 0 clamp(16px,3.8vh,34px);line-height:1;font-size:clamp(34px,6.6vw,82px);text-transform:uppercase;letter-spacing:-.06em}
+    .wordmark{display:block;width:min(87%,380px);height:auto;image-rendering:pixelated;filter:drop-shadow(3px 6px 0 #0a1620a8)}
+    .wordmark-fallback{display:none;color:var(--paper);text-shadow:3px 4px #0e3841}
+    .wordmark[hidden]{display:none}
+    .wordmark[hidden]+.wordmark-fallback{display:block}
+    .loader-card{
+      width:100%;padding:clamp(16px,2.4vw,27px);position:relative;overflow:hidden;
+      background:linear-gradient(140deg,#1b303aef,#13252bee 64%);
+      border:1px solid #728782;border-top:2px solid #d5ab77;
+      box-shadow:inset 0 0 0 4px #101e2288,0 6px 0 #0a161c88,0 17px 38px #09161cb0;
+    }
+    .readout{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+    #status{font-size:clamp(17px,2.5vw,23px);line-height:1.16;font-weight:720;letter-spacing:-.025em}
+    #percent{font:650 clamp(14px,2vw,18px)/1 ui-monospace,monospace;color:var(--amber);font-variant-numeric:tabular-nums}
+    .track{position:relative;margin-top:17px}
+    .track::before{content:"";position:absolute;inset:-3px;border:1px solid #516567;pointer-events:none}
+    progress{
+      display:block;appearance:none;width:100%;height:9px;border:0;border-radius:0;color:var(--amber);
+      background:#263b41;
+    }
+    progress::-webkit-progress-bar{background:#263b41}
+    progress::-webkit-progress-value{background:repeating-linear-gradient(90deg,#ffcc7b 0 12px,#d99258 12px 14px);transition:width .18s ease-out}
+    progress::-moz-progress-bar{background:repeating-linear-gradient(90deg,#ffcc7b 0 12px,#d99258 12px 14px)}
+    .stops{display:flex;justify-content:space-between;margin:9px 0 0;padding:0;list-style:none;color:#a7bab8;font-size:11px}
+    .stops li{position:relative}
+    .stops li::before{
+      content:"";position:absolute;width:3px;height:5px;left:50%;top:-10px;
+      background:var(--copper);box-shadow:0 0 0 1px #142327;transform:translateX(-50%);
+    }
+    .stops li:first-child::before{left:0;transform:none}
+    .stops li:last-child::before{left:auto;right:0;transform:none}
+    .stops [aria-current="step"]{color:var(--amber);font-weight:680}
+    .stops [aria-current="step"]::before{background:var(--amber);box-shadow:0 0 8px #fbaa60}
+    .tip{min-height:2.9em;margin:15px 0 0;border-top:1px solid #4d6265;padding-top:12px;color:var(--muted);font-size:clamp(12px,1.35vw,14px)}
+    #retry{border:1px solid #ffdc99;background:var(--amber);color:var(--ink);font:700 14px system-ui;padding:9px 14px;cursor:pointer;margin-top:12px}
     #retry:focus-visible{outline:2px solid white;outline-offset:3px}
-    @media(max-width:600px){.scene{background-position:57% center}#loading::before{background:linear-gradient(0deg,#0b2322 0%,#0b2322ed 15%,#0b232294 43%,#0b232212 90%)}.panel{padding-inline:max(21px,env(safe-area-inset-left));width:min(100%,475px)}h1{font-size:clamp(39px,12.5vw,71px)}}
-    @media(max-height:350px){.panel{padding-block:14px}h1{font-size:clamp(36px,10vh,52px)}.readout{margin-top:13px}}
+    #loading[data-failed] .stops{visibility:hidden}
+    @media(max-width:600px){
+      #loading{padding:18px max(16px,env(safe-area-inset-right)) max(22px,calc(env(safe-area-inset-bottom) + 12px)) max(16px,env(safe-area-inset-left));justify-items:center}
+      #loading::after{background:linear-gradient(0deg,#0d1926f5 0%,#0d1926a1 29%,transparent 66%)}
+      .scene{background-position:66% center}
+      .loader{width:min(100%,380px)}
+      .wordmark{width:min(75%,274px)}
+      .tip{min-height:3.75em}
+    }
+    @media(max-height:460px){
+      #loading{padding-block:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-bottom))}
+      .wordmark{width:min(60%,250px);max-height:24vh;object-fit:contain;object-position:left bottom}
+      h1{margin-bottom:13px}
+      .loader-card{padding:14px 18px}
+      .tip{margin-top:11px;padding-top:8px;min-height:0}
+    }
+    @media(prefers-reduced-motion:reduce){.rain::before{animation:none}progress::-webkit-progress-value{transition:none}}
   </style>
 </head>
 <body>
   <canvas id="campus" aria-label="Polytech Tycoon, игровая карта" tabindex="0" inert></canvas>
   <main id="loading" aria-labelledby="game-title">
     <div class="scene" aria-hidden="true"></div>
-    <div class="panel">
-      <div class="mark">Университет у пруда</div>
-      <h1 id="game-title">Polytech <span>Tycoon</span></h1>
-      <div class="readout"><span id="status" role="status">Загрузка кампуса…</span><output id="percent" aria-hidden="true">0%</output></div>
-      <progress id="progress" aria-label="Загрузка игры" value="0" max="100"></progress>
-      <p class="tip" id="tip">Первый учебный день начинается в аудитории 1301.</p>
-      <button id="retry" type="button" hidden>Повторить загрузку</button>
-      <noscript>Для запуска игры включите JavaScript.</noscript>
-    </div>
+    <div class="rain" aria-hidden="true"></div>
+    <section class="loader">
+      <h1 id="game-title"><img class="wordmark" src="loading-wordmark.png" alt="Polytech Tycoon"><span class="wordmark-fallback">Polytech Tycoon</span></h1>
+      <div class="loader-card">
+        <div class="readout"><span id="status" role="status">Подключаем игру…</span><output id="percent" aria-hidden="true">0%</output></div>
+        <div class="track"><progress id="progress" aria-label="Загрузка игры" value="0" max="100"></progress></div>
+        <ol class="stops" aria-label="Этапы загрузки">
+          <li aria-current="step">Подключение</li><li>Ресурсы</li><li>Кампус</li>
+        </ol>
+        <p class="tip" id="tip">Первый учебный день начинается в аудитории 1301.</p>
+        <button id="retry" type="button" hidden>Повторить загрузку</button>
+        <noscript>Для запуска игры включите JavaScript.</noscript>
+      </div>
+    </section>
   </main>
   <script src="itch-save.js"></script>
   <script>
@@ -58,6 +123,34 @@
     const percent = document.getElementById('percent');
     const tip = document.getElementById('tip');
     const retry = document.getElementById('retry');
+    const stages = Array.from(document.querySelectorAll('.stops li'));
+    const stageNames = ['Подключаем игру…', 'Загружаем ресурсы…', 'Открываем кампус…'];
+    const tips = [
+      'Первый учебный день начинается в аудитории 1301.',
+      'Откройте «Задачи», чтобы увидеть, что можно развить в кампусе.',
+      'Сохранения и настройки доступны в меню паузы.'
+    ];
+    let stage = 0;
+    let progress = 0;
+    let loadFailed = false;
+    const wordmark = document.querySelector('.wordmark');
+    function showWordmarkFallback() { wordmark.hidden = true; }
+    wordmark.addEventListener('error', showWordmarkFallback);
+    if (wordmark.complete && !wordmark.naturalWidth) showWordmarkFallback();
+
+    function reportProgress(value) {
+      if (loadFailed) return;
+      progress = Math.max(progress, value);
+      meter.value = progress;
+      percent.textContent = progress + '%';
+      const next = progress >= 88 ? 2 : progress > 0 ? 1 : 0;
+      if (next === stage || !retry.hidden) return;
+      stages[stage].removeAttribute('aria-current');
+      stages[next].setAttribute('aria-current', 'step');
+      statusText.textContent = stageNames[next];
+      tip.textContent = tips[next];
+      stage = next;
+    }
     const config = {
       dataUrl:'Build/{{{ DATA_FILENAME }}}', frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',
       codeUrl:'Build/{{{ CODE_FILENAME }}}', streamingAssetsUrl:'StreamingAssets',
@@ -66,9 +159,12 @@
       showBanner(message,type){ if(type==='error') failed(message); else console.warn(message); }
     };
     function failed(error) {
+      if (loadFailed) return;
+      loadFailed = true;
       console.error(error);
       statusText.textContent = 'Кампус не загрузился';
       tip.textContent = 'Обновите страницу. Для игры нужен браузер с WebGL 2.';
+      loading.dataset.failed = 'true';
       retry.hidden = false;
     }
     function watchFocus(player) {
@@ -91,14 +187,12 @@
       if (typeof prepareItchSave === 'function')
         config.campusSaveDirectory = await prepareItchSave();
       createUnityInstance(canvas,config,p=>{
-        const value = Math.min(99,Math.floor(p*100));
-        meter.value = value;
-        percent.value = value+'%';
-        if(value>=90 && retry.hidden) statusText.textContent = 'Кампус открывается…';
+        reportProgress(Math.min(99, Math.floor(p*100)));
       }).then(player=>{
+        if (loadFailed) return;
         watchFocus(player);
         requestAnimationFrame(()=>requestAnimationFrame(()=>{
-          meter.value = 100;
+          reportProgress(100);
           loading.hidden = true;
           canvas.inert = false;
         }));
@@ -107,7 +201,7 @@
     retry.addEventListener('click',()=>location.reload());
     const loader = document.createElement('script');
     loader.src = 'Build/{{{ LOADER_FILENAME }}}';
-    loader.onload = start;
+    loader.onload = () => start().catch(failed);
     loader.onerror = () => failed('Unity loader unavailable');
     document.body.append(loader);
   </script>

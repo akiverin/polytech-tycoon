@@ -2,7 +2,7 @@
 
 ## Web loading illustration
 
-The loading illustration is a generative edit of a Polytech Tycoon gameplay capture, prepared for the Web release.
+The loading illustration is an original generated illustration based on a Polytech Tycoon campus capture, prepared for the Web release.
 
 ## Trees and shrubs
 

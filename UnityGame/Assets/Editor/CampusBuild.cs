@@ -65,5 +65,6 @@ public static class CampusBuild
         if(result.summary.result!=BuildResult.Succeeded)throw new BuildFailedException(result.summary.result.ToString());
         File.Copy("Assets/Resources/Fonts/OFL.txt",Path.Combine(output,"FontLicense.txt"),true);
         File.Copy("ArtCredits.md", Path.Combine(output,"ArtCredits.txt"),true);
+        File.Copy("Assets/Resources/CampusArt/title-logo.png",Path.Combine(output,"loading-wordmark.png"),true);
     }
 }
