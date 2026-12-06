@@ -136,7 +136,7 @@ public sealed partial class CampusFloors
     {
         if(!DrawGroupLabels || chosen!=null || menu!=Flyout.None)return;
         if(IsTeachingFloor && State.timetableStage==2){
-            float x=Width*.5f-102,y=Height-75;
+            float x=Width*.5f-102,y=DockTop-28;
             if(Button(new Rect(x,y,86,24),"К раздаче",false,State.Get("1-3-service")!=null))FocusBreak(true);
             if(Button(new Rect(x+91,y,113,24),"В коворкинг"))FocusBreak(false);
         }
@@ -146,7 +146,7 @@ public sealed partial class CampusFloors
             float width=phrase.EndsWith("Коворкинг")?133:111;
             var chip=new Rect(x-width*.5f,y-19,width,16);
             if(occupied.Exists(other=>other.Overlaps(chip)))chip.y-=18;
-            if(chip.x<4 || chip.xMax>Width-4 || chip.y<63 || chip.yMax>Height-52 || occupied.Exists(other=>other.Overlaps(chip)))continue;
+            if(chip.x<4 || chip.xMax>Width-4 || chip.y<63 || chip.yMax>DockTop-5 || occupied.Exists(other=>other.Overlaps(chip)))continue;
             occupied.Add(chip);
             Fill(chip,cohort.GroupLabelIndex%2==0?CampusPalette.Mint:CampusPalette.Violet,5);
             Label(chip,phrase,10,true,true,CampusPalette.Navy);

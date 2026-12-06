@@ -244,16 +244,12 @@ public sealed class CampusWorld : MonoBehaviour
 
     internal void DrawCampusDock(float w,float h,bool onProjects)
     {
-        float bw=Mathf.Min(574,w-12),bx=(w-bw)/2,by=h-57;
-        CampusUI.Fill(new Rect(bx+1,by+3,bw,48),new Color(.06f,.10f,.15f,.24f),11);
-        CampusPalette.Tile(new Rect(bx,by,bw,52),CampusPalette.Navy);
-        float step=(bw-8)/6;
-        Rect Cell(int i)=>new Rect(bx+4+step*i,by+3,step,46);
+        var bar=CampusPalette.DrawNavigationDock(w,h);
+        Rect Cell(int i)=>CampusPalette.DockCell(bar,i);
         if(CampusPalette.Nav(Cell(0),CampusIcon.College,"Кампус",CampusPalette.Mint,!onProjects)){if(onProjects)projects.Dismiss();Home();CampusSound.Play("tap");}
         if(CampusPalette.Nav(Cell(1),CampusIcon.Projects,"Проекты",CampusPalette.Sun,onProjects)){if(onProjects)projects.Dismiss();else projects.Open();}
         if(CampusPalette.Nav(Cell(2),CampusIcon.Staff,"Ректорат",CampusPalette.Violet)){if(onProjects)projects.Dismiss();floors.ToggleStaff();}
         if(CampusPalette.Nav(Cell(3),CampusIcon.Broom,"Службы",CampusPalette.Peach)){if(onProjects)projects.Dismiss();CampusServices.Show();}
         if(CampusPalette.Nav(Cell(4),CampusIcon.Star,"Навыки",CampusPalette.Sun)){if(onProjects)projects.Dismiss();floors.OpenSkills();}
-        if(CampusPalette.Nav(Cell(5),CampusIcon.Guide,w<430?"Справка":"Справочник",CampusPalette.Mint)){if(onProjects)projects.Dismiss();floors.ToggleGuide();}
     }
 }

@@ -12,7 +12,7 @@ public sealed partial class CampusFloors
         bool isPost=room.kind=="security", clinic=room.kind=="clinic";
         panelWidth=Mathf.Min(304,Width-18);
         float height=isPost || clinic || record==null?113:153;
-        panelTop=Height-48-height;
+        panelTop=DockTop-2-height;
         var panel=new Rect(9,panelTop,panelWidth,height);
         Plate(panel,Cream,10);
         CampusPalette.Tile(new Rect(panel.x,panel.y,panel.width,41),CampusPalette.Navy);

@@ -94,6 +94,22 @@ internal static class CampusPalette
         }
     }
 
+    internal const float DockBottomSpace=57;
+    internal static Rect DrawNavigationDock(float width,float height)
+    {
+        float w=Mathf.Min(504,width-12);
+        var bar=new Rect((width-w)*.5f,height-DockBottomSpace,w,52);
+        CampusUI.Fill(new Rect(bar.x+1,bar.y+3,w,48),new Color(.06f,.10f,.15f,.24f),11);
+        Tile(bar,Navy);
+        return bar;
+    }
+
+    internal static Rect DockCell(Rect bar,int index)
+    {
+        float step=(bar.width-8)/5;
+        return new Rect(bar.x+4+step*index,bar.y+3,step,46);
+    }
+
     public static bool Nav(Rect r,CampusIcon icon,string label,Color accent,bool active=false)
     {
         bool hit=GUI.Button(r,GUIContent.none,GUIStyle.none);

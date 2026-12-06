@@ -50,6 +50,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     }
     float Width => Screen.width / scale;
     float Height => Screen.height / scale;
+    float DockTop => Height-CampusPalette.DockBottomSpace*CampusOptions.InterfaceScale/scale;
     static string Money(long n) => n.ToString("N0",Russian);
     string BudgetText => State.unlimitedBudget?"∞ ₽":Money(State.money)+" ₽";
 
@@ -308,11 +309,11 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
-        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
+        if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || y<55 || y>DockTop || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>DockTop-30 && Mathf.Abs(x-Width*.5f)<111)return true;
         if(ShowPassage && PassageControl().Contains(new Vector2(x,y)))return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
         if(loungeCard)return LoungeCardRect().Contains(new Vector2(x,y));
-        return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
+        return chosen!=null && x<panelWidth+12 && y>panelTop && y<DockTop;
     }
 
     public int UniversityLevel => State.Level;
@@ -333,7 +334,6 @@ public sealed partial class CampusFloors : MonoBehaviour
     public bool ImproveYacht() => State.UpgradeYacht();
     public int PayYachtTrip() => State.CompleteSailing();
     public void ToggleRanking() => Desk(RankingVisible?DeskTab.Closed:DeskTab.League);
-    public void ToggleGuide() => Desk(desk==DeskTab.Guide?DeskTab.Closed:DeskTab.Guide);
     public void ToggleStaff() => Desk(desk==DeskTab.Staff?DeskTab.Closed:DeskTab.Staff);
     public void OpenHandbook() => Desk(DeskTab.Guide);
     public void OpenFinances() => Desk(DeskTab.Finance);
@@ -554,7 +554,7 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     bool StepButton(Rect r,string value){if(!Button(r,value))return false;CampusSound.Play("tap");return true;}
 
-    Rect PassageControl()=>new Rect(Width-154,Height-79,143,28);
+    Rect PassageControl()=>new Rect(Width-154,DockTop-32,143,28);
     bool ShowPassage=>plan!=null && plan.level==3 && menu==Flyout.None && chosen==null && !loungeCard;
 
     void DrawNavigation()
@@ -562,17 +562,15 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(ShowPassage && Button(PassageControl(),plan.building==1?"Переход в корпус II":"Переход в корпус I")){
             CampusSound.Play("tap");SetFloor(3-plan.building,3);return;
         }
-        float width=Mathf.Min(490,Width-12);
-        var bar=new Rect((Width-width)/2,Height-47,width,43);
-        Plate(bar,CampusPalette.Navy,8);
-        float bw=bar.width/5;
+        float navScale=CampusOptions.InterfaceScale;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(navScale,navScale,1));
+        var bar=CampusPalette.DrawNavigationDock(Screen.width/navScale,Screen.height/navScale);
         string[] labels={"На улицу","Комнаты","Этажи · "+plan.level,"Ректорат","Навыки"};
         CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff,CampusIcon.Star};
         Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint,CampusPalette.Sun};
         for(int i=0;i<labels.Length;i++){
-            Rect target=new Rect(bar.x+bw*i,bar.y,bw,bar.height);
+            Rect target=CampusPalette.DockCell(bar,i);
             bool selected=i==1 && menu==Flyout.Rooms || i==2 && menu==Flyout.Floors;
-            if(selected)Fill(new Rect(target.x+2,target.y+2,target.width-4,target.height-4),CampusPalette.Teal,6);
             if(!CampusPalette.Nav(target,icons[i],labels[i],colors[i],selected || i==1 && chosen!=null))continue;
             CampusSound.Play("tap");
             if(i==0){Exit();return;}
@@ -592,7 +590,7 @@ public sealed partial class CampusFloors : MonoBehaviour
             var p=world.Cam.WorldToScreenPoint(r.Local(0,.84f,r.depth*.30f));
             float w=r.kind=="class"?32:Mathf.Max(22,r.Label.Length*5.7f+9);
             Rect tag=new Rect(p.x/scale-w/2,(Screen.height-p.y)/scale-7,w,14);
-            if(p.z<=0 || tag.y<54 || tag.yMax>Height-43 || tag.xMax<0 || tag.xMin>Width)continue;
+            if(p.z<=0 || tag.y<54 || tag.yMax>DockTop || tag.xMax<0 || tag.xMin>Width)continue;
             if(r!=chosen && occupied.Exists(rect=>rect.Overlaps(tag)))continue;
             occupied.Add(tag);
             Fill(tag,r==chosen?Teal:new Color32(250,247,237,222),4);
@@ -634,7 +632,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         int cost=State.OpenPrice(plan,r);
         int rows=rec==null?(cost>=0?1:0):canteen?5:2;
         float h=85+Row*rows;
-        panelWidth=Mathf.Min(304,Width-18);panelTop=Height-48-h;
+        panelWidth=Mathf.Min(304,Width-18);panelTop=DockTop-2-h;
         var panel=new Rect(9,panelTop,panelWidth,h);Plate(panel,Cream,10);
         float x=panel.x+11,y=panel.y+6,w=panel.width-22;
         string type=canteen?"ПИТАНИЕ":"ИНФРАСТРУКТУРА";
@@ -706,7 +704,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         int cols=floors?1:2;
         float contentH=Mathf.Ceil(count/(float)cols)*32;
         float h=Mathf.Min(Height*.57f,contentH+39);
-        var sheet=new Rect(Width-w-9,Height-h-48,w,h);Plate(sheet,Cream);
+        var sheet=new Rect(Width-w-9,DockTop-2-h,w,h);Plate(sheet,Cream);
         if(floors && Button(new Rect(sheet.xMax-89,sheet.y+3,84,25),"На улицу")){Exit();return;}
         Label(new Rect(sheet.x+11,sheet.y+4,w-(floors?103:18),23),floors?"Этажи корпуса "+plan.building:"Помещения · этаж "+plan.level,15,true);
         var view=new Rect(sheet.x+7,sheet.y+31,w-14,h-35);

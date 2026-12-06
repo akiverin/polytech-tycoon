@@ -29,13 +29,13 @@ public sealed partial class CampusFloors
     Rect DockRoomCard(float height)
     {
         float width=ClassroomSideDock?Mathf.Min(336,Width*.45f):Mathf.Min(465,Width-16);
-        return new Rect(ClassroomSideDock?Width-width-8:(Width-width)*.5f,Height-49-height,width,height);
+        return new Rect(ClassroomSideDock?Width-width-8:(Width-width)*.5f,DockTop-2-height,width,height);
     }
 
     Rect RoomCardClearArea(Rect panel)
     {
         const float safeTop=91;
-        var clear=ClassroomSideDock?new Rect(12,safeTop,panel.x-24,Height-safeTop-53):
+        var clear=ClassroomSideDock?new Rect(12,safeTop,panel.x-24,DockTop-safeTop-6):
             new Rect(10,safeTop,Width-20,panel.y-safeTop-8);
         if(clear.height<68){float end=clear.yMax;clear.y=62;clear.height=Mathf.Max(22,end-clear.y);}
         return clear;

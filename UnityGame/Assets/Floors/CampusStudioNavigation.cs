@@ -70,7 +70,7 @@ public sealed partial class CampusFloors
         var center=CampusStudios.LoungeBounds(plan,Mathf.Min(4,State.LoungeSeats(plan))).center+Vector3.up*.84f;
         Vector3 p=world.Cam.WorldToScreenPoint(center);
         float x=p.x/scale,y=(Screen.height-p.y)/scale;
-        if(p.z<=0 || x<2 || x>Width-2 || y<74 || y>Height-64)return;
+        if(p.z<=0 || x<2 || x>Width-2 || y<74 || y>DockTop-17)return;
         Rect chip=new Rect(Mathf.Clamp(x-36,5,Width-76),y-7,71,14);
         for(int step=1;step<=5 && occupied.Exists(tag=>tag.Overlaps(chip));step++){
             chip.y=y-7-15*step;
