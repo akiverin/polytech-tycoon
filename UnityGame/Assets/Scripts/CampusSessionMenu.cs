@@ -113,7 +113,7 @@ internal sealed partial class CampusSession
             y += 46;
         }
         if (latestSlot >= 0)
-            CampusUI.Label(new Rect(x + 29, y + 1, w - 29, 21), SaveSummary(saves[latestSlot]), 13, CampusUI.Soft);
+            DrawLatestSave(new Rect(x + 29, y + 1, w - 29, 21));
         if (status.Length > 0) DrawStatus(new Rect(x, y + 24, w, 20));
     }
 
@@ -253,7 +253,8 @@ internal sealed partial class CampusSession
             _ => ("Загрузить сохранение?", SaveSlotTitle(selectedSlot), "Загрузить")
         };
         CampusUI.Label(new Rect(16, 13, w - 32, 34), heading, 23, CampusPalette.Paper, true);
-        CampusUI.Label(new Rect(16, 52, w - 32, 45), detail, 14, CampusUI.Soft);
+        CampusUI.Label(new Rect(16, 52, w - 32, 45), modal == Modal.ConfirmLoad ? FitSaveName(detail, w - 32, 14) : detail,
+            14, CampusUI.Soft);
         if (MenuButton(new Rect(14, 103, w - 28, 39), "Отмена", Secondary, CampusPalette.Paper)) Back();
         if (MenuButton(new Rect(14, 148, w - 28, 39), action, CampusPalette.Peach, CampusPalette.Navy))
         {

@@ -223,7 +223,7 @@ internal sealed partial class CampusSession
         var saved = saves[latestSlot];
         if (!string.IsNullOrEmpty(saved.saveName))
         {
-            CampusUI.Label(rect, FitSaveName(saved.saveName, rect.width, 13, true), 13, CampusPalette.Soft, true);
+            CampusUI.Label(rect, FitSaveName(saved.saveName, rect.width, 13, true), 13, CampusUI.Soft, true);
             rect.y += 15;
         }
         CampusUI.Label(rect, FitSaveName(SaveSummary(saved), rect.width, 12), 12, Muted);
