@@ -25,6 +25,8 @@ public sealed partial class CampusFloors
         public CampusRoom classroom;
         public bool hasCanteen, initialized;
         public int waypoint=-1,breakRank,breakGroups;
+        public int entranceEdge=-1,entranceDay;
+        public float afterEntrance;
         public readonly List<StaffStop> stops=new();
         public string teaching, preparing;
         public void Stop(float minute,StaffPoint p,string activity)=>stops.Add(new StaffStop(minute,p,activity));
@@ -134,7 +136,7 @@ public sealed partial class CampusFloors
 
     void BuildFacultyDay(FacultyWalk walk,int id,RoomProgress assignment,bool canDine,int breakRank,int breakGroups)
     {
-        walk.stops.Clear();walk.waypoint=-1;walk.assignment=assignment;walk.hasCanteen=canDine;walk.initialized=true;
+        walk.stops.Clear();walk.waypoint=-1;walk.entranceEdge=-1;walk.assignment=assignment;walk.hasCanteen=canDine;walk.initialized=true;
         FloorPlan floor=null;CampusRoom room=null;
         foreach(var f in catalog.floors){
             if(assignment==null)break;
@@ -258,8 +260,68 @@ public sealed partial class CampusFloors
         }
     }
 
+    static bool IsEntranceEdge(StaffStop a,StaffStop b)
+        =>(a.point.building==0)!=(b.point.building==0);
+
+    bool CrossFacultyEntrance(FacultyWalk walk,ref float minute)
+    {
+        var stops=walk.stops;
+        int day=CampusClock.DayIndex;
+        if(walk.entranceEdge<0 || walk.entranceDay!=day){
+            walk.entranceDay=day;
+            walk.entranceEdge=0;
+            walk.afterEntrance=0;
+            // Do not replay a round trip that finished before this game was opened.
+            while(walk.entranceEdge+1<stops.Count && stops[walk.entranceEdge+1].minute<minute-3)
+                walk.entranceEdge++;
+        }
+        minute=Mathf.Max(walk.afterEntrance,minute);
+        while(walk.entranceEdge+1<stops.Count && !IsEntranceEdge(stops[walk.entranceEdge],stops[walk.entranceEdge+1]))
+            walk.entranceEdge++;
+        if(walk.entranceEdge+1>=stops.Count)return false;
+        int edge=walk.entranceEdge;
+        bool inbound=stops[edge].point.building==0;
+        int foot=inbound?edge:edge+1;
+        int direction=inbound?-1:1;
+        for(int next=foot+direction;next>=0 && next<stops.Count;next+=direction){
+            if(stops[next].point.building!=0 || !CampusEntranceFlow.StairTarget(stops[next].point.feet))break;
+            foot=next;
+        }
+        float scheduled=inbound?stops[foot].minute:stops[edge].minute;
+        if(minute<scheduled)return false;
+
+        var actor=walk.actor;
+        if(inbound && !CampusEntranceFlow.Active(actor,true) && actor.Building==0 &&
+            (actor.transform.position-CampusSite.EntryFoot).sqrMagnitude>5.2f*5.2f){
+            // Catch up along the actual approach before changing floors.
+            minute=scheduled;
+            return false;
+        }
+        int formerBuilding=actor.Building,formerFloor=actor.Floor;
+        actor.Building=actor.Floor=0;
+        actor.gameObject.layer=8;
+        actor.transform.localScale=Vector3.one*1.54f;
+        bool outdoors=CampusEntranceFlow.Cross(actor,inbound,Time.deltaTime,world.Cam,out bool finished);
+        if(!outdoors && !inbound && formerBuilding!=0){
+            actor.Building=formerBuilding;
+            actor.Floor=formerFloor;
+            actor.gameObject.layer=0;
+            actor.transform.localScale=Vector3.one*1.10f;
+        }else{
+            bool visible=outdoors && plan==null;
+            if(actor.gameObject.activeSelf!=visible)actor.gameObject.SetActive(visible);
+        }
+        if(finished){
+            walk.entranceEdge++;
+            walk.waypoint=-1;
+            walk.afterEntrance=inbound?stops[edge+1].minute:stops[foot].minute;
+        }
+        return true;
+    }
+
     void SampleFaculty(FacultyWalk walk,float minute)
     {
+        if(CrossFacultyEntrance(walk,ref minute))return;
         var stops=walk.stops;
         int left=0,right=stops.Count-1;
         while(left<right){

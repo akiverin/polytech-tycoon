@@ -12,26 +12,27 @@ internal static class CampusEntranceFlow
     internal static float Minutes=>Length*CampusClock.MinutesPerSecond/Pace;
     static readonly Dictionary<CampusActor,Passage> passages=new();
     static readonly List<CampusActor> expired=new();
-    static int cleanedFrame=-1;
+    static readonly HashSet<CampusActor> controlled=new();
+    static int cleanedFrame=-1,tick;
 
     sealed class Passage
     {
         internal readonly bool Inbound;
         internal float Distance;
         internal bool Started;
-        internal int Frame;
-        internal Passage(bool inbound){Inbound=inbound;Frame=Time.frameCount;}
+        internal int Tick;
+        internal Passage(bool inbound){Inbound=inbound;Tick=tick;}
     }
 
-    internal static void Reset(){passages.Clear();expired.Clear();cleanedFrame=-1;}
+    internal static void Reset(){passages.Clear();expired.Clear();controlled.Clear();cleanedFrame=-1;tick=0;}
 
     static void ClearExpired()
     {
         int frame=Time.frameCount;
         if(cleanedFrame==frame)return;
-        cleanedFrame=frame;expired.Clear();
+        cleanedFrame=frame;tick++;expired.Clear();controlled.Clear();
         foreach(var pair in passages)
-            if(!pair.Key || frame-pair.Value.Frame>2)expired.Add(pair.Key);
+            if(!pair.Key || tick-pair.Value.Tick>2)expired.Add(pair.Key);
         foreach(var actor in expired)passages.Remove(actor);
     }
 
@@ -39,7 +40,7 @@ internal static class CampusEntranceFlow
         =>passages.TryGetValue(actor,out var passage) && passage.Inbound==inbound;
 
     internal static bool Controls(CampusActor actor)
-        =>passages.TryGetValue(actor,out var passage) && passage.Frame==Time.frameCount;
+        =>cleanedFrame==Time.frameCount && controlled.Contains(actor);
 
     internal static Vector3 LanePoint(Vector3 centre,bool inbound)
         =>centre+CampusSite.EntryAcross*(inbound?-Lane:Lane);
@@ -58,21 +59,27 @@ internal static class CampusEntranceFlow
     {
         completed=false;
         ClearExpired();
+        controlled.Add(actor);
         string activity=inbound?"Поднимается ко входу":"Спускается по ступеням";
         float step=Pace*Mathf.Clamp(delta,0,.12f);
         if(!passages.TryGetValue(actor,out var passage) || passage.Inbound!=inbound){
             passage=new Passage(inbound);
             passages[actor]=passage;
         }
-        passage.Frame=Time.frameCount;
+        passage.Tick=tick;
         if(!passage.Started){
             var start=Point(inbound,0);
             actor.OnFooting=true;
             if(inbound){
                 var current=actor.transform.position;
                 if((current-start).sqrMagnitude>.000004f){
+                    // Cross to the inbound side on the forecourt, before meeting people at the bottom step.
+                    var offset=current-start;
+                    bool crossBeforeSteps=current.y<.12f && Vector3.Dot(offset,CampusSite.EntryAcross)>.40f &&
+                        Vector3.Dot(offset,CampusSite.EntryOutward)<.78f;
+                    var target=crossBeforeSteps?start+CampusSite.EntryOutward*.94f:start;
                     float pace=CampusCommute.EntranceSpeed(current,2.65f);
-                    var next=CampusPedestrians.Move(actor,current,start,pace*Mathf.Clamp(delta,0,.12f),Gap);
+                    var next=CampusPedestrians.Move(actor,current,target,pace*Mathf.Clamp(delta,0,.12f),Gap);
                     CampusCommute.Step(actor,next,activity,camera,true);
                     return true;
                 }
@@ -90,10 +97,17 @@ internal static class CampusEntranceFlow
             if(pair.Key==actor || pair.Value.Inbound!=inbound || pair.Value.Distance<=passage.Distance)continue;
             nextDistance=Mathf.Min(nextDistance,pair.Value.Distance-Gap);
         }
-        passage.Distance=Mathf.Max(passage.Distance,nextDistance);
-        var position=Point(inbound,passage.Distance);
+        nextDistance=Mathf.Max(passage.Distance,nextDistance);
+        var position=Point(inbound,nextDistance);
+        if(!inbound && nextDistance>Length-.64f && !CampusPedestrians.Clear(actor,actor.transform.position,position,
+                CampusPedestrians.OutdoorGap)){
+            CampusCommute.Step(actor,actor.transform.position,"Ждёт на ступенях",camera,false);
+            return true;
+        }
+        passage.Distance=nextDistance;
         CampusCommute.Step(actor,position,activity,camera,true);
         completed=passage.Distance>=Length-.0001f;
+        if(completed)passages.Remove(actor);
         return !inbound || !completed;
     }
 
@@ -104,9 +118,5 @@ internal static class CampusEntranceFlow
         return true;
     }
 
-    internal static void Leave(CampusActor actor)
-    {
-        if(passages.TryGetValue(actor,out var passage) && passage.Distance<Length)
-            passages.Remove(actor);
-    }
+    internal static void Leave(CampusActor actor)=>passages.Remove(actor);
 }
