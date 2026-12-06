@@ -34,7 +34,7 @@ internal sealed partial class AcademicState
         new(Teaching,"second-group","Два потока","После открытия второй аудитории преподаватель назначится автоматически. Дождитесь оплаты параллельных пар.",1,115000,s=>s.timetableLastIncome>0?1:0,"room-1302"),
         new(Teaching,"course","Курс для преподавателя","Повышайте квалификацию педагогов в ректорате.",1,65000,s=>s.staff.Exists(t=>t.grade>=1)?1:0,"first-bell"),
         new(Teaching,"classes-24","Учебный ритм","Проведите 24 пары. Два преподавателя могут работать параллельно.",24,180000,s=>s.lessons,"second-group"),
-        new(Teaching,"studio","Профильная мастерская","Откройте одну из мастерских второго корпуса.",1,140000,s=>s.CountRooms(r=>CampusStudios.For(r.id)!=null),"second-group"),
+        new(Teaching,"studio","Профильная мастерская","Изучите навык «Профильные мастерские» и откройте одну из них во втором корпусе.",1,140000,s=>s.CountRooms(r=>CampusStudios.For(r.id)!=null),"second-group"),
         new(Teaching,"labs","Оснащённые аудитории","Доведите оборудование трёх комнат до уровня 2 или 3.",3,240000,s=>s.CountRooms(r=>r.kind=="class" && r.equipment>=1),"course"),
         new(Teaching,"classes-65","Университетский размах","Проведите 65 пар и выведите факультеты на устойчивую нагрузку.",65,360000,s=>s.lessons,"classes-24"),
         new(Teaching,"lecture-hall","Лекция на шестнадцать","Откройте лекторий на 16 мест или конференц-зал.",1,480000,s=>s.CountRooms(r=>r.lectureHall),"labs"),
@@ -44,7 +44,7 @@ internal sealed partial class AcademicState
 
         new(Services,"food-sales","Обед на перемене","Изучите навык «Столовая», откройте кухню и продайте четыре обеда.",4,95000,s=>s.Get("1-3-service")?.served??0,"first-bell"),
         new(Services,"restroom","Забота о студентах","Откройте первый санузел на любом доступном этаже.",1,40000,s=>s.CountRooms(r=>r.kind=="wc"),"room-1301"),
-        new(Services,"clean-sweep","Чистый этаж","Наймите уборщицу в службе кампуса. Дождитесь уборки трёх предметов.",3,55000,s=>s.SweptLitter,"first-bell"),
+        new(Services,"clean-sweep","Чистый этаж","Изучите навык «Служба уборки», наймите сотрудника и дождитесь уборки трёх предметов.",3,55000,s=>s.SweptLitter,"first-bell"),
         new(Services,"lounge","Место для передышки","Улучшите любую зону отдыха в коридоре.",1,75000,s=>s.corridors?.Exists(c=>c.tier>0)==true?1:0,"room-1301"),
         new(Services,"food-menu","Меню поинтереснее","Изучите навык «Меню столовой» и добавьте комплексный обед.",1,140000,s=>s.Get("1-3-service")?.menu??0,"food-sales"),
         new(Services,"food-30","Тридцать обедов","Продайте 30 порций. Большая перемена начинается в 13:50.",30,170000,s=>s.Get("1-3-service")?.served??0,"food-sales"),
@@ -52,7 +52,7 @@ internal sealed partial class AcademicState
         new(Services,"crew-training","Опытная смена","Повысьте квалификацию хотя бы одного сотрудника службы уборки.",1,65000,s=>s.cleaners?.Exists(c=>c.grade>=1)==true?1:0,"clean-sweep"),
         new(Services,"study-lounge","Столы для проекта","Доведите коворкинг на любом этаже до 10 мест.",10,250000,s=>s.BestLoungeCapacity,"lounge"),
         new(Services,"two-campus-lounges","Учёба в обоих корпусах","Обновите коворкинг в каждом из двух корпусов.",2,330000,s=>s.BuildingsWithLounges,"study-lounge"),
-        new(Services,"watch-team","Дежурная смена","Наймите двух охранников в службе кампуса.",2,150000,s=>s.Guards,"room-1301"),
+        new(Services,"watch-team","Дежурная смена","Изучите навык «Служба охраны» и наймите двух охранников.",2,150000,s=>s.Guards,"room-1301"),
         new(Services,"safe-campus","Открытые ворота","Изучите навык «Охрана въезда» и постройте ограду в оснащении охраны.",1,920000,s=>s.HasSecurity(SecurityUpgrade.Perimeter)?1:0,"watch-team"),
         new(Services,"lunch-service","Обед без толпы","Доведите скорость раздачи до максимума в карточке столовой.",2,225000,s=>s.Get("1-3-service")?.service??0,"food-menu"),
 

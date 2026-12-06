@@ -118,7 +118,7 @@ public sealed partial class CampusFloors
         if(progress==null){
             bool floorOpen=State.Available(plan);
             int price=State.OpenPrice(plan,room);
-            string requirement=!floorOpen?"Купите доступ к этажу":price<0?(studio?.Requirement??"Сначала откройте 1301"):
+            string requirement=!floorOpen?"Купите доступ к этажу":price<0?(studio?.OpeningRequirement(State)??"Сначала откройте 1301"):
                 room.IsHall?"Новая группа и преподаватель · 16 мест":"Новая группа и преподаватель · 4 места";
             Label(new Rect(x,y,w,42),requirement,13,true,false,CampusPalette.Quiet,true);
             string action=price>=0?"Открыть · "+Price(price):floorOpen?"Условия открытия":"Перейти к этажам";

@@ -13,9 +13,18 @@ internal sealed class CampusStudio
         Craft=craft;Id=id;Name=name;Requirement=requirement;EquipmentName=equipment;
         InteriorName=interior;Price=price;Premium=premium;
     }
-    public bool Ready(AcademicState state)
+    internal string OpeningRequirement(AcademicState state)
     {
-        if(state.unlimitedBudget)return true;
+        if(!state.CampusPurchasesReady)return "Сначала откройте 1301";
+        string locked=state.ActivitySkillRequirement(CampusSkill.Workshops);
+        if(locked!=null || state.unlimitedBudget)return locked;
+        return MeetsSpecialization(state)?null:Requirement;
+    }
+
+    public bool Ready(AcademicState state)=>OpeningRequirement(state)==null;
+
+    bool MeetsSpecialization(AcademicState state)
+    {
         switch(Craft){
             case StudioCraft.Models: return state.lessons>=10;
             case StudioCraft.Print: return state.Get(CampusStudios.ModelRoom)!=null;

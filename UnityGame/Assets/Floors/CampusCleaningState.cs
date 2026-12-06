@@ -48,13 +48,15 @@ internal sealed partial class AcademicState
             zone.debris|=1<<index;
         }
     }
+    internal string CleaningRequirement=>!CampusPurchasesReady?"Сначала откройте 1301":ActivitySkillRequirement(CampusSkill.Cleaning);
+
     public bool HireCleaner(){
         cleaners??=new();
-        if(!CampusPurchasesReady || cleaners.Count>=3 || !ChargeOperations(CleanerHirePrice))return false;
+        if(CleaningRequirement!=null || cleaners.Count>=3 || !ChargeOperations(CleanerHirePrice))return false;
         cleaners.Add(new CleanerContract());Save();return true;
     }
     public bool TrainCleaner(int staff){
-        if(cleaners==null || staff<0 || staff>=cleaners.Count)return false;
+        if(CleaningRequirement!=null || cleaners==null || staff<0 || staff>=cleaners.Count)return false;
         var c=cleaners[staff];
         if(c.grade>=2 || !ChargeOperations(CleanerTrainingPrice(c.grade)))return false;
         c.grade++;Save();return true;

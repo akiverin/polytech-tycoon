@@ -62,13 +62,15 @@ internal sealed partial class AcademicState
     };
     internal static int SecurityGain(SecurityUpgrade upgrade)=>SecurityGains[(int)upgrade];
 
+    internal string GuardRequirement=>!CampusPurchasesReady?"Сначала откройте 1301":ActivitySkillRequirement(CampusSkill.Guards);
+
     internal string SecurityRequirement(SecurityUpgrade upgrade)
     {
-        if(upgrade is SecurityUpgrade.Perimeter or SecurityUpgrade.Checkpoint){
-            string locked=ActivitySkillRequirement(CampusSkill.Security);
-            if(locked!=null)return locked;
-            if(upgrade==SecurityUpgrade.Checkpoint && !HasSecurity(SecurityUpgrade.Perimeter))return "Сначала нужна ограда";
-        }
+        if(!CampusPurchasesReady)return "Сначала откройте 1301";
+        bool outside=upgrade is SecurityUpgrade.Perimeter or SecurityUpgrade.Checkpoint;
+        string locked=ActivitySkillRequirement(outside?CampusSkill.Security:CampusSkill.Guards);
+        if(locked!=null)return locked;
+        if(upgrade==SecurityUpgrade.Checkpoint && !HasSecurity(SecurityUpgrade.Perimeter))return "Сначала нужна ограда";
         if(unlimitedBudget)return null;
         if(Guards==0)return "Нужен охранник";
         return upgrade switch {
@@ -80,7 +82,7 @@ internal sealed partial class AcademicState
 
     internal bool HireGuard()
     {
-        if(!CampusPurchasesReady || Guards>=GuardNames.Length || !Spend(CashLine.Personnel,GuardHirePrice))return false;
+        if(GuardRequirement!=null || Guards>=GuardNames.Length || !Spend(CashLine.Personnel,GuardHirePrice))return false;
         guardRoster??=new();
         guardRoster.Add(new GuardContract());
         Save();
@@ -89,7 +91,7 @@ internal sealed partial class AcademicState
 
     internal bool TrainGuard(int index)
     {
-        if(index<0 || index>=Guards)return false;
+        if(GuardRequirement!=null || index<0 || index>=Guards)return false;
         var guard=guardRoster[index];
         if(!Spend(CashLine.Personnel,GuardTrainingPrice(guard.grade)))return false;
         guard.grade++;

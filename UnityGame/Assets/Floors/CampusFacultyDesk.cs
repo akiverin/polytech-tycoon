@@ -44,7 +44,9 @@ public sealed partial class CampusFloors
         if(member==null){
             int cost=AcademicState.HirePrice(i);
             bool level=State.PurchaseLevel(AcademicState.HireLevel(i));
-            if(Button(new Rect(0,310,w,37),level?"Нанять · "+Price(cost):"Найм с уровня "+AcademicState.HireLevel(i),true,level && State.CanAfford(cost))
+            string requirement=State.ActivitySkillRequirement(CampusSkill.Faculty);
+            string action=requirement ?? (level?"Нанять · "+Price(cost):"Найм с уровня "+AcademicState.HireLevel(i));
+            if(Button(new Rect(0,310,w,37),action,true,requirement==null && level && State.CanAfford(cost))
                 && State.Hire(i))CampusSound.Play("buy");
         }else Label(new Rect(4,306,w-8,34),"Проведено пар · "+member.lessons,14,true);
         Label(new Rect(4,347,w-8,34),"После открытия 8 аудиторий преподаватели объединятся в кафедры.",12,false,false,Slate,true);

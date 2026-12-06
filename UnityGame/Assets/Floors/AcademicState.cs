@@ -97,7 +97,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public bool Hire(int index)
     {
-        if(DepartmentMode || index<0 || index>=BaseFacultyCount || !PurchaseLevel(HireLevel(index)) || Teacher(index)!=null || !CanAfford(HirePrice(index)))return false;
+        if(DepartmentMode || index<0 || index>=BaseFacultyCount || ActivitySkillRequirement(CampusSkill.Faculty)!=null ||
+            !PurchaseLevel(HireLevel(index)) || Teacher(index)!=null || !CanAfford(HirePrice(index)))return false;
         Spend(CashLine.Personnel,HirePrice(index));staff.Add(new TeacherProgress {faculty=index});FillTeachingPosts();Save();return true;
     }
     public bool Train(int index)
