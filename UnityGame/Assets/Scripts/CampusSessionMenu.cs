@@ -31,9 +31,15 @@ internal sealed partial class CampusSession
                 CampusUI.Label(new Rect(0, 0, width, height), "Открываем кампус…", 22, CampusPalette.Paper, true, TextAnchor.MiddleCenter);
             }
             else if (modal == Modal.Save || modal == Modal.Load) DrawSlots(width, height);
+            else if (modal == Modal.NewStyle) DrawNewGameChoice(width, height);
             else if (modal != Modal.None) DrawConfirmation(width, height);
             else if (AtTitle) DrawTitle(width, height);
-            else if (!Running) DrawPause(width, height);
+            else if (mode == ScreenMode.Paused) DrawPause(width, height);
+            else if (ReadingOrientation)
+            {
+                DrawOrientation(width, height);
+                DrawPauseButton(Screen.width / CampusOptions.InterfaceScale, CampusOptions.InterfaceScale);
+            }
             else DrawPauseButton(Screen.width / CampusOptions.InterfaceScale, CampusOptions.InterfaceScale);
         }
         finally { GUI.matrix = matrix; GUI.depth = depth; }
@@ -260,7 +266,7 @@ internal sealed partial class CampusSession
         if (MenuButton(new Rect(14, 103, w - 28, 39), "Отмена", Secondary, CampusPalette.Paper)) Back();
         if (MenuButton(new Rect(14, 148, w - 28, 39), action, CampusPalette.Peach, CampusPalette.Navy))
         {
-            if (modal == Modal.ConfirmNew) Reload(true);
+            if (modal == Modal.ConfirmNew) Reload(true, guided: chooseGuided);
             else if (modal == Modal.ConfirmOverwrite) SaveSelectedSlot();
             else Reload(true, saves[selectedSlot]);
         }

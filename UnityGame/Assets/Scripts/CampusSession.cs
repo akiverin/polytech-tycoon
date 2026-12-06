@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 internal sealed partial class CampusSession : MonoBehaviour
 {
     enum ScreenMode { Title, Playing, Paused }
-    enum Modal { None, Save, Load, ConfirmNew, ConfirmOverwrite, ConfirmLoad }
+    enum Modal { None, Save, Load, ConfirmNew, ConfirmOverwrite, ConfirmLoad, NewStyle }
     static CampusSession instance;
     static bool playAfterReload;
     static AcademicState saveAfterReload;
@@ -38,7 +38,7 @@ internal sealed partial class CampusSession : MonoBehaviour
     internal static bool HasGame => instance && instance.ready && !instance.loading && instance.mode != ScreenMode.Title;
     internal static bool InForeground => !instance || instance.foreground;
     internal static bool AudioSuspended => instance && (!instance.foreground || instance.pausedByFocus);
-    internal static bool Running => InForeground && HasGame && instance.mode == ScreenMode.Playing;
+    internal static bool Running => InForeground && HasGame && instance.mode == ScreenMode.Playing && !instance.ReadingOrientation;
     internal static bool BlocksGame => instance && (!Running || instance.changedFrame == Time.frameCount);
     internal static bool WideMenu => Screen.width / CampusOptions.PixelRatio >= 660 && Screen.width > Screen.height * 1.15f;
 
@@ -64,7 +64,11 @@ internal sealed partial class CampusSession : MonoBehaviour
             titleChoice = latestSlot >= 0 ? 0 : 1;
             world.ShowTitleView();
         }
-        else SaveProgress(AcademicState.AutosaveSlot);
+        else
+        {
+            InitializeOrientation();
+            SaveProgress(AcademicState.AutosaveSlot);
+        }
         clock.SetRunning(Running);
 #if UNITY_WEBGL && !UNITY_EDITOR
         SetForeground(CampusPageActive() != 0);
@@ -76,13 +80,23 @@ internal sealed partial class CampusSession : MonoBehaviour
     void Update()
     {
         if (!ready || loading || !foreground || CampusOptions.SettingsOpen) return;
+        if (mode == ScreenMode.Playing && TrackOrientationAction()) return;
         if (Input.GetKeyDown(KeyCode.Escape))
         {
             if (modal != Modal.None) Back();
-            else if (!AtTitle && (!Running || !(floors.HasEscapeTarget || CampusTasks.Blocked || CampusServices.Blocked ||
-                CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened))) SetPause(Running);
+            else if (!AtTitle && (mode == ScreenMode.Paused || ReadingOrientation || !(floors.HasEscapeTarget || CampusTasks.Blocked || CampusServices.Blocked ||
+                CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened))) SetPause(mode == ScreenMode.Playing);
             return;
         }
+        if (modal == Modal.NewStyle)
+        {
+            if (Input.GetKeyDown(KeyCode.UpArrow)) chooseGuided = true;
+            if (Input.GetKeyDown(KeyCode.DownArrow)) chooseGuided = false;
+            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) ChooseNewGame(chooseGuided);
+            return;
+        }
+        if (mode == ScreenMode.Playing && ReadingOrientation && changedFrame != Time.frameCount &&
+            (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))) AdvanceOrientation();
         if (!AtTitle || modal != Modal.None) return;
         if (Input.GetKeyDown(KeyCode.UpArrow)) MoveTitle(-1);
         if (Input.GetKeyDown(KeyCode.DownArrow)) MoveTitle(1);
@@ -106,8 +120,8 @@ internal sealed partial class CampusSession : MonoBehaviour
         {
             case 0: Reload(true, saves[latestSlot]); break;
             case 1:
-                if (saves[AcademicState.AutosaveSlot] != null) modal = Modal.ConfirmNew;
-                else Reload(true);
+                chooseGuided = true;
+                modal = Modal.NewStyle;
                 break;
             case 2: OpenSlots(Modal.Load); break;
             case 3: options.Open(); break;
@@ -122,7 +136,7 @@ internal sealed partial class CampusSession : MonoBehaviour
         changedFrame = Time.frameCount;
         modal = Modal.None;
         status = "";
-        clock.SetRunning(!pause);
+        clock.SetRunning(Running);
         CampusSound.Play("tap");
     }
 
@@ -141,7 +155,7 @@ internal sealed partial class CampusSession : MonoBehaviour
     void SetForeground(bool active)
     {
         if (!ready || foreground == active) return;
-        bool wasRunning = Running;
+        bool wasRunning = mode == ScreenMode.Playing;
         foreground = active;
         changedFrame = Time.frameCount;
         if (!active)
@@ -220,13 +234,15 @@ internal sealed partial class CampusSession : MonoBehaviour
         {
             Modal.ConfirmOverwrite => Modal.Save,
             Modal.ConfirmLoad => Modal.Load,
+            Modal.ConfirmNew => Modal.NewStyle,
             _ => Modal.None
         };
         CampusSound.Play("tap");
     }
 
-    void Reload(bool play, AcademicState saved = null)
+    void Reload(bool play, AcademicState saved = null, bool guided = false)
     {
+        guideAfterReload = guided;
         playAfterReload = play;
         saveAfterReload = saved;
         loading = true;
@@ -236,7 +252,7 @@ internal sealed partial class CampusSession : MonoBehaviour
             if (SceneManager.LoadSceneAsync(scene.buildIndex) != null) return;
         }
         catch (System.ArgumentException) { }
-        playAfterReload = loading = false;
+        guideAfterReload = playAfterReload = loading = false;
         saveAfterReload = null;
         saveFailed = true;
         status = "Не удалось открыть кампус";

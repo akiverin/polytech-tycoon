@@ -5,6 +5,7 @@ public sealed partial class CampusFloors
     int cardScreenWidth, cardScreenHeight;
     float cardScale;
 
+    internal bool ShowingFirstClassroom => chosen?.Key==AcademicState.FirstRoom && menu==Flyout.None && !RankingVisible;
     bool ClassroomSideDock=>Width>=570 && (Width/Height>1.12f || Height<530);
     bool CompactClassroomCard=>ClassroomSideDock && Height<440;
 
