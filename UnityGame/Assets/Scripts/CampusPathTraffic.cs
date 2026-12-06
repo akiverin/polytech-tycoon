@@ -8,24 +8,6 @@ internal static class CampusPathTraffic
     internal static float WalkerLane(bool forward,int person)
         =>(forward?1:-1)*(.35f+(person%3-1)*.17f);
 
-    internal static bool Blocks(Vector2 occupant,Vector2 start,Vector2 end,float gap,bool joining,bool rolling)
-    {
-        var motion=end-start;
-        if(!rolling || motion.sqrMagnitude<.000001f){
-            float next=(occupant-end).sqrMagnitude;
-            return next<gap*gap && (joining || next<(occupant-start).sqrMagnitude-.00001f);
-        }
-        // A bicycle needs room lengthwise and fits neatly beside someone on foot.
-        Vector2 forward=motion.normalized,right=new Vector2(forward.y,-forward.x);
-        float Distance(Vector2 delta)
-        {
-            float along=Vector2.Dot(delta,forward)/gap,side=Vector2.Dot(delta,right)/.52f;
-            return along*along+side*side;
-        }
-        float nextDistance=Distance(occupant-end);
-        return nextDistance<1 && (joining || nextDistance<Distance(occupant-start)-.00001f);
-    }
-
     readonly struct RoadSample
     {
         internal readonly Vector3 center,right;
@@ -90,8 +72,10 @@ internal static class CampusPathTraffic
         float width=road.width+Mathf.Lerp(.59f,.92f,(WalkingSlot(profile)+2)*.25f);
         // Keep to the same side of traffic, narrowing the refuge between the checkpoint posts.
         width=Mathf.Lerp(width,road.width-.29f+(WalkingSlot(profile)+2)*.045f,gate);
-        var shoulder=road.center+road.right*(side*width);
-        if(!UsableRefuge(shoulder))shoulder=road.center-road.right*(side*width);
+        // Preserve spacing when a whole row steps onto the same verge.
+        Vector3 stagger=new Vector3(-road.right.z,0,road.right.x)*(WalkingSlot(profile)*.56f);
+        var shoulder=road.center+road.right*(side*width)+stagger;
+        if(!UsableRefuge(shoulder))shoulder=road.center-road.right*(side*width)+stagger;
         if(!UsableRefuge(shoulder))return Vector3.zero;
         shoulder.y=feet.y;
         return shoulder-feet;

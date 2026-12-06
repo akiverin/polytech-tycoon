@@ -25,11 +25,14 @@ internal sealed partial class CohortJourney
             seatedWhileWaiting=visible && next>=path.Count && (finalPose==5 || finalPose==6) &&
                 (Position-origin).sqrMagnitude<.0005f;
             waitingFacing=seatFacing;
+            bool stationary=actor.gameObject.activeSelf && (Position-origin).sqrMagnitude<.0005f;
             routeOrigin=origin;blockedFor=0;
             aheadAtDoor=null;clearByWaypoint=0;galleryStart=-1;
             actor.transform.position=origin; visible=show;
-            actor.gameObject.SetActive(show); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
+            actor.gameObject.SetActive(show && (stationary || wait<=0 && CampusPedestrians.Admit(actor,origin,Gap))); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
         }
+        float Gap=>actor.gameObject.layer==8?CampusPedestrians.OutdoorGap:CampusPedestrians.IndoorGap;
+
         public bool Step(float dt,Camera camera,float animation)
         {
             if(!visible)return true;
@@ -38,6 +41,10 @@ internal sealed partial class CohortJourney
                 if(seatedWhileWaiting)actor.SetSeated(false,(int)(animation*1.4f),waitingFacing);
                 else actor.SetPose(4,(int)(animation*1.6f));
                 return false;
+            }
+            if(!actor.gameObject.activeSelf){
+                if(!CampusPedestrians.Admit(actor,Position,Gap))return false;
+                actor.gameObject.SetActive(true);
             }
             seatedWhileWaiting=false;aheadAtDoor=null;
             Vector3 start=Position;
@@ -50,14 +57,14 @@ internal sealed partial class CohortJourney
                 float pace=actor.gameObject.layer==8?CampusCommute.EntranceSpeed(old):
                     Mathf.Abs(target.y-segmentStart.y)>.07f?1.12f:3.1f;
                 float travel=remainingTime*pace;
-                float allowed=traffic==null || distance<.0001f?travel:traffic.Clearance(this,old,remaining/distance,Mathf.Min(travel,distance));
+                float allowed=distance<.0001f?travel:CampusPedestrians.Clearance(actor,old,remaining/distance,Mathf.Min(travel,distance),Gap);
                 if(distance>allowed+.0001f)
                 {
                     if(allowed>.008f){
                         blockedFor=0;
                         actor.transform.position=Vector3.MoveTowards(old,target,allowed);
-                    }else if(traffic!=null && (blockedFor+=dt)>.38f){
-                        if(traffic.Yield(this,old,segmentStart,target,travel,out var sidestep)){
+                    }else if((blockedFor+=dt)>.28f){
+                        if(CampusPedestrians.Sidestep(actor,old,segmentStart,target,travel,out var sidestep)){
                             actor.transform.position=sidestep;
                         }
                     }
@@ -158,7 +165,13 @@ internal sealed partial class CohortJourney
     public void Show(bool value)
     {
         bool show=value && CampusCommute.StudentsOnCampus;
-        if(root.gameObject.activeSelf!=show)root.gameObject.SetActive(show);
+        if(root.gameObject.activeSelf==show)return;
+        if(show){
+            // Reinstate each moving actor through the same admission check as a lift exit.
+            foreach(var walker in students)
+                if(walker.next<walker.path.Count || walker.finalPose==4)walker.actor.gameObject.SetActive(false);
+        }
+        root.gameObject.SetActive(show);
     }
 
     internal void ArriveForDay()
@@ -179,8 +192,8 @@ internal sealed partial class CohortJourney
             if(seated)LeaveDesk(rider,i-attended);
             if(plan.building==1 && plan.level==1){
                 if(room.x<0)rider.path.Add(new Vector3(0,Ground,-.15f));
-                rider.path.Add(new Vector3(2.02f,Ground,-.08f));
-                rider.path.Add(LobbyEntrance);
+                rider.path.Add(LobbyLane(CampusLobby.Hall(plan),false));
+                rider.path.Add(LobbyLane(CampusLobby.Door(plan),false));
             }else{
                 if(stem)rider.path.Add(new Vector3(-.31f,Ground,-.31f));
                 else if(room.x<0)rider.path.Add(new Vector3(0,Ground,-.35f));
@@ -298,10 +311,10 @@ internal sealed partial class CohortJourney
         walker.path.Add(ArrivalHall(index));
     }
     Vector3 LiftHall(int index)=>new Vector3(LiftDoor(index).x,Ground,0);
-    static readonly Vector3 LobbyEntrance=new(2.02f,Ground,3.98f);
+    static Vector3 LobbyLane(Vector3 point,bool entering)=>point+Vector3.right*(entering?.27f:-.27f);
     Vector3 ArrivalDoor(int index)=>stairs!=null && plan.level>1?CampusStairs.Far(stairs,false):
-        plan.building==1 && plan.level==1?LobbyEntrance:LiftDoor(index);
-    Vector3 ArrivalHall(int index)=>plan.building==1 && plan.level==1?new Vector3(2.02f,Ground,0):LiftHall(index);
+        plan.building==1 && plan.level==1?LobbyLane(CampusLobby.Door(plan),true):LiftDoor(index);
+    Vector3 ArrivalHall(int index)=>plan.building==1 && plan.level==1?LobbyLane(CampusLobby.Hall(plan),true):LiftHall(index);
     Vector3 AtDoor(float x,float distance,float y=Ground)
     {
         if(stem)return room.Local(doorSide*(room.width*.5f+distance),y,x);
@@ -365,7 +378,7 @@ internal sealed partial class CohortJourney
             w.Route(ArrivalDoor(order),stairs!=null?order*.35f:(order%4)*.41f+mergeWait,i>=attended && !w.commuting);
             if(i<attended)continue;
             // Hide each sprite behind the lift threshold until their turn to step out.
-            w.actor.gameObject.SetActive(i>=attended && order%4==0 && !w.commuting);
+            if(order%4!=0)w.actor.gameObject.SetActive(false);
             WalkOut(w,order);
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
             if(i-attended<SeatCount)w.path.Add(HallAtDoor);
@@ -531,8 +544,6 @@ internal sealed partial class CohortJourney
         {
             var w=students[i];
             if(phase!=Phase.Leaving && WaitAtCampusGate(w,i,phase==Phase.ToClass || phase==Phase.Ready))continue;
-            if(phase==Phase.ToClass && w.visible && w.delay<=0 && !w.actor.gameObject.activeSelf)
-                w.actor.gameObject.SetActive(true);
             bool arrived=w.Step(dt,world.Cam,animation+i*.31f);
             done &= arrived;
             if(i>=attended)readyToTeach &= arrived;

@@ -75,7 +75,6 @@ public sealed partial class CampusFloors
 
     void PrepareHallTraffic()
     {
-        hallTraffic.Begin();
         foreach(var group in teachingGroups)
             group.RegisterTraffic(group.OnPlan(plan)?hallTraffic:null);
     }

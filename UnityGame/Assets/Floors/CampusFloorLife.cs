@@ -3,11 +3,11 @@ using UnityEngine;
 
 internal sealed class CampusFloorLife : MonoBehaviour
 {
-    sealed class Classmate { public CampusActor actor; public float offset; public int index; }
+    sealed class Classmate { public CampusActor actor; public float progress; public int index; }
     readonly List<Classmate> walkers=new();
     Vector2[] path;
     float[] distance;
-    float length, travel;
+    float length;
     bool library,visible=true;
     public void Populate(FloorPlan plan,AcademicState state)
     {
@@ -26,10 +26,12 @@ internal sealed class CampusFloorLife : MonoBehaviour
         if(length<10)total=2;
         for(int i=0;i<total;i++){
             int look=8+(i+plan.level)%8;
-            var v=new Classmate{offset=(i+.55f)*length/total,index=i};
+            var v=new Classmate{progress=(i+.55f)*length/total,index=i};
             v.actor=CampusSprites.Student(transform,look,Vector3.zero,1.02f);
             v.actor.Activity=library?"Идёт по библиотеке":i%2==0?"Идёт к лифту":"Осматривает этаж";
-            walkers.Add(v);Position(v);
+            walkers.Add(v);
+            v.actor.transform.position=Position(v.progress,out _);
+            if(!CampusPedestrians.Admit(v.actor,v.actor.transform.position,CampusPedestrians.IndoorGap))v.actor.gameObject.SetActive(false);
         }
     }
 
@@ -62,29 +64,37 @@ internal sealed class CampusFloorLife : MonoBehaviour
         loop[loop.Length-1]=loop[0];
         return loop;
     }
-    void Position(Classmate w)
+    Vector3 Position(float at,out Vector3 direction)
     {
-        float at=Mathf.Repeat(w.offset+travel,length);
         int k=1;while(k<distance.Length-1 && at>distance[k])k++;
         Vector2 dir=(path[k]-path[k-1]).normalized;
         Vector2 pos=path[k-1]+dir*(at-distance[k-1]);
-        w.actor.transform.position=new Vector3(pos.x,.16f,pos.y);
-        Vector3 movement=new Vector3(dir.x,0,dir.y);
-        var cam=CampusWorld.ActiveCamera;
-        float x=Vector3.Dot(cam.transform.right,movement),z=Vector3.Dot(cam.transform.forward,movement);
-        int pose=Mathf.Abs(x)>Mathf.Abs(z)?(x>0?3:1):(z>0?2:0);
-        w.actor.SetPose(pose,(int)(Time.time*7.5f+w.index));
+        direction=new Vector3(dir.x,0,dir.y);
+        return new Vector3(pos.x,.16f,pos.y);
     }
+
     void Update()
     {
         if(walkers.Count==0)return;
         bool onDuty=CampusClock.Hour>=8.55f && CampusClock.Hour<20.35f;
-        if(visible!=onDuty){
-            visible=onDuty;
-            foreach(var walker in walkers)walker.actor.gameObject.SetActive(visible);
-        }
+        if(visible && !onDuty)
+            foreach(var walker in walkers)walker.actor.gameObject.SetActive(false);
+        visible=onDuty;
         if(!visible)return;
-        travel=Mathf.Repeat(travel+Time.deltaTime*.57f,length);
-        foreach(var w in walkers)Position(w);
+        float step=Mathf.Min(.12f,Time.deltaTime)*.57f;
+        foreach(var w in walkers){
+            var actor=w.actor;
+            var current=actor.transform.position;
+            float nextProgress=Mathf.Repeat(w.progress+step,length);
+            var wanted=Position(nextProgress,out _);
+            if(!actor.gameObject.activeSelf){
+                if(!CampusPedestrians.Admit(actor,current,CampusPedestrians.IndoorGap))continue;
+                actor.gameObject.SetActive(true);
+            }
+            var next=CampusPedestrians.Move(actor,current,wanted,step,CampusPedestrians.IndoorGap);
+            if((next-wanted).sqrMagnitude<.000004f)w.progress=nextProgress;
+            actor.transform.position=next;
+            actor.TravelPose(next-current,CampusWorld.ActiveCamera);
+        }
     }
 }

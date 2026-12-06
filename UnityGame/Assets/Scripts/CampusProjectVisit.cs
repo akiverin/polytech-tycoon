@@ -5,7 +5,6 @@ internal sealed class CampusProjectVisit
 {
     enum Phase { Inside, Approach, Activity, Return }
     readonly CampusActor actor;
-    readonly CampusLife crowd;
     readonly CampusFootpath campusPath, entrancePath, lap;
     readonly CampusVenue venue;
     readonly int slot, seed;
@@ -29,8 +28,6 @@ internal sealed class CampusProjectVisit
         distanceToActivity=campusPath.Length+entrance.Length;
         actor=CampusSprites.Student(parent,look,CampusCommute.Threshold,1.22f+(slot%3)*.07f);
         actor.Profile=8192+seed;
-        crowd=parent.GetComponent<CampusLife>();
-        if(crowd)crowd.RegisterClubMember(actor);
         actor.gameObject.SetActive(false);
     }
 
@@ -62,7 +59,7 @@ internal sealed class CampusProjectVisit
                 earliestStart=now+.9f*(slot+1)+(int)venue*2.35f;
             }
             if(now<earliestStart)return;
-            if(crowd && !crowd.ClubPathClear(actor,CampusCommute.Threshold,CampusCommute.Threshold,true))return;
+            if(!CampusPedestrians.Admit(actor,CampusCommute.Threshold,CampusPedestrians.OutdoorGap))return;
             float trip=distanceToActivity*CampusClock.MinutesPerSecond/pace;
             float extraReturn=lap==null?0:lap.Length*.5f*CampusClock.MinutesPerSecond/pace;
             float latest=end-trip-extraReturn-2;
@@ -102,8 +99,8 @@ internal sealed class CampusProjectVisit
             bool passing=Mathf.Abs(nextDistance-passedAt)<1.55f;
             float outer=Mathf.Sign(lane)*.90f;
             feet=campusPath.At(nextDistance,(passing?outer:lane)*taper);
-            bool Clear(Vector3 target)=>!crowd || crowd.ClubPathClear(actor,actor.transform.position,
-                Vector3.MoveTowards(actor.transform.position,target,step*1.18f),false);
+            bool Clear(Vector3 target)=>CampusPedestrians.Clear(actor,actor.transform.position,
+                Vector3.MoveTowards(actor.transform.position,target,step*1.18f),CampusPedestrians.OutdoorGap);
             if(!Clear(feet)){
                 passedAt=distance;
                 feet=campusPath.At(nextDistance,outer*taper);
@@ -128,7 +125,7 @@ internal sealed class CampusProjectVisit
         if(aboard){
             atSea|=!moored;
             if(moored && (atSea || !enabled || CampusCommute.Minute>=timeToLeave)){
-                aboard=false;steppingOff=true;
+                aboard=false;actor.OnFooting=true;steppingOff=true;
             }else{
                 actor.transform.position=seat;
                 actor.SetSeated(false,0,hull.forward);
@@ -157,7 +154,7 @@ internal sealed class CampusProjectVisit
 
     void Move(Vector3 target,Camera camera,string caption,float dt)
     {
-        Vector3 foot=Vector3.MoveTowards(actor.transform.position,target,pace*Mathf.Min(dt,.18f)*1.18f);
+        Vector3 foot=CampusPedestrians.Move(actor,actor.transform.position,target,pace*Mathf.Min(dt,.18f)*1.18f,CampusPedestrians.OutdoorGap);
         CampusCommute.Step(actor,foot,caption,camera,true);
     }
 

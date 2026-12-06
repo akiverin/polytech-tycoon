@@ -220,8 +220,16 @@ public sealed partial class CampusFloors
             bool usesKitchen=hasKitchen && id<AcademicState.BaseFacultyCount;
             if(!walk.initialized || owner!=walk.assignment || usesKitchen!=walk.hasCanteen)
                 BuildFacultyDay(walk,id,owner,usesKitchen);
+            var prior=walk.actor.transform.position;
+            bool strolling=walk.actor.gameObject.activeSelf && walk.actor.gameObject.layer==8;
             if(world.FacultyParking.SampleFaculty(walk.actor,world.Cam,out bool parkedWalker)){
                 bool visible=parkedWalker && !IsInside;
+                if(visible){
+                    var destination=walk.actor.transform.position;
+                    if(strolling)walk.actor.transform.position=CampusPedestrians.Move(walk.actor,prior,destination,
+                        CampusCommute.EntranceSpeed(prior)*Mathf.Min(.12f,Time.deltaTime),CampusPedestrians.OutdoorGap);
+                    else visible=CampusPedestrians.Admit(walk.actor,destination,CampusPedestrians.OutdoorGap);
+                }
                 if(walk.actor.gameObject.activeSelf!=visible)walk.actor.gameObject.SetActive(visible);
             }else if(!FacultyParking.Drives(id) && CampusCommute.Staff(walk.actor,2+id%2,(id%8)/2,world.Cam,out bool aboard)){
                 bool visible=!aboard && !IsInside && (id<AcademicState.BaseFacultyCount || CampusStudentCards.Observed==walk.actor);
@@ -242,12 +250,14 @@ public sealed partial class CampusFloors
         float t=Mathf.InverseLerp(a.minute,b.minute,minute);
         bool crossing=!a.point.SameFloor(b.point);
         var current=crossing && t>.5f?b.point:a.point;
-        var actor=walk.actor;actor.Building=current.building;actor.Floor=current.floor;
+        var actor=walk.actor;
+        bool walkingHere=actor.gameObject.activeSelf && actor.Building==current.building && actor.Floor==current.floor;
+        var prior=actor.transform.position;
+        actor.Building=current.building;actor.Floor=current.floor;
         actor.gameObject.layer=current.building==0?8:0;
         bool visible=current.building==0?plan==null:plan!=null && plan.building==current.building && plan.level==current.floor;
-        if(actor.gameObject.activeSelf!=visible)actor.gameObject.SetActive(visible);
         var direction=crossing?Vector3.zero:b.point.feet-a.point.feet;
-        actor.transform.position=crossing?current.feet:Vector3.Lerp(a.point.feet,b.point.feet,t);
+        var desired=crossing?current.feet:Vector3.Lerp(a.point.feet,b.point.feet,t);
         actor.transform.localScale=Vector3.one*(current.building==0?1.54f:1.10f);
         actor.Activity=crossing?(a.point.building==2 && b.point.building==2?"Идёт по лестнице":
             a.point.building*b.point.building==2?"Идёт по переходу":a.point.building!=b.point.building?"Проходит через вход":"Едет на лифте"):a.activity;
@@ -259,10 +269,28 @@ public sealed partial class CampusFloors
             float stride=Mathf.Min(walk.classroom.width*.27f,walk.classroom.IsHall?1.64f:.83f);
             float shift=phase<39?0:phase<46?stride*Mathf.InverseLerp(39,46,phase):
                 phase<62?stride:stride*(1-Mathf.InverseLerp(62,69,phase));
-            actor.transform.position=TeachingPoint(walk.classroom,shift);
+            desired=TeachingPoint(walk.classroom,shift);
             if(phase is >=39 and <46 or >=62 and <69)
                 direction=walk.classroom.Rotation*Vector3.right*(phase<46?1:-1);
         }
+        float gap=current.building==0?CampusPedestrians.OutdoorGap:CampusPedestrians.IndoorGap;
+        if(visible && walkingHere){
+            float pace=current.building==0?CampusCommute.EntranceSpeed(prior):Mathf.Abs(direction.y)>.07f?1.12f:2.9f;
+            float step=pace*Mathf.Min(.12f,Time.deltaTime);
+            Vector3 next=CampusPedestrians.Move(actor,prior,desired,step,gap);
+            if((next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f){
+                if(current.building!=0 && CampusPedestrians.Sidestep(actor,prior,a.point.feet,b.point.feet,step,out var side))next=side;
+                else if(current.building==0){
+                    var to=Vector3.MoveTowards(prior,desired,step);
+                    Vector2 bearing=new(to.x-prior.x,to.z-prior.z);
+                    if(CampusPathTraffic.TryPass(prior,to,bearing,false,actor.EmployeeId,
+                        spot=>CampusPedestrians.Clear(actor,prior,spot,gap),out var bypass))next=bypass;
+                }
+            }
+            desired=next;direction=next-prior;
+        }else if(visible)visible=CampusPedestrians.Admit(actor,desired,gap);
+        actor.transform.position=desired;
+        if(actor.gameObject.activeSelf!=visible)actor.gameObject.SetActive(visible);
         if(!visible)return;
         float x=Vector3.Dot(world.Cam.transform.right,direction),z=Vector3.Dot(world.Cam.transform.forward,direction);
         int row=direction.sqrMagnitude<.0004f?4:Mathf.Abs(x)>Mathf.Abs(z)?x>0?3:1:z>0?2:0;

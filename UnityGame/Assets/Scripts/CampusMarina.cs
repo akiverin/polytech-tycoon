@@ -50,6 +50,7 @@ public sealed class CampusMarina : MonoBehaviour
     }
     CampusActor Crew(Transform hull,int look,string activity,float z){
         var actor=CampusSprites.Student(hull,look,hull.position,.72f);
+        actor.OnFooting=false;
         actor.transform.localPosition=new Vector3(-.13f,.365f,z);actor.Activity=activity;actor.SetPose(5,0);
         return actor;
     }

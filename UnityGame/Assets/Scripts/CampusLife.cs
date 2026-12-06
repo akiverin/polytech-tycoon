@@ -18,17 +18,6 @@ public sealed class CampusLife : MonoBehaviour
         internal Activity activity;
     }
     readonly List<Visitor> visitors=new();
-    readonly List<CampusActor> clubMembers=new();
-    internal void RegisterClubMember(CampusActor actor)=>clubMembers.Add(actor);
-
-    internal bool ClubPathClear(CampusActor walker,Vector3 start,Vector3 next,bool joining)
-    {
-        var before=Ground(start);
-        var end=Ground(next);
-        return (!commute || !commute.CrowdAhead(walker,before,end,WalkGap,joining)) &&
-            !CrowdAhead(before,end,WalkGap,joining,walker);
-    }
-    CampusCommute commute;
     CampusFloors school;
     Mesh shadowShape;
     Material shadowInk;
@@ -39,7 +28,6 @@ public sealed class CampusLife : MonoBehaviour
     void Start()
     {
         school=FindAnyObjectByType<CampusFloors>();
-        commute=GetComponent<CampusCommute>();
         gameObject.AddComponent<CampusPublicWalkers>();
         shore=CampusOutdoorRoutes.Shore;
         stroll=CampusOutdoorRoutes.Stroll;
@@ -151,22 +139,8 @@ public sealed class CampusLife : MonoBehaviour
         return false;
     }
 
-    bool CanAdvance(Visitor visitor,Vector3 position,float gap,bool rolling=false)
-    {
-        var before=Ground(visitor.position);var next=Ground(position);
-        if(commute && commute.CrowdAhead(visitor.actor,before,next,gap,false,rolling))return false;
-        return !CrowdAhead(before,next,gap,false,visitor.actor,rolling);
-    }
-
-    internal bool CrowdAhead(Vector2 from,Vector2 next,float gap,bool joining,CampusActor except=null,bool rolling=false)
-    {
-        foreach(var member in clubMembers)
-            if(member!=except && member.gameObject.activeSelf &&
-                CampusPathTraffic.Blocks(Ground(member.transform.position),from,next,gap,joining,rolling))return true;
-        foreach(var visitor in visitors)
-            if(visitor.actor!=except && CampusPathTraffic.Blocks(Ground(visitor.position),from,next,gap,joining,rolling))return true;
-        return false;
-    }
+    static bool CanAdvance(Visitor visitor,Vector3 position,float gap)
+        =>CampusPedestrians.Clear(visitor.actor,visitor.position,position,gap);
 
     void Update()
     {
@@ -281,12 +255,12 @@ public sealed class CampusLife : MonoBehaviour
         var direct=visitor.path.At(distance,nextLane);
         if(!rolling)direct=CampusPathTraffic.Spread(direct,visitor.actor.Profile);
         target=Vector3.MoveTowards(visitor.position,direct,step);
-        if(CanAdvance(visitor,target,gap,rolling)){
+        if(CanAdvance(visitor,target,gap)){
             if((target-direct).sqrMagnitude<.0004f){visitor.distance=distance;visitor.lateral=nextLane;}
             else TrackProgress(visitor,target,distance);
             return true;
         }
-        bool Clear(Vector3 spot)=>CanAdvance(visitor,spot,gap,rolling);
+        bool Clear(Vector3 spot)=>CanAdvance(visitor,spot,gap);
         if(CampusPathTraffic.TryPass(visitor.position,target,Ground(target)-Ground(visitor.position),rolling,visitor.actor.Profile,Clear,out target)){
             TrackProgress(visitor,target,distance);
             return true;
@@ -296,7 +270,7 @@ public sealed class CampusLife : MonoBehaviour
         for(int i=0;i<2;i++){
             float offset=visitor.direction*(i==0?passing:.16f);
             var bypass=Vector3.MoveTowards(visitor.position,visitor.path.At(distance,offset),step);
-            if(!CanAdvance(visitor,bypass,gap,rolling))continue;
+            if(!CanAdvance(visitor,bypass,gap))continue;
             target=bypass;
             TrackProgress(visitor,target,distance);
             return true;

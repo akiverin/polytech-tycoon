@@ -251,10 +251,6 @@ internal sealed partial class CohortJourney
             var w=students[i];
             w.actor.WaitingRoom=null;
             if(!leavingCampus && state.timetableStage!=2 && WaitAtCampusGate(w,i,true))continue;
-            if(w.visible && !w.actor.gameObject.activeSelf && w.delay<=0){
-                if(w.traffic!=null && !w.traffic.Admit(w)){done=false;continue;}
-                w.actor.gameObject.SetActive(true);
-            }
             bool arrived;
             if(DiningActive){
                 if(lunchSteps[i]!=LunchStep.Away){w.actor.Activity=GroupName+" · "+w.actor.Activity;done=false;continue;}

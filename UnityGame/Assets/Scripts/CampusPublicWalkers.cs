@@ -95,9 +95,14 @@ internal sealed class CampusPublicWalkers : MonoBehaviour
                 float gap=Mathf.Repeat(ahead.progress-walker.progress,RouteLength);
                 step=Mathf.Min(step,Mathf.Max(0,gap-2.1f));
             }
-            walker.progress=Mathf.Repeat(walker.progress+step,RouteLength);
+            float previous=walker.progress;
+            walker.progress=Mathf.Repeat(previous+step,RouteLength);
+            Vector3 feet=Place(walker);
+            Vector3 start=walker.person.transform.position;
+            if(walker.progress>=previous && !CampusPedestrians.Clear(walker.person,start,feet,CampusPedestrians.OutdoorGap)){
+                walker.progress=previous;feet=start;step=0;
+            }
             walker.clock+=step/walker.speed;
-            var feet=Place(walker);
             CampusCommute.Step(walker.person,feet,"Гуляет по городскому тротуару",camera,step>.001f);
             if(!walker.dog)continue;
             var tangent=StreetAxis*walker.direction;

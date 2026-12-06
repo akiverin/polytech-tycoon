@@ -124,6 +124,9 @@ internal sealed class CampusCaretakers
                 }
                 continue;
             }
+            var before=w.feet;
+            bool walkingHere=w.figure.gameObject.activeSelf && w.figure.gameObject.layer==0 &&
+                w.actor.Building==c.building && w.actor.Floor==c.floor;
             w.figure.gameObject.layer=0;
             if(w.job==null)PickJob(w,s);
             if(w.job!=null){
@@ -149,6 +152,8 @@ internal sealed class CampusCaretakers
             bool show=plan!=null && plan.building==c.building && plan.level==c.floor && cam.cullingMask==1;
             w.actor.Building=c.building;w.actor.Floor=c.floor;
             w.actor.Activity=w.transit>0?"Переходит на другой этаж":brushing?"Убирает мусор":w.job!=null?"Идёт к мусору":"Дежурит в коридоре";
+            if(show && walkingHere)w.feet=CampusPedestrians.Move(w.actor,before,w.feet,(w.feet-before).magnitude,CampusPedestrians.IndoorGap);
+            else if(show)show=CampusPedestrians.Admit(w.actor,w.feet,CampusPedestrians.IndoorGap);
             w.figure.position=w.feet;
             w.figure.gameObject.SetActive(show);
             if(show){

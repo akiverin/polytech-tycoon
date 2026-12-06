@@ -31,8 +31,7 @@ internal sealed class CampusSecurityTeam
             }
             if(!actors[i])actors[i]=CreateGuard(i);
             var actor=actors[i];
-            if(actor.gameObject.activeSelf!=(post!=null))actor.gameObject.SetActive(post!=null);
-            if(post==null)continue;
+            if(post==null){actor.gameObject.SetActive(false);continue;}
 
             // One employee keeps the desk. Other shifts alternate between the lobby and the right wing.
             bool seated=i==0;
@@ -49,7 +48,13 @@ internal sealed class CampusSecurityTeam
                 heading=phase<length?Vector3.right:Vector3.left;
                 actor.Activity=i==1?"Наблюдает за входом":"Проверяет правое крыло";
             }
+            if(actor.gameObject.activeSelf && !seated){
+                var before=actor.transform.position;
+                at=CampusPedestrians.Move(actor,before,at,Mathf.Min(.12f,Time.deltaTime)*.99f,CampusPedestrians.IndoorGap);
+                heading=at-before;
+            }else if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,at,CampusPedestrians.IndoorGap))continue;
             actor.transform.position=at;
+            actor.gameObject.SetActive(true);
             actor.transform.rotation=Quaternion.Euler(0,camera.transform.eulerAngles.y,0);
             actor.transform.localScale=new Vector3(1.11f,1.11f/Mathf.Max(.53f,camera.transform.up.y),1.11f);
             var render=actor.GetComponent<SpriteRenderer>();
@@ -86,6 +91,7 @@ internal sealed class CampusSecurityTeam
         actor.IsStudent=false;
         actor.Building=1;
         actor.Floor=1;
+        obj.SetActive(false);
         return actor;
     }
 

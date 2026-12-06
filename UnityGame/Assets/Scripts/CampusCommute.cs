@@ -42,7 +42,6 @@ internal sealed class CampusCommute : MonoBehaviour
     static readonly CampusFootpath[] leisurePaths=new CampusFootpath[5];
     static CampusCommute instance;
     CampusWorld world;
-    CampusLife crowd;
     AcademicState state;
     CampusActor[] students;
     CampusVenue?[] eveningPlans;
@@ -53,7 +52,7 @@ internal sealed class CampusCommute : MonoBehaviour
 
     internal void Init(CampusWorld view,AcademicState game)
     {
-        instance=this;world=view;state=game;crowd=GetComponent<CampusLife>();
+        instance=this;world=view;state=game;
         CampusTravelArt.BuildScooterStand(transform);
         students=new CampusActor[3*AcademicState.GroupSize];
         eveningPlans=new CampusVenue?[students.Length];
@@ -143,20 +142,9 @@ internal sealed class CampusCommute : MonoBehaviour
     static bool SharedPath(Vector2 point)=>point.x>CampusSite.RampEnd.x-1.6f && point.x<56f &&
         point.y>CampusSite.GateZ-4f && point.y<79f;
 
-    internal bool CrowdAhead(CampusActor walker,Vector2 start,Vector2 end,float gap,bool joining,bool rolling=false)
-    {
-        if(students==null || !SharedPath(end))return false;
-        foreach(var other in students){
-            if(other==walker || !other.gameObject.activeSelf)continue;
-            if(CampusPathTraffic.Blocks(Ground(other.transform.position),start,end,gap,joining,rolling))return true;
-        }
-        return false;
-    }
-
     bool PlaceRider(CampusActor rider,Vector3 position,string activity,bool walking,bool rolling=false,float flatPace=CampusPace)
     {
         Vector3 current=rider.transform.position;
-        Vector2 start=Ground(current);
         bool joining=!rider.gameObject.activeSelf;
         bool walkingOnCampus=walking && activity!="Переходит улицу" && SharedPath(Ground(position));
         if(walkingOnCampus && !rolling)position=CampusPathTraffic.Spread(position,rider.Profile);
@@ -165,21 +153,13 @@ internal sealed class CampusCommute : MonoBehaviour
             float pace=rolling?5.2f:Mathf.Min(EntranceSpeed(current,flatPace),EntranceSpeed(position,flatPace));
             position=Vector3.MoveTowards(current,position,Mathf.Min(.12f,Time.deltaTime)*pace);
         }
-        Vector2 end=Ground(position);
-        if(walkingOnCampus){
-            float gap=rolling?.67f:ForecourtGap;
-            bool Clear(Vector3 spot)
-            {
-                var target=Ground(spot);
-                return !CrowdAhead(rider,start,target,gap,joining,rolling) &&
-                    (!crowd || !crowd.CrowdAhead(start,target,gap,joining,rider,rolling));
-            }
-            if(!Clear(position)){
-                var direction=end-start;
-                if(!joining && CampusPathTraffic.TryPass(current,position,direction,rolling,rider.Profile,Clear,out var bypass))position=bypass;
-                else if(joining)return false;
-                else {position=current;walking=false;}
-            }
+        float gap=rolling?.67f:ForecourtGap;
+        bool Clear(Vector3 spot)=>CampusPedestrians.Clear(rider,current,spot,gap,joining);
+        if(!Clear(position)){
+            var direction=Ground(position)-Ground(current);
+            if(!joining && walkingOnCampus && CampusPathTraffic.TryPass(current,position,direction,rolling,rider.Profile,Clear,out var bypass))position=bypass;
+            else if(joining)return false;
+            else {position=CampusPedestrians.Move(rider,current,position,(position-current).magnitude,gap);walking=true;}
         }
         Step(rider,position,activity,world.Cam,walking);
         FitDoorway(rider,position.y);
@@ -269,9 +249,21 @@ internal sealed class CampusCommute : MonoBehaviour
             if(Minute<EveningWalk)return false;
             aboard=true;detail="Ушёл домой";
         }
+        bool walkingOutside=actor.gameObject.activeSelf && actor.gameObject.layer==8;
         actor.SetRide(CampusRide.OnFoot);
         actor.Building=actor.Floor=0;
         actor.gameObject.layer=8;
+        if(!aboard){
+            if(walkingOutside){
+                var current=actor.transform.position;
+                var limit=Mathf.Min(.12f,Time.deltaTime)*EntranceSpeed(current,route?BriskPace:CampusPace);
+                var step=Vector3.MoveTowards(current,spot,limit);
+                bool Clear(Vector3 next)=>CampusPedestrians.Clear(actor,current,next,ForecourtGap);
+                if(!Clear(step) && CampusPathTraffic.TryPass(current,step,Ground(step)-Ground(current),false,
+                        actor.EmployeeId,Clear,out var bypass))spot=bypass;
+                else spot=CampusPedestrians.Move(actor,current,spot,limit,ForecourtGap);
+            }else if(!CampusPedestrians.Admit(actor,spot,ForecourtGap))aboard=true;
+        }
         if(aboard && route)spot=CampusTraffic.StopPoint(Minute<EveningWalk,cohort);
         if(actor.Job==CampusJob.Cleaner){actor.transform.position=spot;actor.Activity=detail;}
         else Step(actor,spot,detail,cam,!waiting && !aboard);
