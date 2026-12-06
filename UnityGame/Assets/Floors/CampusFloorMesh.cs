@@ -113,22 +113,24 @@ internal sealed partial class CampusFloorMesh
         Quad(b,c,c+up,b+up,col*tone[4],d,h);
     }
 
-    void Chair(float x,float z,bool flip=false)
+    void Chair(float x,float z,bool flip=false,float depthScale=1)
     {
+        void Part(float xx,float y,float zz,float width,float height,float depth,string tint)
+            => Box(xx,y,z+(zz-z)*depthScale,width,height,depth*depthScale,tint);
         float rear=flip?.13f:-.13f;
-        Box(x,.305f,z,.30f,.065f,.29f,"273E48");
-        Box(x,.347f,z-.01f,.284f,.032f,.255f,flip?"AD7B54":"62958A");
-        Box(x,.337f,z-rear,.265f,.021f,.029f,flip?"D6A579":"88B3A1");
+        Part(x,.305f,z,.30f,.065f,.29f,"273E48");
+        Part(x,.347f,z-.01f,.284f,.032f,.255f,flip?"AD7B54":"62958A");
+        Part(x,.337f,z-rear,.265f,.021f,.029f,flip?"D6A579":"88B3A1");
         for (int side=-1;side<=1;side+=2){
             float leg=x+side*.115f;
-            Box(leg,.23f,z-rear,.033f,.15f,.038f,"314955");
-            Box(leg,.367f,z+rear,.033f,.418f,.042f,"314955");
-            Box(leg,.242f,z,.038f,.032f,.248f,"4A5E63");
-            Box(leg,.165f,z-rear,.045f,.021f,.052f,"253845");
+            Part(leg,.23f,z-rear,.033f,.15f,.038f,"314955");
+            Part(leg,.367f,z+rear,.033f,.418f,.042f,"314955");
+            Part(leg,.242f,z,.038f,.032f,.248f,"4A5E63");
+            Part(leg,.165f,z-rear,.045f,.021f,.052f,"253845");
         }
-        Box(x,.515f,z+rear,.288f,.151f,.060f,"30565A");
-        Box(x,.537f,z+rear+Mathf.Sign(rear)*.027f,.213f,.068f,.016f,"4F7775");
-        Box(x,.593f,z+rear,.280f,.023f,.057f,"83AA96");
+        Part(x,.515f,z+rear,.288f,.151f,.060f,"30565A");
+        Part(x,.537f,z+rear+Mathf.Sign(rear)*.027f,.213f,.068f,.016f,"4F7775");
+        Part(x,.593f,z+rear,.280f,.023f,.057f,"83AA96");
     }
 
     void Table(float x,float z,float w,float d)
@@ -196,12 +198,27 @@ internal sealed partial class CampusFloorMesh
         }
     }
 
-    public static Vector3 Seat(CampusRoom r,int n)
+    public static Vector3 Seat(CampusRoom room,int index)
     {
-        if(r.IsHall)return HallSeat(r,n);
-        float col=(n%4-1.5f)*Mathf.Min(.68f,r.width*.21f);
-        float dz=(n/4==0 ? -.66f : .45f)*Mathf.Min(1,r.depth/3);
-        return new Vector3(col,0,dz);
+        if(room.IsHall)return HallSeat(room,index);
+        float column=index%4-1.5f;
+        float x=column*Mathf.Min(.68f,room.width*.21f)+Mathf.Sign(column)*.055f;
+        float weight=Mathf.InverseLerp(1.70f,3,room.depth);
+        float z=index/4==0?Mathf.Lerp(-room.depth*.5f+.37f,-.66f,weight):
+            Mathf.Lerp(room.depth*.5f-.55f,.45f,weight);
+        return new Vector3(x,0,z);
+    }
+
+    internal static float ClassroomFurnitureDepth(CampusRoom room)=>Mathf.Lerp(.70f,1,Mathf.InverseLerp(1.70f,3,room.depth));
+
+    internal static Rect StudentBench(CampusRoom room,int pair,bool workshop)
+    {
+        Vector3 a=Seat(room,pair), b=Seat(room,pair+1);
+        float x=(a.x+b.x)*.5f, depthScale=ClassroomFurnitureDepth(room);
+        float width=Mathf.Min(workshop?1.055f:Mathf.Min(1.07f,room.width*.38f),2*Mathf.Abs(x)-.38f);
+        float depth=(workshop?.45f:.42f)*depthScale;
+        float z=a.z+(workshop?.405f:.383f)*depthScale;
+        return new Rect(x-width*.5f,z-depth*.5f,width,depth);
     }
 
     // The main corridor runs along Z only in the stem of the T plan. The
@@ -497,15 +514,16 @@ internal sealed partial class CampusFloorMesh
         for (int i=0;i<rec.Seats;i+=2)
         {
             var a=Seat(r,i); var b=Seat(r,i+1);
-            float dz=a.z+.34f*Mathf.Min(1,d/3);
-            float center=(a.x+b.x)*.5f;
-            float deskWidth=Mathf.Min(1.07f,w*.38f),deskDepth=Mathf.Min(.42f,d*.14f);
+            var bench=StudentBench(r,i,false);
+            float center=bench.center.x,dz=bench.center.y;
+            float deskWidth=bench.width,deskDepth=bench.height;
+            float chairDepth=ClassroomFurnitureDepth(r);
             string contact=ClassContacts[(int)studio];
             ClassroomContact(center+.025f,dz-.002f,deskWidth+.075f,deskDepth+.06f,contact,.164f);
-            ClassroomContact(a.x+.024f,a.z-.015f,.36f,.354f,contact,.166f);
-            ClassroomContact(b.x+.024f,b.z-.015f,.36f,.354f,contact,.166f);
+            ClassroomContact(a.x+.024f,a.z-.015f,.36f,.354f*chairDepth,contact,.166f);
+            ClassroomContact(b.x+.024f,b.z-.015f,.36f,.354f*chairDepth,contact,.166f);
             ClassroomDesk(studio,center,dz,deskWidth,deskDepth,rec.interior);
-            Chair(a.x,a.z); Chair(b.x,b.z);
+            Chair(a.x,a.z,depthScale:chairDepth); Chair(b.x,b.z,depthScale:chairDepth);
             SubjectDesk(studio,a.x,dz,rec.equipment);
             if(studio==Studio.Computing || studio==Studio.Broadcast)SubjectDesk(studio,b.x,dz,rec.equipment);
             else{
@@ -515,10 +533,11 @@ internal sealed partial class CampusFloorMesh
             }
         }
         // Installation alcove at the east corner; instructor uses the west side.
-        Equipment(studio,w*.5f-.46f,back-.32f,rec.interior);
-        // Special equipment fits within the existing teaching alcove, outside its aisle.
-        if(rec.equipment>=2 && w>3.7f){
-            float sx=w*.5f-.365f,sz=back-1.10f;
+        if(d>=2.45f)Equipment(studio,w*.5f-.46f,back-.32f,rec.interior);
+        // Put floor equipment opposite a side door and keep it on desktops in shallow rooms.
+        if(d>=2.45f && rec.equipment>=2 && w>3.7f){
+            float side=SideDoor(r) && DoorSide(r)>0?-1:1;
+            float sx=side*(w*.5f-.365f),sz=back-1.10f;
             Table(sx,sz,.54f,.392f);
             SubjectDesk(studio,sx,sz,rec.equipment);
         }
@@ -549,7 +568,7 @@ internal sealed partial class CampusFloorMesh
         var p=lunchLine[Mathf.Clamp(rank,0,lunchLine.Length-1)];
         return room.Local(p.x,.17f,p.y);
     }
-    static Vector2 LunchSeat(int i)
+    internal static Vector2 LunchSeat(int i)
     {
         int table=i/2;
         float x=(table%2==0?-.94f:.94f)+(i%2==0?-.29f:.29f);
@@ -577,6 +596,8 @@ internal sealed partial class CampusFloorMesh
         }
         for(int side=-1;side<=1;side+=2)Box(x+side*.20f,.926f,z,.062f,.034f,.062f,"617C77");
     }
+
+    internal const float TrayReturnX=1.96f;
 
     void CanteenWall(float w,float d)
     {
@@ -611,7 +632,7 @@ internal sealed partial class CampusFloorMesh
             }
         }
         // Tray return stays outside the doorway, within arm's reach of the final route point.
-        float x=1.85f;
+        float x=TrayReturnX;
         Box(x,.426f,.73f,.41f,.49f,.31f,"526D64");
         Box(x,.69f,.73f,.46f,.052f,.365f,"D2BC8E");
         for(int i=0;i<4;i++){

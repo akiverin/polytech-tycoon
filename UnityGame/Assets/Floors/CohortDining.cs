@@ -79,10 +79,27 @@ internal sealed partial class CohortJourney
             if(i<attended)continue;
             if(!returning)w.path.Add(LiftHall(i,true));
             else if(lunchSteps[i]!=LunchStep.Away){
-                w.path.Add(CafeteriaDoor(0));w.path.Add(CafeteriaDoor(.35f));
+                if(CampusFloorMesh.Contains(cafeteria,from))LeaveCafeteria(w,from,seatSlot[i]);
             }else if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
             w.path.Add(HallAtDoor);ToDestination(w,i);
         }
+    }
+
+    void LeaveCafeteria(Walker walker,Vector3 position,int seat)
+    {
+        Vector3 local=Quaternion.Inverse(cafeteria.Rotation)*(position-cafeteria.Position);
+        if(local.z>.42f){
+            if(Mathf.Abs(local.x)>.15f){
+                int row=seat>=0?seat:local.z>1.46f?0:4;
+                float aisle=CampusFloorMesh.LunchSeat(row).y-.32f;
+                float z=Mathf.Min(local.z,aisle);
+                walker.path.Add(cafeteria.Local(local.x,Ground,z));
+                walker.path.Add(cafeteria.Local(0,Ground,z));
+            }
+            walker.path.Add(cafeteria.Local(0,Ground,.24f));
+        }
+        walker.path.Add(CafeteriaDoor(0));
+        walker.path.Add(CafeteriaDoor(.35f));
     }
 
     Vector3 CafeteriaDoor(float outside)=>cafeteria.Local(cafeteria.width*.5f+outside,Ground,0);

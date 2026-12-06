@@ -58,9 +58,10 @@ public sealed partial class CampusFloors
     static StaffPoint FloorPoint(FloorPlan floor,Vector3 p)=>new StaffPoint(floor.building,floor.level,p);
     static Vector3 TeachingPoint(CampusRoom room,float shift=0)
     {
-        float edge=room.width*.5f,back=room.depth*.5f;
-        return room.IsHall?room.Local(shift,.244f,back-.60f):
-            room.Local(-edge*.68f+shift,.17f,back-.40f);
+        float back=room.depth*.5f;
+        if(room.IsHall)return room.Local(-.30f+shift*.30f,.17f,back-.69f);
+        if(room.depth<2.65f)return room.Local(Mathf.Clamp(shift*.08f,-.04f,.04f),.17f,back-.205f);
+        return room.Local(-.47f+Mathf.Min(.60f,shift),.17f,back-.24f);
     }
 
     static StaffPoint Access(FloorPlan floor,int id){
@@ -77,24 +78,22 @@ public sealed partial class CampusFloors
         var access=Access(floor,id);
         void Point(Vector3 p)=>route.Add(FloorPoint(floor,p));
         if(room!=null){
-            float side=CampusFloorMesh.DoorSide(room);
-            Point(TeachingPoint(room));
+            var teacher=TeachingPoint(room);
+            Point(teacher);
             if(room.IsHall){
-                for(int row=3;row>=0;row--){
-                    Vector3 seat=CampusFloorMesh.Seat(room,row*4+1);
-                    Point(room.Local(0,.17f+seat.y,seat.z-.13f));
-                }
-                Point(room.Local(0,.17f,-room.depth*.5f-.38f));
-            }else if(CampusFloorMesh.SideDoor(room)){
-                Point(room.Local(room.width*side*.4f,.17f,room.depth*.35f));
-                Point(room.Local(room.width*side*.4f,.17f,0));
-                Point(room.Local(side*(room.width*.5f+.18f),.17f,0));
-                Point(Feet(0,room.z));
+                Point(room.Local(0,.17f,room.depth*.5f-.69f));
+                var steps=new List<Vector3>(8);
+                CampusInteriorNavigation.AddHallSteps(steps,room,0,3);
+                for(int i=steps.Count-1;i>=0;i--)Point(steps[i]);
             }else{
-                Point(room.Local(-room.width*.40f,.17f,side*room.depth*.40f));
-                Point(room.Local(0,.17f,side*room.depth*.40f));
-                Point(room.Local(0,.17f,side*(room.depth*.5f+.38f)));
+                float teachingZ=(Quaternion.Inverse(room.Rotation)*(teacher-room.Position)).z;
+                Point(room.Local(0,.17f,teachingZ));
+                if(CampusFloorMesh.SideDoor(room))
+                    Point(room.Local(0,.17f,CampusInteriorNavigation.ClassRowAisle(room,4)));
             }
+            Vector3 door=CampusInteriorNavigation.ClassroomDoor(room,.28f);
+            Point(door);
+            Point(CampusFloorMesh.SideDoor(room)?Feet(0,door.z):CampusFloorMesh.CorridorAt(floor,door.x,-.09f));
         }else Point(Feet(4.3f+(id%8)*.66f,-.10f));
         Point(Feet(0,-.09f));Point(Feet(access.feet.x,-.09f));route.Add(access);
         return route;
@@ -155,7 +154,8 @@ public sealed partial class CampusFloors
         promenade.Add(tree);
         walk.Walk(525,537,buildingExit,true,"Идёт к аудитории");
 
-        var nearDoor=corridor.GetRange(0,Mathf.Min(corridor.Count,room==null?2:4));
+        int doorway=room==null?1:corridor.FindIndex(p=>!CampusFloorMesh.Contains(room,p.feet));
+        var nearDoor=corridor.GetRange(0,Mathf.Clamp(doorway+1,1,corridor.Count));
         var lunch=new List<StaffPoint>();
         if(canDine){
             var kitchen=System.Array.Find(teachingFloor.rooms,r=>r.kind=="canteen");

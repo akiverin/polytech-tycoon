@@ -2,12 +2,13 @@ using UnityEngine;
 
 internal sealed partial class CampusFloorMesh
 {
-    static float HallRowSpacing(CampusRoom room)=>.53f+(room.depth-3)*.29f;
+    internal const float HallRowStart=.51f, HallDeskOffset=.224f, HallDeskWidth=.58f, HallDeskDepth=.184f;
+    internal static float HallRowSpacing(CampusRoom room)=>.575f+(room.depth-3)*.29f;
 
-    static float HallSeatYaw(CampusRoom room,Vector3 seat)
+    internal static float HallSeatYaw(CampusRoom room,Vector3 seat)
     {
         float focalDepth=room.depth*.5f-.20f-seat.z;
-        return Mathf.Clamp(Mathf.Atan2(-seat.x*.61f,focalDepth)*Mathf.Rad2Deg,-36f,36f);
+        return Mathf.Clamp(Mathf.Atan2(-seat.x*.61f,focalDepth)*Mathf.Rad2Deg,-21f,21f);
     }
 
     internal static Vector3 SeatFacing(CampusRoom room,int index)
@@ -27,11 +28,11 @@ internal sealed partial class CampusFloorMesh
             :Mathf.Min(1.33f,room.width*.118f);
         distance*=1-row*.064f;
         float curve=HallArc(room,distance);
-        return new Vector3(side*distance,HallRowRise(row),-room.depth*.5f+.40f+row*HallRowSpacing(room)+curve);
+        return new Vector3(side*distance,HallRowRise(row),-room.depth*.5f+HallRowStart+row*HallRowSpacing(room)+curve);
     }
 
-    static float HallRowRise(int row)=>(3-row)*.11f;
-    static float HallArc(CampusRoom room,float x)
+    internal static float HallRowRise(int row)=>(3-row)*.11f;
+    internal static float HallArc(CampusRoom room,float x)
     {
         float outer=Mathf.Min(3.90f,room.width*.315f);
         float sweep=Mathf.Clamp01(Mathf.Abs(x)/outer);
@@ -49,7 +50,7 @@ internal sealed partial class CampusFloorMesh
         string aisle=conference?"4E716E":"73505C";
         float spacing=HallRowSpacing(room),tierWidth=conference?w-3.54f:w-.19f;
         for(int row=0;row<4;row++){
-            float z=-back+.411f+row*spacing,rise=HallRowRise(row);
+            float z=-back+HallRowStart+row*spacing,rise=HallRowRise(row);
             HallTier(room,tierWidth,z,rise,spacing,oak);
             Box(0,.166f+rise,z+.015f,1.02f,.017f,spacing-.035f,aisle);
             for(int step=-1;step<=1;step+=2){
@@ -151,11 +152,11 @@ internal sealed partial class CampusFloorMesh
         Part(0,.578f,-.12f,.346f,.029f,.069f,wood);
         for(int side=-1;side<=1;side+=2){
             Part(side*.174f,.395f,0,.043f,.052f,.204f,brass);
-            Part(side*.276f,.350f,.23f,.058f,.34f,.074f,casework);
+            Part(side*.234f,.350f,HallDeskOffset,.058f,.34f,.074f,casework);
         }
-        Part(0,.555f,.245f,.659f,.065f,.201f,casework);
-        Part(0,.594f,.245f,.682f,.023f,.219f,wood);
-        Part(0,.608f,.145f,.638f,.014f,.017f,brass);
+        Part(0,.555f,HallDeskOffset,HallDeskWidth-.022f,.065f,HallDeskDepth-.018f,casework);
+        Part(0,.594f,HallDeskOffset,HallDeskWidth,.023f,HallDeskDepth,wood);
+        Part(0,.608f,HallDeskOffset-HallDeskDepth*.5f+.009f,HallDeskWidth-.025f,.014f,.017f,brass);
         if(index%3==1)return;
         Part(-.044f,.613f,.235f,.173f,.017f,.096f,index%2==0?"EADCB9":"80A3A0");
         Part(.08f,.617f,.253f,.071f,.010f,.012f,casework);

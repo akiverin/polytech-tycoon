@@ -46,6 +46,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         state=saved??new AcademicState {money=CampusEconomy.Data.startingCash};
         saved?.Restore();
+        CampusInteriorNavigation.Use(state);
     }
     float Width => Screen.width / scale;
     float Height => Screen.height / scale;

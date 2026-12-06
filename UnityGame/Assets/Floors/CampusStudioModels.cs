@@ -69,10 +69,12 @@ internal sealed partial class CampusFloorMesh
         // Paired benches use the same physical seat anchors as the teaching group.
         for(int i=0;i<rec.Seats;i+=2){
             var a=Seat(room,i);var b=Seat(room,i+1);
-            float x=(a.x+b.x)*.5f,z=a.z+.34f;
-            Table(x,z,1.055f,.45f);
-            Box(x,.682f,z,1.04f,.012f,.428f,craft==StudioCraft.Cinema?"445659":craft==StudioCraft.Models?"79A296":paint);
-            Chair(a.x,a.z);Chair(b.x,b.z);
+            var bench=StudentBench(room,i,true);
+            float x=bench.center.x,z=bench.center.y,chairDepth=ClassroomFurnitureDepth(room);
+            Table(x,z,bench.width,bench.height);
+            Box(x,.682f,z,bench.width-.015f,.012f,bench.height-.022f,
+                craft==StudioCraft.Cinema?"445659":craft==StudioCraft.Models?"79A296":paint);
+            Chair(a.x,a.z,depthScale:chairDepth);Chair(b.x,b.z,depthScale:chairDepth);
             switch(craft){
                 case StudioCraft.Models: ScaleModel(a.x,.692f,z,i+rec.equipment);SubjectDesk(Studio.Design,b.x,z,rec.equipment);break;
                 case StudioCraft.Print: SubjectDesk(Studio.Print,a.x,z,rec.equipment);PaperRack(b.x,.692f,z);break;

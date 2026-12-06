@@ -55,11 +55,10 @@ internal sealed partial class CohortJourney
     }
     void LeaveDesk(Walker w,int index)
     {
-        if(index<seats){
-            w.path.Add(BehindChair(index,false));w.path.Add(BehindChair(index,true));
-            if(room.IsHall)
-                for(int row=index/4-1;row>=0;row--)w.path.Add(BehindChair(row*4,true));
-            w.path.Add(AtDoor(0,-.17f));
+        if(index<seats && CampusFloorMesh.Contains(room,w.Position)){
+            int occupied=CampusInteriorNavigation.OccupiedChair(room,w.Position,seats);
+            AddChairExit(w,occupied>=0?occupied:index);
+            w.path.Add(CampusInteriorNavigation.ClassroomDoor(room,.13f));
         }
         w.path.Add(HallAtDoor);
         w.clearByWaypoint=w.path.Count;

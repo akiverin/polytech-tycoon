@@ -346,33 +346,49 @@ internal sealed partial class CohortJourney
         var local=CampusFloorMesh.Seat(room,i);
         return room.Local(local.x,y+local.y,local.z);
     }
-    Vector3 BehindChair(int i,bool atAisle)
-    {
-        int seat=room.IsHall && atAisle?i/4*4+1:i;
-        var local=CampusFloorMesh.Seat(room,seat);
-        float lane=local.z-(room.IsHall?.156f:.22f*Mathf.Min(1,room.depth/3));
-        return room.Local(atAisle?0:local.x,Ground+local.y,lane);
-    }
-
     void ToDestination(Walker w,int i)
     {
         int position=i-attended;
         if(position<SeatCount)
         {
-            w.path.Add(HallLane(false));
-            w.path.Add(AtDoor(0,.13f)); w.path.Add(AtDoor(0,-.18f));
-            if(w.clearByWaypoint==0)w.clearByWaypoint=w.path.Count;
-            if(stem)w.path.Add(room.Local(0,Ground,0));
-            if(room.IsHall)
-                for(int row=0;row<position/4;row++)w.path.Add(BehindChair(row*4,true));
-            w.path.Add(BehindChair(position,true));w.path.Add(BehindChair(position,false));
-            w.path.Add(Seat(position,Ground)); w.finalPose=5;
+            var approach=CampusInteriorNavigation.ApproachChair(room,position);
+            int occupied=w.path.Count==0?CampusInteriorNavigation.OccupiedChair(room,w.Position,seats):-1;
+            if(occupied!=position){
+                if(occupied>=0)AddChairExit(w,occupied);
+                else{
+                    w.path.Add(HallLane(false));
+                    w.path.Add(CampusInteriorNavigation.ClassroomDoor(room,.13f));
+                    w.path.Add(approach[0]);
+                }
+                if(w.clearByWaypoint==0)w.clearByWaypoint=w.path.Count;
+                for(int point=1;point<approach.Count;point++)w.path.Add(approach[point]);
+            }
+            w.finalPose=5;
             w.seatFacing=CampusFloorMesh.SeatFacing(room,position);
         }
         else{
             w.path.Add(HallLane(false));
             w.path.Add(Queue(position-SeatCount));
         }
+    }
+
+    void AddChairExit(Walker walker,int index)
+    {
+        var path=CampusInteriorNavigation.ApproachChair(room,index);
+        float shortest=float.PositiveInfinity;
+        int previous=0;
+        Vector3 join=path[0];
+        for(int i=1;i<path.Count;i++){
+            Vector3 segment=path[i]-path[i-1];
+            float t=Mathf.Clamp01(Vector3.Dot(walker.Position-path[i-1],segment)/Mathf.Max(.0001f,segment.sqrMagnitude));
+            var candidate=Vector3.Lerp(path[i-1],path[i],t);
+            float distance=(candidate-walker.Position).sqrMagnitude;
+            if(distance>=shortest)continue;
+            shortest=distance;previous=i-1;join=candidate;
+        }
+        if(shortest>.00001f)walker.path.Add(join);
+        for(int i=previous;i>=0;i--)
+            if((join-path[i]).sqrMagnitude>.00001f)walker.path.Add(path[i]);
     }
 
     void WalkFromLift()
@@ -431,9 +447,7 @@ internal sealed partial class CohortJourney
         for(int i=before;i<before+leaving;i++)
         {
             var w=students[i];w.Route(w.Position,(i-before)*.14f,true,-1);
-            w.path.Add(BehindChair(i-before,false));w.path.Add(BehindChair(i-before,true));
-            if(stem)w.path.Add(room.Local(0,Ground,0));
-            w.path.Add(AtDoor(0,-.13f));w.path.Add(HallAtDoor);w.clearByWaypoint=w.path.Count;
+            LeaveDesk(w,i-before);
             if(room.x<0||stem)w.path.Add(HallBend(false));
             WalkDown(w,i);
         }
