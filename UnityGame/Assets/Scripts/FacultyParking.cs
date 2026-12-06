@@ -1,7 +1,6 @@
 using System.Linq;
 using UnityEngine;
 
-[DefaultExecutionOrder(-45)]
 internal sealed class FacultyParking : MonoBehaviour
 {
     const int OriginalCount=3;
@@ -9,22 +8,31 @@ internal sealed class FacultyParking : MonoBehaviour
     static readonly int[] FacultyIds={0,2,5,1,3,6};
     static readonly int[] Bays={0,2,4,0,1,2};
     static readonly int[] Designs={2,0,3,1,7,5};
+    // Approximate times at the campus gate. Drivers start farther south in normal lane traffic.
     static readonly float[] ArrivalTimes={481,491,501,485,494,503};
+    const float ApproachLead=53, CampusPace=5.8f;
+    internal const float TurnIn=CampusSite.DriveZ-5.0f, JoinStreet=CampusSite.DriveZ+8.8f;
+    static readonly Vector3 StreetAxis=new Vector3(CampusTraffic.Slope,0,1).normalized;
     readonly Trip[] trips=new Trip[FacultyIds.Length];
     AcademicState state;
     static FacultyParking instance;
     Transform checkpoint,barrier,extraParking;
     Material vehicleInk;
+    int junctionOwner=-1;
+
+    enum Stage { Waiting, HighwayArrival, Entering, Parked, Leaving, HighwayDeparture, Gone }
 
     sealed class Trip
     {
         internal Transform car,lights;
         internal Vector3[] arrival,departure,walk;
         internal Vector3 bayHeading;
-        internal float arrivalLength,departureLength,walkLength;
-        internal float start,parked,departureTime,exitDuration;
+        internal float arrivalLength,departureLength,walkLength,stopBeforeMerge;
+        internal float start,parked,departureTime,distance;
+        internal float halfLength,halfWidth;
+        internal Stage stage;
         internal bool approaching;
-        internal Vector3 near,ahead;
+        internal Vector3 point,previous,heading,near,ahead;
     }
 
     internal static bool Drives(int faculty)
@@ -59,7 +67,7 @@ internal sealed class FacultyParking : MonoBehaviour
         RefreshCheckpoint();
         RefreshParking();
         var highway=CampusSite.StreetMouth;
-        var streetAxis=new Vector3(CampusTraffic.Slope,0,1).normalized;
+        var streetAxis=StreetAxis;
         var fromGate=CampusSite.Follow(CampusSite.WaterfrontDrive,CampusSite.RampEnd,CampusSite.DriveFork);
         var original=fromGate.Concat(CampusSite.Follow(CampusSite.ParkingEntry,CampusSite.DriveFork,CampusSite.ForecourtDrive[0]).Skip(1)).ToArray();
         var expansion=CampusSite.Follow(CampusSite.WaterfrontDrive,CampusSite.RampEnd,CampusSite.EastJunction);
@@ -72,33 +80,58 @@ internal sealed class FacultyParking : MonoBehaviour
             var turn=CampusSite.Point(x+side*2.15f,CampusSite.ParkingAisle);
             var shared=baseline.Concat(CampusSite.Follow(CampusSite.ForecourtDrive,baseline[^1],turn).Skip(1)).ToArray();
             var approach=Lane(shared,.92f);
+            if(!upper){
+                // The north side of the main bays must leave room behind parked cars.
+                for(int point=0;point<approach.Length;point++){
+                    var at=approach[point];
+                    float aisle=Mathf.SmoothStep(0,1,Mathf.InverseLerp(CampusSite.BayX(0)-7,CampusSite.BayX(0)-1,at.x));
+                    at.z=Mathf.Lerp(at.z,Mathf.Max(at.z,CampusSite.ParkingAisle-.19f),aisle);
+                    approach[point]=at;
+                }
+            }
             var exit=Lane(shared,-.92f).Reverse().ToArray();
-            var arrivalTurn=CampusSite.Curve(CampusTraffic.Road(CampusSite.DriveZ-19,3.55f),
-                highway-streetAxis*4.65f-CampusSite.RoadRight*1.13f,
-                highway-streetAxis*.85f+CampusSite.RoadRight*.54f,approach[0]);
+            var arrivalTurn=CampusSite.Curve(CampusTraffic.Road(TurnIn,CampusTraffic.MotorLane,CampusTraffic.VehicleGround),
+                CampusTraffic.Road(TurnIn+2.0f,CampusTraffic.MotorLane,CampusTraffic.VehicleGround),
+                highway-streetAxis*.85f+CampusSite.RoadRight*.85f,approach[0]);
             var incoming=arrivalTurn.Concat(approach.Skip(1)).Concat(CampusSite.Curve(
                 approach[^1],CampusSite.Point(x+side*1.04f,CampusSite.ParkingAisle+side*.88f),
                 CampusSite.Point(x, z-side*1.72f),parked).Skip(1)).ToArray();
             var exitStreet=CampusSite.Curve(exit[^1],highway+streetAxis*1.32f+CampusSite.RoadRight*1.15f,
-                highway+streetAxis*4.3f-CampusSite.RoadRight*1.13f, CampusTraffic.Road(CampusSite.DriveZ+30,3.55f));
-            var outgoing=CampusSite.Curve(parked,CampusSite.Point(x,z-side*1.50f),exit[0])
+                CampusTraffic.Road(JoinStreet-3.8f,CampusTraffic.MotorLane,CampusTraffic.VehicleGround),
+                CampusTraffic.Road(JoinStreet,CampusTraffic.MotorLane,CampusTraffic.VehicleGround));
+            float reverseZ=CampusSite.ParkingAisle+(upper?.55f:-.30f);
+            var outgoing=CampusSite.Curve(parked,CampusSite.Point(x,reverseZ),
+                CampusSite.Point(x+side*1.05f,Mathf.Lerp(reverseZ,exit[0].z,.46f)),exit[0])
                 .Concat(exit.Skip(1)).Concat(exitStreet.Skip(1)).ToArray();
             Vector3 fromCar=CampusSite.Point(x+side*1.16f,z);
             var walk=upper?
-                CampusSite.Curve(fromCar,CampusSite.Point(8.65f,16.9f),CampusSite.EntryFoot):
+                CampusSite.Curve(fromCar,CampusSite.Point(CampusSite.EntryFoot.x-4.45f,16.9f),CampusSite.EntryFoot):
                 new[]{fromCar}.Concat(CampusSite.Follow(CampusSite.ForecourtDrive,
                     CampusSite.Point(fromCar.x,CampusSite.ParkingAisle),CampusSite.ForecourtTurn))
                     .Concat(CampusSite.EntranceDrive.Skip(1)).ToArray();
             var car=CampusRoadVehicles.Build(Designs[i],transform,vehicleInk);
             car.name="Автомобиль · "+AcademicState.Faculty[FacultyIds[i]];
             car.localScale=Vector3.one*1.35f;
-            float driveMinutes=upper?10.6f:8.0f;
+            var design=CampusRoadVehicles.Designs[Designs[i]];
             trips[i]=new Trip{car=car,lights=car.GetChild(0),arrival=incoming,departure=outgoing,walk=walk,
-                start=ArrivalTimes[i],parked=ArrivalTimes[i]+driveMinutes,departureTime=1217+7.4f*i,
-                exitDuration=upper?11.2f:8.4f,bayHeading=side*Vector3.forward,
-                arrivalLength=CampusSite.Distance(incoming),departureLength=CampusSite.Distance(outgoing),walkLength=CampusSite.Distance(walk)};
+                start=ArrivalTimes[i]-ApproachLead,departureTime=1217+7.4f*i,bayHeading=side*Vector3.forward,
+                halfLength=design.Length*.675f,halfWidth=design.Width*.675f,
+                arrivalLength=CampusSite.Distance(incoming),departureLength=CampusSite.Distance(outgoing),
+                walkLength=CampusSite.Distance(walk),stopBeforeMerge=DepartureStop(outgoing)};
+            car.gameObject.SetActive(false);
         }
-        Update();
+    }
+
+    static float Lateral(Vector3 point)=>Vector3.Dot(point-CampusTraffic.Road(0,0),CampusSite.RoadRight);
+
+    static float DepartureStop(Vector3[] route)
+    {
+        float metres=0;
+        for(int i=1;i<route.Length;i++){
+            if(Lateral(route[i])<CampusTraffic.MotorLane+2.95f)return Mathf.Max(0,metres-.35f);
+            metres+=Vector3.Distance(route[i-1],route[i]);
+        }
+        return metres;
     }
 
     internal void RefreshParking()
@@ -127,86 +160,201 @@ internal sealed class FacultyParking : MonoBehaviour
 
     void OnDestroy(){if(instance==this)instance=null;}
 
-    static bool MovingRoute(Trip trip,float minute,out Vector3[] route,out float distance)
+    bool HasDriver(int i)=>(i<OriginalCount || state.ExtraParkingToday) && state.Teacher(FacultyIds[i])!=null;
+    internal float StreetHalfLength(int i)=>trips[i].halfLength*StreetAxis.z;
+    internal Transform StreetHull(int i)=>trips[i].car;
+    internal bool KeepsStreetCar(int i)=>HasDriver(i);
+
+    internal void ResetTraffic()
     {
-        if(minute>=trip.start && minute<trip.parked){
-            route=trip.arrival;
-            distance=Mathf.InverseLerp(trip.start,trip.parked,minute)*trip.arrivalLength;
-            return true;
+        junctionOwner=-1;
+        foreach(var trip in trips){
+            trip.stage=Stage.Waiting;
+            trip.parked=0;
+            trip.distance=0;
+            trip.approaching=false;
         }
-        if(minute>=trip.departureTime && minute<trip.departureTime+trip.exitDuration){
-            route=trip.departure;
-            distance=(minute-trip.departureTime)/trip.exitDuration*trip.departureLength;
-            return true;
-        }
-        route=null;
-        distance=0;
-        return false;
     }
 
-    internal static float HighwayVehicle(float minute,float fromZ)
+    internal void BeginTrafficStep()
     {
-        float closest=float.PositiveInfinity;
-        if(!instance)return closest;
-        var origin=CampusTraffic.Road(0,0);
-        var axis=new Vector3(CampusTraffic.Slope,0,1).normalized;
-        for(int i=0;i<instance.trips.Length;i++){
-            var trip=instance.trips[i];
-            if(trip==null || !Drives(FacultyIds[i]) || instance.state.Teacher(FacultyIds[i])==null ||
-                !MovingRoute(trip,minute,out var road,out float distance))continue;
-
-            var point=CampusSite.AtDistance(road,distance,out _)-origin;
-            float lane=Vector3.Dot(point,CampusSite.RoadRight);
-            float z=Vector3.Dot(point,axis)*axis.z;
-            if(Mathf.Abs(lane-CampusTraffic.MotorLane)>.99f){
-                // Consider only cars already at the merge mouth when projecting a lane entry.
-                if(lane>CampusTraffic.MotorLane+2.55f || Mathf.Abs(z-CampusSite.DriveZ)>8 ||
-                    !MovingRoute(trip,minute+.8f,out var projectedRoad,out float projectedDistance))continue;
-                point=CampusSite.AtDistance(projectedRoad,projectedDistance,out _)-origin;
-                lane=Vector3.Dot(point,CampusSite.RoadRight);
-                if(Mathf.Abs(lane-CampusTraffic.MotorLane)>.99f)continue;
-                z=Vector3.Dot(point,axis)*axis.z;
-            }
-            if(z>=fromZ)closest=Mathf.Min(closest,z);
-        }
-        return closest;
-    }
-
-    void Update()
-    {
-        if(state==null)return;
-        float minute=CampusCommute.Minute,open=0;
         for(int i=0;i<trips.Length;i++){
             var trip=trips[i];
-            bool shown=Drives(FacultyIds[i]) && state.Teacher(FacultyIds[i])!=null &&
-                minute>=trip.start && minute<trip.departureTime+trip.exitDuration;
-            trip.car.gameObject.SetActive(shown);
+            trip.previous=trip.point;
+            if(HasDriver(i))continue;
+            if(junctionOwner==i)junctionOwner=-1;
+            trip.stage=Stage.Waiting;
             trip.approaching=false;
-            if(!shown)continue;
-            var point=trip.arrival[^1];
-            var heading=trip.bayHeading;
-            bool moving=MovingRoute(trip,minute,out var route,out float distance);
-            var rotation=Quaternion.LookRotation(heading,Vector3.up);
-            if(moving){
-                point=CampusSite.AtDistance(route,distance,out heading);
-                trip.near=point;
-                trip.ahead=CampusSite.AtDistance(route,distance+8,out _);
-                trip.approaching=true;
-                heading.y=0;
-                if(heading.sqrMagnitude>.00001f)
-                    rotation=Quaternion.LookRotation(heading,Vector3.up);
-                if(minute>=trip.departureTime){
-                    var parkedRotation=Quaternion.LookRotation(trip.bayHeading,Vector3.up);
-                    float turning=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.45f,4.65f,distance));
-                    rotation=Quaternion.Slerp(parkedRotation,rotation,turning);
-                }
-                if(CampusSite.GroundDistanceSquared(point,CampusSite.Point(CampusSite.GateX,CampusSite.GateZ))<82)
-                    open=Mathf.Max(open,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.85f,8.75f,Mathf.Abs(point.x-CampusSite.GateX))));
+        }
+    }
+
+    internal int NextDriver(float minute)
+    {
+        float due=float.PositiveInfinity;
+        int next=-1;
+        for(int i=0;i<trips.Length;i++){
+            var trip=trips[i];
+            if(trip.stage!=Stage.Waiting || !HasDriver(i) || minute<trip.start || minute>=FacultyArrival)continue;
+            if(trip.start>=due)continue;
+            due=trip.start;
+            next=i;
+        }
+        return next;
+    }
+
+    internal void StartOnStreet(int i,float z)
+    {
+        var trip=trips[i];
+        trip.stage=Stage.HighwayArrival;
+        StreetPosition(i,z);
+        trip.previous=trip.point;
+    }
+
+    internal void StreetPosition(int i,float z)
+    {
+        var trip=trips[i];
+        trip.point=CampusTraffic.Road(z,CampusTraffic.MotorLane,CampusTraffic.VehicleGround);
+        trip.heading=StreetAxis;
+    }
+
+    internal void ExitStreet(int i)=>trips[i].stage=Stage.Gone;
+    internal bool JunctionOccupied=>junctionOwner>=0;
+
+    internal bool MergeRequested
+    {
+        get {
+            if(JunctionOccupied)return false;
+            foreach(var trip in trips)
+                if(trip.stage==Stage.Leaving && trip.distance>=trip.stopBeforeMerge-.01f)return true;
+            return false;
+        }
+    }
+
+    internal bool TurnIntoCampus(int i)
+    {
+        if(JunctionOccupied)return false;
+        var trip=trips[i];
+        if(!Fits(i,trip.arrival,1.3f))return false;
+        junctionOwner=i;
+        trip.stage=Stage.Entering;
+        trip.distance=0;
+        return true;
+    }
+
+    internal int AdvanceCampus(float minute,bool mergeClear)
+    {
+        int joined=-1;
+        for(int i=0;i<trips.Length;i++){
+            var trip=trips[i];
+            if(trip.stage==Stage.Parked && minute>=trip.departureTime){
+                trip.stage=Stage.Leaving;
+                trip.distance=0;
             }
-            point.y=CampusSite.DriveHeight(point);
+            bool entering=trip.stage==Stage.Entering;
+            bool leaving=trip.stage==Stage.Leaving;
+            if(!entering && !leaving)continue;
+
+            var route=entering?trip.arrival:trip.departure;
+            float end=entering?trip.arrivalLength:trip.departureLength;
+            if(leaving && junctionOwner!=i){
+                if(trip.distance>=trip.stopBeforeMerge-.01f && !JunctionOccupied && joined<0 && mergeClear)
+                    junctionOwner=i;
+                if(junctionOwner!=i)end=trip.stopBeforeMerge;
+            }
+            float remaining=end-trip.distance;
+            float cruise=entering && trip.arrivalLength-trip.distance<5.2f ? 3.6f : CampusPace;
+            float step=Mathf.Min(remaining,cruise*CampusTraffic.TrafficStep);
+            if(step>.001f && Fits(i,route,trip.distance+step*.5f) && Fits(i,route,trip.distance+step))
+                trip.distance+=step;
+
+            trip.point=CampusSite.AtDistance(route,trip.distance,out trip.heading);
+            trip.point.y=CampusSite.DriveHeight(trip.point);
+            trip.near=trip.point;
+            trip.ahead=CampusSite.AtDistance(route,Mathf.Min(end,trip.distance+7),out _);
+            trip.approaching=true;
+            if(entering && junctionOwner==i && Lateral(trip.point)>CampusTraffic.MotorLane+3.0f)
+                junctionOwner=-1;
+            if(entering && trip.distance>=trip.arrivalLength-.001f){
+                trip.stage=Stage.Parked;
+                trip.parked=minute;
+                trip.heading=trip.bayHeading;
+                trip.approaching=false;
+                if(junctionOwner==i)junctionOwner=-1;
+            }
+            if(leaving && trip.distance>=trip.departureLength-.001f){
+                trip.stage=Stage.HighwayDeparture;
+                trip.approaching=false;
+                junctionOwner=-1;
+                joined=i;
+            }
+        }
+        return joined;
+    }
+
+    bool Fits(int index,Vector3[] route,float distance)
+    {
+        var trip=trips[index];
+        var at=CampusSite.AtDistance(route,distance,out var heading);
+        var area=new CarFootprint(at,heading,trip.halfLength,trip.halfWidth);
+        for(int i=0;i<trips.Length;i++){
+            if(i==index)continue;
+            var other=trips[i];
+            if(other.stage is not (Stage.Entering or Stage.Parked or Stage.Leaving))continue;
+            if(CampusSite.GroundDistanceSquared(at,other.point)>22)continue;
+            var obstacle=new CarFootprint(other.point,other.heading,other.halfLength,other.halfWidth);
+            if(area.Overlaps(obstacle))return false;
+        }
+        return true;
+    }
+
+    readonly struct CarFootprint
+    {
+        readonly Vector2 center,forward,side;
+        readonly float halfLength,halfWidth;
+
+        internal CarFootprint(Vector3 point,Vector3 heading,float length,float width)
+        {
+            center=new Vector2(point.x,point.z);
+            forward=new Vector2(heading.x,heading.z).normalized;
+            side=new Vector2(forward.y,-forward.x);
+            halfLength=length;
+            halfWidth=width;
+        }
+
+        float Extent(Vector2 axis)=>halfLength*Mathf.Abs(Vector2.Dot(forward,axis))+
+            halfWidth*Mathf.Abs(Vector2.Dot(side,axis));
+
+        bool Separate(CarFootprint other,Vector2 axis)
+            =>Mathf.Abs(Vector2.Dot(center-other.center,axis))>Extent(axis)+other.Extent(axis)+.20f;
+
+        internal bool Overlaps(CarFootprint other)=>!Separate(other,forward) && !Separate(other,side) &&
+            !Separate(other,other.forward) && !Separate(other,other.side);
+    }
+
+    internal void PaintTraffic(float blend)
+    {
+        float open=0;
+        foreach(var trip in trips){
+            bool shown=trip.stage is not (Stage.Waiting or Stage.Gone);
+            if(trip.car.gameObject.activeSelf!=shown)trip.car.gameObject.SetActive(shown);
+            if(!shown)continue;
+            var point=Vector3.Lerp(trip.previous,trip.point,blend);
+            var heading=trip.heading;
+            heading.y=0;
+            bool moving=trip.stage!=Stage.Parked;
+            if(heading.sqrMagnitude>.00001f){
+                var rotation=Quaternion.LookRotation(heading,Vector3.up);
+                if(trip.stage==Stage.Leaving){
+                    var parked=Quaternion.LookRotation(trip.bayHeading,Vector3.up);
+                    float turning=Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.45f,4.65f,trip.distance));
+                    rotation=Quaternion.Slerp(parked,rotation,turning);
+                }
+                trip.car.localRotation=rotation;
+            }
             trip.car.localPosition=point;
-            trip.car.localRotation=rotation;
             trip.lights.gameObject.SetActive(moving);
+            if(trip.approaching && CampusSite.GroundDistanceSquared(point,CampusSite.Point(CampusSite.GateX,CampusSite.GateZ))<82)
+                open=Mathf.Max(open,1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(2.85f,8.75f,Mathf.Abs(point.x-CampusSite.GateX))));
         }
         if(barrier)barrier.localRotation=Quaternion.Euler(open*87f,0,0);
     }
@@ -246,26 +394,28 @@ internal sealed class FacultyParking : MonoBehaviour
         int i=System.Array.IndexOf(FacultyIds,actor.EmployeeId);
         if(i<0 || !Drives(actor.EmployeeId))return false;
         float minute=CampusCommute.Minute;
-        if(minute>=FacultyArrival && minute<FacultyExit)return false;
         var trip=trips[i];
+        float stairs=CampusCommute.StairMinutes;
+        float walkMinutes=trip.walkLength*CampusClock.MinutesPerSecond/WalkPace;
+        bool stillDriving=trip.stage is Stage.HighwayArrival or Stage.Entering;
+        float arrival=trip.stage==Stage.Parked?Mathf.Max(FacultyArrival,trip.parked+walkMinutes+stairs):FacultyArrival;
+        bool morning=minute<FacultyExit && (stillDriving || minute<arrival);
+        if(minute<FacultyExit && !morning)return false;
         actor.Building=actor.Floor=0;actor.gameObject.layer=8;
-        if(minute<trip.parked || minute>=trip.departureTime){
+        if(trip.stage==Stage.Waiting || stillDriving || minute>=trip.departureTime){
             actor.transform.position=trip.car.localPosition;
-            actor.Activity=minute<FacultyArrival?"Едет в кампус на автомобиле":"Уезжает с парковки";
+            actor.Activity=morning?"Едет в кампус на автомобиле":"Уезжает с парковки";
             return true;
         }
 
-        bool morning=minute<FacultyArrival;
-        float stairs=CampusCommute.StairMinutes;
-        float walkMinutes=trip.walkLength*CampusClock.MinutesPerSecond/WalkPace;
-        var stairEntry=FacultyArrival-stairs;
-        var stairExit=FacultyExit+stairs;
-        var walkingStart=Mathf.Max(trip.parked,stairEntry-walkMinutes);
-        var walkingEnd=Mathf.Min(trip.departureTime,stairExit+walkMinutes);
+        float stairEntry=arrival-stairs;
+        float stairExit=FacultyExit+stairs;
+        float walkingStart=stairEntry-walkMinutes;
+        float walkingEnd=Mathf.Min(trip.departureTime,stairExit+walkMinutes);
         bool onStairs=morning?minute>=stairEntry:minute<=stairExit;
         float t=morning?Mathf.InverseLerp(walkingStart,stairEntry,minute):1-Mathf.InverseLerp(stairExit,walkingEnd,minute);
         Vector3 position=onStairs?
-            CampusCommute.SampleStairs(morning?Mathf.InverseLerp(stairEntry,FacultyArrival,minute):1-Mathf.InverseLerp(FacultyExit,stairExit,minute)):
+            CampusCommute.SampleStairs(morning?Mathf.InverseLerp(stairEntry,arrival,minute):1-Mathf.InverseLerp(FacultyExit,stairExit,minute)):
             CampusSite.AtDistance(trip.walk,t*trip.walkLength,out _);
 
         bool moving=onStairs || (morning?minute>=walkingStart:minute<walkingEnd);

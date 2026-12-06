@@ -171,22 +171,20 @@ internal static class CampusStreet
                 PixelPerson(pedestrianIcons[0],lensSide+mirror*.025f,1.59f,zz,"FF6653",false);
                 PixelPerson(pedestrianIcons[1],lensSide+mirror*.025f,1.59f,zz,"78FFA8",true);
             }
-            foreach(bool tram in new[]{false,true}){
-                float x=tram?side*2.39f:xx-side*.41f;
-                if(tram)housings.Box(x,1.16f,zz,.083f,2.11f,.083f,"35464A");
-                float height=tram?2.36f:2.60f;
-                housings.Box(x,height,zz,.35f,.86f,.29f,"263842");
-                housings.Box(x,height+.463f,zz,.39f,.07f,.34f,"536460");
-                for(int aspect=0;aspect<tint.Length;aspect++){
-                    float y=height+.245f-aspect*.244f;
-                    foreach(int mirror in new[]{-1,1}){
-                        housings.Box(x,y+housingsGap,zz+mirror*.172f,.272f,.049f,.143f,"314149");
-                        housings.Box(x,y,zz+mirror*.152f,.223f,.215f,.023f,"182932");
-                        var lens=roadLenses[aspect];
-                        float z=zz+mirror*.173f;
-                        SignalLens(lens,x,y,z+mirror*.014f,tint[aspect]);
-                        lens.Box(x-.032f,y+.039f,z+mirror*.024f,.061f,.049f,.012f,"FFF4DC");
-                    }
+            // The through movement and the tram tracks share the same signal phase.
+            float motorX=xx-side*.41f;
+            const float height=2.60f;
+            housings.Box(motorX,height,zz,.35f,.86f,.29f,"263842");
+            housings.Box(motorX,height+.463f,zz,.39f,.07f,.34f,"536460");
+            for(int aspect=0;aspect<tint.Length;aspect++){
+                float y=height+.245f-aspect*.244f;
+                foreach(int mirror in new[]{-1,1}){
+                    housings.Box(motorX,y+housingsGap,zz+mirror*.172f,.272f,.049f,.143f,"314149");
+                    housings.Box(motorX,y,zz+mirror*.152f,.223f,.215f,.023f,"182932");
+                    var lens=roadLenses[aspect];
+                    float z=zz+mirror*.173f;
+                    SignalLens(lens,motorX,y,z+mirror*.014f,tint[aspect]);
+                    lens.Box(motorX-.032f,y+.039f,z+mirror*.024f,.061f,.049f,.012f,"FFF4DC");
                 }
             }
         }
