@@ -436,19 +436,26 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool hasSavedClock;
     public double savedClock;
     public long savedUtcTicks;
+    public string saveName;
     internal long SavedBalance => version == 1 ? money * RubleScale : money;
 
     static string KeyForSlot(int slot) => slot == AutosaveSlot ? SaveKey : SaveKey + ".slot." + slot;
 
-    internal void Save(int slot = AutosaveSlot)
+    internal void Save(int slot = AutosaveSlot, string slotName = null)
     {
         if(!CampusSession.HasGame)return;
         RecordUniversityProgress();
         hasSavedClock=true;
         savedClock=CampusClock.OpenSeconds;
         savedUtcTicks=DateTime.UtcNow.Ticks;
-        PlayerPrefs.SetString(KeyForSlot(slot), JsonUtility.ToJson(this));
-        CampusPreferences.Save();
+        var previousName = saveName;
+        try
+        {
+            saveName = slot == AutosaveSlot ? null : NormalizeSaveName(slotName);
+            PlayerPrefs.SetString(KeyForSlot(slot), JsonUtility.ToJson(this));
+            CampusPreferences.Save();
+        }
+        finally { saveName = previousName; }
     }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -505,7 +512,10 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                 var state = JsonUtility.FromJson<AcademicState>(json);
                 if (state != null && (state.version >= 1 && state.version <= 4) && state.rooms != null && state.money >= 0 &&
                     state.lessons >= 0 && state.attended >= 0 && state.attended < GroupSize)
+                {
+                    state.saveName = slot == AutosaveSlot ? null : NormalizeSaveName(state.saveName);
                     return state;
+                }
             }
             catch (ArgumentException) { }
         }

@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using UnityEngine;
 
@@ -31,6 +30,7 @@ internal sealed partial class CampusSession
                 CampusUI.Label(new Rect(0, 0, width, height), "Открываем кампус…", 22, CampusPalette.Paper, true, TextAnchor.MiddleCenter);
             }
             else if (modal == Modal.Save || modal == Modal.Load) DrawSlots(width, height);
+            else if (modal == Modal.NameSave) DrawSaveName(width, height);
             else if (modal == Modal.NewStyle) DrawNewGameChoice(width, height);
             else if (modal != Modal.None) DrawConfirmation(width, height);
             else if (AtTitle) DrawTitle(width, height);
@@ -227,15 +227,7 @@ internal sealed partial class CampusSession
         CampusUI.Fill(rect, hover ? new Color32(62, 90, 104, 255) : enabled ? Secondary : Disabled, 4);
         CampusUI.Fill(new Rect(rect.x, rect.y + 6, 3, rect.height - 12),
             enabled ? writing ? CampusPalette.Mint : CampusPalette.Sun : new Color32(97, 112, 121, 255), 0);
-        float labelWidth = rect.width - 40;
-        CampusUI.Label(new Rect(rect.x + 13, rect.y + 3, labelWidth, 24), SlotName(slot), 16, CampusPalette.Paper, true);
-        CampusUI.Label(new Rect(rect.x + 13, rect.y + 26, labelWidth, 24),
-            saved == null ? "Свободный слот" : SaveSummary(saved), 13, Muted);
-        if (saved != null && rect.width >= 248 && saved.savedUtcTicks > 0 && saved.savedUtcTicks <= DateTime.MaxValue.Ticks)
-        {
-            string date = new DateTime(saved.savedUtcTicks, DateTimeKind.Utc).ToLocalTime().ToString("dd.MM HH:mm", Russian);
-            CampusUI.Label(new Rect(rect.xMax - 145, rect.y + 6, 110, 22), date, 12, Muted, false, TextAnchor.MiddleRight);
-        }
+        DrawSlotCaption(rect, slot);
         if (enabled)
         {
             DrawArrow(new Vector2(rect.xMax - 20, rect.y + 22), CampusPalette.Paper);
@@ -258,8 +250,7 @@ internal sealed partial class CampusSession
         var (heading, detail, action) = modal switch
         {
             Modal.ConfirmNew => ("Начать новую игру?", "Автосохранение будет заменено.", "Начать заново"),
-            Modal.ConfirmOverwrite => ($"Перезаписать слот {selectedSlot}?", "Прежний прогресс в слоте будет заменён.", "Перезаписать"),
-            _ => ("Загрузить сохранение?", "Игра вернётся к выбранному прогрессу.", "Загрузить")
+            _ => ("Загрузить сохранение?", SaveSlotTitle(selectedSlot), "Загрузить")
         };
         CampusUI.Label(new Rect(16, 13, w - 32, 34), heading, 23, CampusPalette.Paper, true);
         CampusUI.Label(new Rect(16, 52, w - 32, 45), detail, 14, CampusUI.Soft);
@@ -267,7 +258,6 @@ internal sealed partial class CampusSession
         if (MenuButton(new Rect(14, 148, w - 28, 39), action, CampusPalette.Peach, CampusPalette.Navy))
         {
             if (modal == Modal.ConfirmNew) Reload(true, guided: chooseGuided);
-            else if (modal == Modal.ConfirmOverwrite) SaveSelectedSlot();
             else Reload(true, saves[selectedSlot]);
         }
         DrawStatus(new Rect(14, 187, w - 28, 19));

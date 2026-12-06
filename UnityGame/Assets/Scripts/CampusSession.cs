@@ -8,7 +8,7 @@ using System.Runtime.InteropServices;
 internal sealed partial class CampusSession : MonoBehaviour
 {
     enum ScreenMode { Title, Playing, Paused }
-    enum Modal { None, Save, Load, ConfirmNew, ConfirmOverwrite, ConfirmLoad, NewStyle }
+    enum Modal { None, Save, Load, NameSave, ConfirmNew, ConfirmLoad, NewStyle }
     static CampusSession instance;
     static bool playAfterReload;
     static AcademicState saveAfterReload;
@@ -80,6 +80,7 @@ internal sealed partial class CampusSession : MonoBehaviour
     void Update()
     {
         if (!ready || loading || !foreground || CampusOptions.SettingsOpen) return;
+        if (modal == Modal.NameSave) { UpdateSaveName(); return; }
         if (mode == ScreenMode.Playing && TrackOrientationAction()) return;
         if (Input.GetKeyDown(KeyCode.Escape))
         {
@@ -194,27 +195,24 @@ internal sealed partial class CampusSession : MonoBehaviour
         selectedSlot = slot;
         status = "";
         CampusSound.Play("tap");
-        if (modal == Modal.Save)
-        {
-            if (saves[slot] != null) modal = Modal.ConfirmOverwrite;
-            else SaveSelectedSlot();
-        }
+        if (modal == Modal.Save) BeginSaveName();
         else if (AtTitle) Reload(true, saves[slot]);
         else modal = Modal.ConfirmLoad;
     }
 
     void SaveSelectedSlot()
     {
-        bool saved = SaveProgress(selectedSlot);
-        if (saved) RefreshSaves();
+        if (!SaveProgress(selectedSlot, ReadSaveName())) return;
+        CloseSaveNameInput();
+        RefreshSaves();
         modal = Modal.Save;
     }
 
-    bool SaveProgress(int slot)
+    bool SaveProgress(int slot, string slotName = null)
     {
         try
         {
-            floors.GameState.Save(slot);
+            floors.GameState.Save(slot, slotName);
             saveFailed = false;
             status = slot == AcademicState.AutosaveSlot ? "" : $"Слот {slot} сохранён";
             return true;
@@ -230,9 +228,10 @@ internal sealed partial class CampusSession : MonoBehaviour
     void Back()
     {
         status = "";
+        if (modal == Modal.NameSave) CloseSaveNameInput();
         modal = modal switch
         {
-            Modal.ConfirmOverwrite => Modal.Save,
+            Modal.NameSave => Modal.Save,
             Modal.ConfirmLoad => Modal.Load,
             Modal.ConfirmNew => Modal.NewStyle,
             _ => Modal.None
@@ -260,6 +259,7 @@ internal sealed partial class CampusSession : MonoBehaviour
 
     void OnDestroy()
     {
+        CloseSaveNameInput();
         if (instance != this) return;
         instance = null;
         Time.timeScale = 1;
