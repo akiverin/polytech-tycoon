@@ -211,7 +211,10 @@ internal static class CampusSite
         var reservedParking=Rect.MinMaxRect(ExtraParking.xMin-.60f,ExtraParking.yMin-.70f,
             ExtraParking.xMax+.60f,ExtraParking.yMax+.60f);
         if(extendedParking.Contains(location) || reservedParking.Contains(location))return false;
-        if(Mathf.Abs(x-EntryFoot.x)<4.4f && Mathf.Abs(z-EntryFoot.z)<2.1f)return false;
+        // Keep the entire vestibule, lateral ramp and its handrails visible above the forecourt.
+        var fromDoor=Point(x,z)-EntryDoor;
+        float along=Vector3.Dot(fromDoor,FacadeRight),outward=Vector3.Dot(fromDoor,FacadeOut);
+        if(along>-4.7f && along<15.4f && outward>-2.4f && outward<7.0f)return false;
         if(x>GateX-4.3f && x<GateX+2.1f && z>GateZ-1.6f && z<GateZ+6.3f)return false;
         Vector3 position=Point(x,z);
         return !NearRoad(position,DriveHalfWidth+1.12f) && !NearRoad(position,AccessRoads,AccessHalfWidth+1.0f) &&
