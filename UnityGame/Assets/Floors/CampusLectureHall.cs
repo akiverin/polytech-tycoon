@@ -202,42 +202,4 @@ internal sealed partial class CampusFloorMesh
         Box(x+.059f,.72f,z,.16f,.14f,.131f,"A0AD72");
     }
 
-    void Lobby(CampusRoom room)
-    {
-        const string tile="D9D0BA",frame="386670",blue="78A4B3";
-        float edge=room.width*.5f,outer=room.depth*.5f;
-        Box(0,.08f,0,room.width,.105f,room.depth,tile);
-        Box(0,.142f,0,room.width-.036f,.028f,room.depth-.014f,"C8C5B2");
-        for(int row=0;row<7;row++){
-            float z=-outer+.22f+row*.466f;
-            Box(0,.157f,z,room.width-.09f,.009f,.018f,"9D9F91");
-            foreach(float x in new[]{-.90f,.90f})
-                Box(x,.158f,z+.20f,.016f,.008f,.38f,"B2AB99");
-        }
-        Box(0,.161f,outer-.33f,1.67f,.017f,.46f,"465D5C");
-        for(int rib=0;rib<6;rib++)
-            Box(0,.173f,outer-.52f+rib*.075f,1.56f,.009f,.019f,"719090");
-        foreach(float side in new[]{-1f,1f}){
-            float x=side*(edge-.09f);
-            Box(x,.24f,.38f,.152f,.15f,2.42f,frame);
-            Box(x,.84f,.53f,.051f,1.04f,2.10f,blue);
-            Box(x,.69f,.53f,.064f,.047f,2.15f,"B2CDD0");
-            for(int post=0;post<4;post++)
-                Box(x,.84f,-.54f+post*.72f,.093f,1.07f,.092f,frame);
-            Box(side*.96f,.95f,outer-.032f,.13f,1.55f,.126f,frame);
-            Box(side*1.151f,.95f,outer-.031f,.31f,1.49f,.047f,"5A879A");
-            Box(side*1.143f,1.475f,outer-.060f,.253f,.081f,.012f,"B7CCD0");
-        }
-        Box(0,1.925f,outer-.02f,room.width+.04f,.236f,.17f,"AF644B");
-        Box(0,1.821f,outer-.120f,1.55f,.077f,.036f,"E7C692");
-        luminous=.24f;
-        Box(0,1.799f,outer-.011f,1.29f,.024f,.11f,"F5E0A9");
-        luminous=0;
-        // Enamel chevrons keep the lift approach readable on a rotated camera.
-        for(int i=0;i<4;i++){
-            Box(-.07f*(4-i),.165f,-.78f+i*.093f,.092f,.009f,.044f,"608782");
-            Box(.07f*(4-i),.165f,-.78f+i*.093f,.092f,.009f,.044f,"608782");
-        }
-        Prop("vending-machine",new Vector3(edge-.63f,.158f,.38f),-127,Vector3.one*.76f);
-    }
 }

@@ -1260,6 +1260,8 @@ internal sealed partial class CampusFloorMesh
     {
         if(plan.building==1)BuildJoinedSlab(plan.slabs[0],plan.slabs[1]);
         else BuildStemSlab(plan.slabs[0],plan.slabs[1],plan.level>1?CampusStairs.Room(plan):null);
+        var lobby=CampusLobby.Room(plan);
+        if(lobby!=null)EntryHall();
         for(int i=0;i<plan.rooms.Length;i++){
             var r=plan.rooms[i];
             section=r;
@@ -1276,10 +1278,10 @@ internal sealed partial class CampusFloorMesh
             Walls(r,opened,plan.level);
             wallIndex=0;
             if(r.kind=="security")SecurityOffice(r,state);
-            else if(r.kind=="clinic")ClinicFixtures(state);
+            else if(r.kind=="clinic")ClinicFixtures(r,state);
             else Fixtures(r,rec,plan.level);
         }
-        if(plan.building==1 && plan.level==1)Checkpoint(state);
+        if(lobby!=null)Checkpoint(lobby,state);
         if(state.Available(plan) && AcademicState.HasLounge(plan))Lounge(plan,state);
         return Bake("План "+plan.building+" / "+plan.level);
     }

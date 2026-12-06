@@ -91,7 +91,7 @@ internal sealed class CampusMedic
 
 internal sealed partial class CampusFloorMesh
 {
-    void ClinicFixtures(AcademicState state)
+    void ClinicFixtures(CampusRoom room,AcademicState state)
     {
         // The examination couch runs front to back so the doorway and centre aisle stay clear.
         const float bedX=-1.52f;
@@ -119,7 +119,7 @@ internal sealed partial class CampusFloorMesh
         Box(-.96f,1.16f,-.68f,.17f,.11f,.19f,"ACC8C1");
         Box(-.96f,1.096f,-.68f,.14f,.02f,.15f,"FAEAC0");
         wallIndex=roomIndex;
-        float signZ=1.46f;
+        float signZ=DoorSide(room)*(room.depth*.5f-.04f);
         Box(-.90f,.94f,signZ,.48f,.44f,.14f,"477F78");
         for(int face=-1;face<=1;face+=2){
             float z=signZ+face*.077f;
