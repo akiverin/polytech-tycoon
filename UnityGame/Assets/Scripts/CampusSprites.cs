@@ -105,6 +105,8 @@ public sealed class CampusActor : MonoBehaviour
     bool sitting,eating;
     Vector3 seatForward,roadOffset,roadDisplayPosition;
     bool showingRoadOffset;
+    Vector3 previousFeet;
+    int previousWalkFrame=-1;
     float passOpacity=1;
     public int Look => look;
     internal CampusJob Job;
@@ -115,6 +117,8 @@ public sealed class CampusActor : MonoBehaviour
     internal bool IsSitting=>sitting;
     internal CampusPedestrians.Passage Passage;
     internal Vector3 RoadFeet=>showingRoadOffset?transform.position:transform.position+roadOffset;
+    internal Vector3 WalkingVelocity { get; private set; }
+    internal bool YieldingToVehicle=>roadOffset.sqrMagnitude>.04f;
     internal string WaitingRoom;
     internal Sprite Portrait => Job==CampusJob.Medic?CampusServices.MedicPortrait:Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
         Job==CampusJob.Cook?CampusSprites.Frame(look,0,0):CampusSprites.Portrait(look);
@@ -221,7 +225,18 @@ public sealed class CampusActor : MonoBehaviour
         showingRoadOffset=false;
     }
 
-    void Update()=>RestoreRoadPosition();
+    void Update()
+    {
+        RestoreRoadPosition();
+        if(gameObject.layer!=8)return;
+        Vector3 position=transform.position;
+        float delta=Time.deltaTime;
+        if(delta>0 && previousWalkFrame+1==Time.frameCount){
+            var velocity=(position-previousFeet)/delta;
+            WalkingVelocity=velocity.sqrMagnitude<42f?Vector3.Lerp(WalkingVelocity,velocity,.57f):Vector3.zero;
+        }else WalkingVelocity=Vector3.zero;
+        previousFeet=position;previousWalkFrame=Time.frameCount;
+    }
 
     void OnEnable()=>CampusPedestrians.Add(this);
 
@@ -230,6 +245,7 @@ public sealed class CampusActor : MonoBehaviour
         CampusPedestrians.Remove(this);
         RestoreRoadPosition();
         roadOffset=Vector3.zero;
+        previousWalkFrame=-1;WalkingVelocity=Vector3.zero;
         if(passOpacity<1)ApplyPassOpacity(1);
     }
 

@@ -11,7 +11,6 @@ internal sealed class CampusProjectVisit
     readonly float pace, distanceToActivity;
     Phase phase;
     float distance, lapDistance, timeToLeave;
-    float passedAt=float.NegativeInfinity;
     int bookedWindow=-1;
     float earliestStart;
     internal bool Participating=>phase==Phase.Activity;
@@ -93,33 +92,29 @@ internal sealed class CampusProjectVisit
         bool arriving=phase==Phase.Approach;
         float nextDistance=Mathf.MoveTowards(distance,arriving?distanceToActivity:0,step);
         float lane=CampusPathTraffic.WalkerLane(arriving,slot);
-        Vector3 feet;
-        if(nextDistance<=campusPath.Length){
-            float taper=Mathf.Clamp01(Mathf.Min(nextDistance,campusPath.Length-nextDistance)/1.8f);
-            bool passing=Mathf.Abs(nextDistance-passedAt)<1.55f;
-            float outer=Mathf.Sign(lane)*.90f;
-            feet=campusPath.At(nextDistance,(passing?outer:lane)*taper);
-            bool Clear(Vector3 target)=>CampusPedestrians.Clear(actor,actor.transform.position,
-                Vector3.MoveTowards(actor.transform.position,target,step*1.18f),CampusPedestrians.OutdoorGap);
-            if(!Clear(feet)){
-                passedAt=distance;
-                feet=campusPath.At(nextDistance,outer*taper);
-            }
-        }else feet=entrancePath.At(nextDistance-campusPath.Length);
-        // When weather turns, merge onto the opposite lane gradually.
-        float ahead,nextSection=nextDistance<=campusPath.Length?campusPath.Length:distanceToActivity;
-        if(arriving)ahead=Mathf.Min(nextSection,nextDistance+1.5f);
-        else ahead=Mathf.Max(nextSection==campusPath.Length?0:campusPath.Length,nextDistance-1.5f);
-        Vector3 look=ahead<=campusPath.Length?campusPath.At(ahead):entrancePath.At(ahead-campusPath.Length);
-        Move(feet,camera,arriving?OnTheWay():"Возвращается в корпус",dt,look);
-        if((actor.transform.position-feet).sqrMagnitude>.0001f)return;
-        distance=nextDistance;
+        float taper=Mathf.Clamp01(Mathf.Min(nextDistance,campusPath.Length-nextDistance)/1.8f);
+        Vector3 feet=At(nextDistance,lane*taper);
+        float intoSection=nextDistance<=campusPath.Length?campusPath.Length:distanceToActivity;
+        float ahead=arriving?Mathf.Min(intoSection,nextDistance+1.5f):
+            Mathf.Max(intoSection==campusPath.Length?0:campusPath.Length,nextDistance-1.5f);
+        Vector3 previous=actor.transform.position;
+        Move(feet,camera,arriving?OnTheWay():"Возвращается в корпус",dt,At(ahead));
+        if((actor.transform.position-feet).sqrMagnitude<.0001f)distance=nextDistance;
+        else{
+            var direction=(At(nextDistance)-At(distance)).normalized;
+            float forward=Vector3.Dot(actor.transform.position-previous,direction);
+            distance=Mathf.MoveTowards(distance,nextDistance,Mathf.Max(0,forward));
+        }
+        if((actor.transform.position-At(distance)).sqrMagnitude>.018f)return;
         if(arriving && distance>=distanceToActivity)phase=Phase.Activity;
         if(!arriving && distance<=0){
             phase=Phase.Inside;
             actor.gameObject.SetActive(false); // Beyond the entrance, inside the building.
         }
     }
+
+    Vector3 At(float metres,float lane=0)=>metres<=campusPath.Length?campusPath.At(metres,lane):
+        entrancePath.At(metres-campusPath.Length);
 
     internal void VisitYacht(bool enabled,Camera camera,Transform hull,bool moored,float dt)
     {

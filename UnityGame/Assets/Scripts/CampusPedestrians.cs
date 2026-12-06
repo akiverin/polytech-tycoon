@@ -17,8 +17,23 @@ internal static class CampusPedestrians
         internal int order, frame;
         internal CampusActor blocker, passing;
         internal Vector3 anchor,heading,lookAhead;
-        internal float since,until,opacityUntil,cooldown;
+        internal float since,until,opacityUntil,cooldown,steerUntil,steerSide;
         internal bool stalled, reported;
+    }
+
+    const float LookSeconds=1.12f;
+    static readonly float[] SideChoices={.31f,-.31f,.55f,-.55f,.76f,-.76f,.91f,-.91f,0,.46f,-.46f,0};
+    // Scratch data for one local steering query. Crowd movement runs on Unity's main thread.
+    static readonly Threat[] threats=new Threat[16];
+
+    readonly struct Threat
+    {
+        internal readonly Vector2 location,velocity;
+        internal readonly float margin;
+        internal Threat(Vector2 location,Vector2 velocity,float margin)
+        {
+            this.location=location;this.velocity=velocity;this.margin=margin;
+        }
     }
 
     static readonly HashSet<CampusActor> active=new();
@@ -138,6 +153,8 @@ internal static class CampusPedestrians
             passage.stalled=false;passage.reported=false;passage.blocker=null;
         }
         passage.frame=Time.frameCount;passage.heading=heading;passage.lookAhead=lookAhead;
+        if(actor.gameObject.layer==8 && !actor.IsSitting && !actor.YieldingToVehicle && !IsPassing(actor) &&
+            Anticipate(actor,start,target,lookAhead,step,travel,gap,out var steered))return steered;
         if(!blocker || allowed>=step*.45f)return start+heading*allowed;
         if(Time.frameCount-blocker.Passage.frame<=1 && Vector3.Dot(blocker.Passage.heading,heading)>.58f){
             // Wait behind someone headed the same way. Their own route resolves the obstruction ahead.
@@ -162,6 +179,92 @@ internal static class CampusPedestrians
         Passes++;
         RecoveryObserved?.Invoke(actor,blocker,seconds,true);
         return start+heading*Clearance(actor,start,heading,step,gap);
+    }
+
+    static Vector2 Flat(Vector3 value)=>new(value.x,value.z);
+
+    static bool Anticipate(CampusActor actor,Vector3 start,Vector3 target,Vector3 lookAhead,float step,float travel,float gap,out Vector3 next)
+    {
+        next=start;
+        var motion=Flat(target-start);
+        float dt=Time.deltaTime;
+        if(dt<=0 || motion.sqrMagnitude<.0000005f || Mathf.Abs(target.y-start.y)>.07f)return false;
+        Vector2 direct=motion.normalized;
+        Vector2 planned=Flat(lookAhead-target);
+        Vector2 forward=planned.sqrMagnitude>.0225f?planned.normalized:direct;
+        if(Vector2.Dot(forward,direct)<-.18f)forward=direct;
+        Vector2 right=new(forward.y,-forward.x);
+        ref Passage passage=ref actor.Passage;
+        float now=Time.unscaledTime;
+        bool committed=now<passage.steerUntil;
+        float speed=Mathf.Clamp(travel/Mathf.Min(.12f,dt),.2f,5.25f);
+        float margin=Mathf.Max(gap,CampusClock.Raining?.78f:.59f)+.10f;
+        float within=Mathf.Min(5.3f,speed*LookSeconds+2.35f);
+        float range=within*within;
+        int count=0;
+        foreach(var other in active){
+            if(!Neighbors(actor,other) || PassingPair(actor,other,now))continue;
+            var offset=other.transform.position-start;
+            if(Mathf.Abs(offset.y)>.23f || offset.sqrMagnitude>range)continue;
+            Vector2 location=Flat(offset), velocity=Flat(other.WalkingVelocity);
+            if(Vector2.Dot(location,forward)<-.48f)continue;
+            var threat=new Threat(location,velocity,other.IsSitting?Mathf.Max(.49f,gap):margin);
+            if(count<threats.Length){threats[count++]=threat;continue;}
+            // Tight scenes can contain more extras. Keep the people immediately around this actor.
+            int furthest=0;
+            for(int i=1;i<count;i++)if(threats[i].location.sqrMagnitude>threats[furthest].location.sqrMagnitude)furthest=i;
+            if(location.sqrMagnitude<threats[furthest].location.sqrMagnitude)threats[furthest]=threat;
+        }
+        if(count==0)return false;
+        float directRisk=Risk(direct*speed,count);
+        if((!committed && directRisk<.032f) || !CampusPathTraffic.CanAnticipate(start))return false;
+        float best=committed?float.PositiveInfinity:directRisk-.008f;
+        bool found=false;
+        float sideChosen=0;
+        for(int i=0;i<SideChoices.Length;i++){
+            float side=SideChoices[i];
+            float factor=i<8?1:i==11?.35f:.62f;
+            Vector2 direction=forward*Mathf.Sqrt(1-side*side)+right*side;
+            if(Vector2.Dot(direction,forward)<.17f)continue;
+            float cost=Risk(direction*(speed*factor),count)+.14f*(1-Vector2.Dot(direction,forward))+.23f*(1-factor);
+            if(!committed && side<0)cost+=.036f;
+            if(committed && side*passage.steerSide<0)cost+=.19f;
+            // Return to the authored lane gradually; the next route target is at most one step ahead.
+            cost+=.065f*(1-Vector2.Dot(direction,direct));
+            if(cost>=best)continue;
+            var bearing=new Vector3(direction.x,0,direction.y);
+            float amount=step*factor;
+            var candidate=start+bearing*amount;
+            if(!CampusPathTraffic.ClearSteering(candidate) ||
+                !CampusPathTraffic.ClearSteering(start+bearing*(.18f+Mathf.Abs(side)*.32f)))continue;
+            float allowed=Clearance(actor,start,bearing,amount,gap);
+            if(allowed<amount*.58f)continue;
+            best=cost;found=true;sideChosen=side;
+            next=start+bearing*allowed;
+            next.y=Mathf.MoveTowards(start.y,target.y,allowed*.18f);
+        }
+        if(found && Mathf.Abs(sideChosen)>.12f && (!committed || directRisk>.06f)){
+            passage.steerSide=sideChosen;
+            passage.steerUntil=now+.61f;
+        }
+        return found;
+    }
+
+    static float Risk(Vector2 velocity,int count)
+    {
+        float worst=0,total=0;
+        for(int i=0;i<count;i++){
+            var threat=threats[i];
+            Vector2 closing=velocity-threat.velocity;
+            float closingIn=Vector2.Dot(threat.location,closing);
+            if(closingIn<=0)continue;
+            float seconds=Mathf.Min(LookSeconds,closingIn/Mathf.Max(.004f,closing.sqrMagnitude));
+            float separation=(threat.location-closing*seconds).magnitude;
+            float intrusion=Mathf.Max(0,1-separation/threat.margin);
+            float risk=intrusion*intrusion*(2.15f+1.6f*(1-seconds/LookSeconds));
+            worst=Mathf.Max(worst,risk);total+=risk;
+        }
+        return worst+total*.27f;
     }
 
     static bool CanPass(CampusActor actor,CampusActor blocker,Vector3 start,Vector3 motion,Vector3 lookAhead,float gap,float now)

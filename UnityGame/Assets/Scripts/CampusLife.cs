@@ -231,7 +231,7 @@ public sealed class CampusLife : MonoBehaviour
         string activity=ride==CampusRide.Bicycle?"Едет по велодорожке":ride==CampusRide.Scooter?
             "Едет на электросамокате":visitor.venue.HasValue?VisitActivity(visitor.venue.Value):
             visitor.path==stroll?"Гуляет во дворе кампуса":"Гуляет по набережной";
-        if(!Advance(visitor,distance,lane,gap,pace*dt,rolling,out var target)){
+        if(!Advance(visitor,distance,lane,gap,pace*dt,out var target)){
             Move(visitor,visitor.position,activity,camera,false);
             return;
         }
@@ -253,45 +253,28 @@ public sealed class CampusLife : MonoBehaviour
         visitor.activity=Activity.JoiningPath;
     }
 
-    bool Advance(Visitor visitor,float distance,float lane,float gap,float step,bool rolling,out Vector3 target)
+    bool Advance(Visitor visitor,float distance,float lane,float gap,float step,out Vector3 target)
     {
         float nextLane=Mathf.MoveTowards(visitor.lateral,lane,step*.87f);
         var direct=visitor.path.At(distance,nextLane);
         var lookAhead=visitor.path.At(distance+visitor.direction*1.52f,nextLane);
         target=CampusPedestrians.Advance(visitor.actor,visitor.position,direct,step,gap,lookAhead);
-        if((target-direct).sqrMagnitude<.000004f){
+        if((target-direct).sqrMagnitude<=Mathf.Min(.000004f,step*step*.01f)){
             visitor.distance=distance;visitor.lateral=nextLane;
             return true;
         }
-        if((target-visitor.position).sqrMagnitude>step*step*.16f){
-            if((target-direct).sqrMagnitude<.0004f){visitor.distance=distance;visitor.lateral=nextLane;}
-            else TrackProgress(visitor,target,distance);
-            return true;
-        }
-        bool Clear(Vector3 spot)=>CanAdvance(visitor,spot,gap);
-        var desired=Vector3.MoveTowards(visitor.position,direct,step);
-        if(CampusPathTraffic.TryPass(visitor.position,desired,Ground(desired)-Ground(visitor.position),rolling,visitor.actor.Profile,Clear,out target)){
-            TrackProgress(visitor,target,distance);
-            return true;
-        }
-        float outer=visitor.path==shore?.98f:.84f;
-        float passing=rolling?.67f:outer;
-        for(int i=0;i<2;i++){
-            float offset=visitor.direction*(i==0?passing:.16f);
-            var bypass=Vector3.MoveTowards(visitor.position,visitor.path.At(distance,offset),step);
-            if(!CanAdvance(visitor,bypass,gap))continue;
-            target=bypass;
-            TrackProgress(visitor,target,distance);
-            return true;
-        }
-        return false;
+        if((target-visitor.position).sqrMagnitude<.00000016f)return false;
+        TrackProgress(visitor,target,distance);
+        return true;
     }
 
     static void TrackProgress(Visitor visitor,Vector3 target,float intended)
     {
         var path=visitor.path;
-        float from=visitor.distance,distance=path.Nearest(target);
-        visitor.distance=Mathf.Clamp(distance,Mathf.Min(from,intended),Mathf.Max(from,intended));
+        float from=visitor.distance;
+        Vector3 start=path.At(from),axis=path.At(intended)-start;
+        if(axis.sqrMagnitude>.00000001f)
+            visitor.distance=Mathf.Lerp(from,intended,Vector3.Dot(target-start,axis)/axis.sqrMagnitude);
         Vector3 center=path.At(visitor.distance),normal=path.At(visitor.distance,1)-center;
         visitor.lateral=Vector3.Dot(target-center,normal)/Mathf.Max(.22f,normal.sqrMagnitude);
     }

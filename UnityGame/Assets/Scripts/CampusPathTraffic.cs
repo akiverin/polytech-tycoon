@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 // Walking space is sampled from the same road geometry as the ground and vehicles.
@@ -77,33 +76,27 @@ internal static class CampusPathTraffic
         return CampusSite.DryLand(point,.32f) && !CampusSite.Parking.Contains(map) && !CampusSite.ExtraParking.Contains(map);
     }
 
-    internal static bool TryPass(Vector3 current,Vector3 desired,Vector2 movement,bool rolling,int profile,
-        Func<Vector3,bool> clear,out Vector3 next)
+    static bool OnTerrace(Vector3 point,float width)
     {
-        next=current;
-        float step=movement.magnitude;
-        if(step<.0001f)return false;
-        var forward=new Vector3(movement.x,0,movement.y)/step;
-        var right=new Vector3(forward.z,0,-forward.x);
-        bool onRoad=RoadAt(current,2.7f,out var road) &&
-            CampusSite.GroundDistanceSquared(current,road.center)<(road.width+.15f)*(road.width+.15f);
         var terrace=CampusSite.Terrace;
-        bool onTerrace=Mathf.Abs(current.x-terrace.x)<.96f && current.z>terrace.z-2.0f && current.z<terrace.z+3.1f;
-        if(!onRoad && !onTerrace)return false;
-        // Move off an occupied lane toward the wider space at the centre of the road.
-        float preferred=WalkingSlot(profile)>0?-1:1;
-        if(onRoad && Vector3.Dot(right,road.right)<0)preferred=-preferred;
-        for(int i=0;i<4;i++){
-            float side=(i%2==0?1:-1)*preferred,advance=i<2?.36f:0f;
-            var candidate=current+step*(forward*advance+right*(side*(i<2?.92f:1f)));
-            candidate.y=desired.y;
-            if(onRoad){
-                if(!RoadAt(candidate,2.5f,out var nearby))continue;
-                float limit=nearby.width-Mathf.Lerp(.19f,.43f,GateProximity(candidate));
-                if(CampusSite.GroundDistanceSquared(candidate,nearby.center)>limit*limit || !CampusSite.DryLand(candidate,.22f))continue;
-            }else if(Mathf.Abs(candidate.x-terrace.x)>.88f)continue;
-            if(clear(candidate)){next=candidate;return true;}
-        }
-        return false;
+        return Mathf.Abs(point.x-terrace.x)<width && point.z>terrace.z-2f && point.z<terrace.z+3.1f;
+    }
+
+    internal static bool CanAnticipate(Vector3 point)
+    {
+        if(point.y>.23f)return false;
+        if(OnTerrace(point,.96f))return true;
+        if(!RoadAt(point,2.7f,out var road))return false;
+        float width=road.width+.15f;
+        return CampusSite.GroundDistanceSquared(point,road.center)<width*width;
+    }
+
+    internal static bool ClearSteering(Vector3 point)
+    {
+        if(!CampusSite.DryLand(point,.25f))return false;
+        if(OnTerrace(point,.88f))return true;
+        if(!RoadAt(point,2.6f,out var road))return false;
+        float width=road.width-Mathf.Lerp(.16f,.43f,GateProximity(point));
+        return CampusSite.GroundDistanceSquared(point,road.center)<=width*width;
     }
 }

@@ -305,19 +305,13 @@ public sealed partial class CampusFloors
                 segmentStart=stops[walk.waypoint].point.feet;
                 segmentEnd=stops[walk.waypoint+1].point.feet;
                 desired=segmentEnd;direction=segmentEnd-segmentStart;
+                if(current.building==0)actor.Activity=stops[walk.waypoint].activity;
             }
             float pace=current.building==0?CampusCommute.EntranceSpeed(prior):Mathf.Abs(direction.y)>.07f?1.12f:2.9f;
             float step=pace*Mathf.Min(.12f,Time.deltaTime);
             Vector3 next=CampusPedestrians.Advance(actor,prior,desired,step,gap,segmentEnd);
-            if((next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f){
-                if(current.building!=0 && CampusPedestrians.Sidestep(actor,prior,segmentStart,segmentEnd,step,out var side))next=side;
-                else if(current.building==0){
-                    var to=Vector3.MoveTowards(prior,desired,step);
-                    Vector2 bearing=new(to.x-prior.x,to.z-prior.z);
-                    if(CampusPathTraffic.TryPass(prior,to,bearing,false,actor.EmployeeId,
-                        spot=>CampusPedestrians.Clear(actor,prior,spot,gap),out var bypass))next=bypass;
-                }
-            }
+            if(current.building!=0 && (next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f &&
+                CampusPedestrians.Sidestep(actor,prior,segmentStart,segmentEnd,step,out var side))next=side;
             desired=next;direction=next-prior;
         }else if(visible)visible=CampusPedestrians.Admit(actor,desired,gap);
         actor.transform.position=desired;

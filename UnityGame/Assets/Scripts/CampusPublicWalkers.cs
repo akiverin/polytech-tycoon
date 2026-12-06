@@ -102,8 +102,10 @@ internal sealed class CampusPublicWalkers : MonoBehaviour
             if(proposed>=walker.progress){
                 var look=Place(walker,Mathf.Min(RouteLength,proposed+1.47f));
                 var reached=CampusPedestrians.Advance(walker.person,start,feet,step*1.17f,CampusPedestrians.OutdoorGap,look);
-                if((reached-feet).sqrMagnitude<.000005f)walker.progress=proposed;
-                else step=Vector3.Distance(start,reached);
+                float longitudinal=Vector3.Dot(reached-start,StreetAxis)*walker.direction;
+                walker.progress=(reached-feet).sqrMagnitude<.000005f?proposed:
+                    Mathf.MoveTowards(walker.progress,proposed,Mathf.Max(0,longitudinal)*StreetAxis.z);
+                step=Vector3.Distance(start,reached);
                 feet=reached;
             }else{
                 walker.progress=proposed;
