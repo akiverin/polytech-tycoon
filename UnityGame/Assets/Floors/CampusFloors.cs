@@ -261,7 +261,6 @@ public sealed partial class CampusFloors : MonoBehaviour
         {
             if(menu!=Flyout.None)menu=Flyout.None;
             else if(chosen!=null || loungeCard)CloseRoomCard();
-            else Exit();
             return;
         }
         if(Input.touchCount>1){possibleTap=false;return;}
@@ -324,6 +323,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     string showingRoom;
     public bool RankingVisible => desk!=DeskTab.Closed;
     public bool ManagementVisible => RankingVisible;
+    internal bool HasEscapeTarget => RankingVisible || IsInside && (menu!=Flyout.None || chosen!=null || loungeCard);
     internal AcademicState GameState => State;
     public int YachtLevel => State.yachtLevel;
     public int YachtPrice => State.YachtUpgradePrice;
