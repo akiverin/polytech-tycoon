@@ -41,11 +41,15 @@ internal sealed partial class CohortJourney
             }
             seatedWhileWaiting=false;aheadAtDoor=null;
             Vector3 start=Position;
-            float travel=Mathf.Min(dt,.18f)*3.1f;
+            float remainingTime=Mathf.Min(dt,.18f);
             while(next<path.Count)
             {
                 var old=Position; var target=path[next];
                 var remaining=target-old; float distance=remaining.magnitude;
+                Vector3 segmentStart=next==0?routeOrigin:path[next-1];
+                float pace=actor.gameObject.layer==8?CampusCommute.EntranceSpeed(old):
+                    Mathf.Abs(target.y-segmentStart.y)>.07f?1.12f:3.1f;
+                float travel=remainingTime*pace;
                 float allowed=traffic==null || distance<.0001f?travel:traffic.Clearance(this,old,remaining/distance,Mathf.Min(travel,distance));
                 if(distance>allowed+.0001f)
                 {
@@ -53,14 +57,13 @@ internal sealed partial class CohortJourney
                         blockedFor=0;
                         actor.transform.position=Vector3.MoveTowards(old,target,allowed);
                     }else if(traffic!=null && (blockedFor+=dt)>.38f){
-                        var segmentStart=next==0?routeOrigin:path[next-1];
                         if(traffic.Yield(this,old,segmentStart,target,travel,out var sidestep)){
                             actor.transform.position=sidestep;
                         }
                     }
                     break;
                 }
-                actor.transform.position=target; travel-=distance; next++;blockedFor=0;
+                actor.transform.position=target; remainingTime=Mathf.Max(0,remainingTime-distance/pace); next++;blockedFor=0;
             }
             if(next>=path.Count)
             {
@@ -280,6 +283,7 @@ internal sealed partial class CohortJourney
         walker.path.Add(LiftDoor(index));
         if(stairs!=null && plan.level>1){
             walker.path.Add(CampusStairs.Near(stairs,false));
+            for(int step=0;step<CampusStairs.Steps;step++)walker.path.Add(CampusStairs.Step(stairs,false,step));
             walker.path.Add(CampusStairs.Far(stairs,false));
         }
     }
@@ -287,6 +291,7 @@ internal sealed partial class CohortJourney
     void WalkOut(Walker walker,int index)
     {
         if(stairs!=null && plan.level>1){
+            for(int step=CampusStairs.Steps-1;step>=0;step--)walker.path.Add(CampusStairs.Step(stairs,false,step));
             walker.path.Add(CampusStairs.Near(stairs,false));
             walker.path.Add(LiftDoor(index));
         }
@@ -485,7 +490,8 @@ internal sealed partial class CohortJourney
         float minute=CampusCommute.Minute;
         int tier=state.TransitToday;
         float entry=AcademicState.CampusEntryMinute(tier,GroupLabelIndex,person);
-        if(index>=attended && entry>AcademicState.TimetableStarts[0] && minute<entry+2f){
+        bool stillOutside=onFloor && CampusCommute.ArrivingOutside(w.actor.Profile);
+        if(index>=attended && (stillOutside || entry>AcademicState.TimetableStarts[0] && minute<entry+2f)){
             w.commuting=true;
             if(w.actor.gameObject.activeSelf)w.actor.gameObject.SetActive(false);
             return true;
