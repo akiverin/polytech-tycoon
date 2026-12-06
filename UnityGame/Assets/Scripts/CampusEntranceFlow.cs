@@ -19,7 +19,7 @@ internal static class CampusEntranceFlow
     {
         internal readonly bool Inbound;
         internal float Distance;
-        internal bool Started;
+        internal bool Started,Aligning,Aligned;
         internal int Tick;
         internal Passage(bool inbound){Inbound=inbound;Tick=tick;}
     }
@@ -75,11 +75,23 @@ internal static class CampusEntranceFlow
                 if((current-start).sqrMagnitude>.000004f){
                     // Cross to the inbound side on the forecourt, before meeting people at the bottom step.
                     var offset=current-start;
-                    bool crossBeforeSteps=current.y<.12f && Vector3.Dot(offset,CampusSite.EntryAcross)>.40f &&
-                        Vector3.Dot(offset,CampusSite.EntryOutward)<.78f;
-                    var target=crossBeforeSteps?start+CampusSite.EntryOutward*.94f:start;
-                    float pace=CampusCommute.EntranceSpeed(current,2.65f);
-                    var next=CampusPedestrians.Move(actor,current,target,pace*Mathf.Clamp(delta,0,.12f),Gap);
+                    if(!passage.Aligned && current.y<.12f && Vector3.Dot(offset,CampusSite.EntryAcross)>.40f &&
+                        Vector3.Dot(offset,CampusSite.EntryOutward)<.78f)passage.Aligning=true;
+                    var outer=start+CampusSite.EntryOutward*.94f;
+                    if(passage.Aligning && (current-outer).sqrMagnitude<.0081f){
+                        passage.Aligning=false;
+                        passage.Aligned=true;
+                    }
+                    var target=passage.Aligning?outer:start;
+                    float travel=CampusCommute.EntranceSpeed(current,2.65f)*Mathf.Clamp(delta,0,.12f);
+                    float gap=CampusPedestrians.OutdoorGap;
+                    var next=CampusPedestrians.Advance(actor,current,target,travel,gap,start);
+                    if((next-current).sqrMagnitude<travel*travel*.15f && !StairTarget(current)){
+                        var stepPoint=Vector3.MoveTowards(current,target,travel);
+                        var bearing=stepPoint-current;
+                        if(CampusPathTraffic.TryPass(current,stepPoint,new Vector2(bearing.x,bearing.z),false,actor.Profile,
+                            point=>CampusPedestrians.Clear(actor,current,point,gap),out var around))next=around;
+                    }
                     if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,next,Gap))return false;
                     CampusCommute.Step(actor,next,activity,camera,true);
                     return true;
