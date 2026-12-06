@@ -67,7 +67,8 @@ internal static class CampusPathTraffic
     internal static Vector3 Refuge(Vector3 feet,Vector3 original,int profile)
     {
         if(original.sqrMagnitude<.000001f || !RoadAt(feet,3.8f,out var road))return original;
-        float side=Mathf.Sign(Vector3.Dot(original,road.right));
+        float lane=Vector3.Dot(feet-road.center,road.right);
+        float side=Mathf.Abs(lane)>.18f?Mathf.Sign(lane):Mathf.Sign(Vector3.Dot(original,road.right));
         float gate=GateProximity(feet);
         float width=road.width+Mathf.Lerp(.59f,.92f,(WalkingSlot(profile)+2)*.25f);
         // Keep to the same side of traffic, narrowing the refuge between the checkpoint posts.

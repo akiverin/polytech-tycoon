@@ -73,11 +73,11 @@ internal sealed partial class CohortJourney
         for(int i=0;i<students.Length;i++){
             var w=students[i];
             bool returning=w.visible;
-            var from=returning?w.Position:LiftDoor(i);
+            var from=returning?w.Position:LiftLane(i,true);
             w.carrying=false;
             w.Route(from,i*.08f,i>=attended);
             if(i<attended)continue;
-            if(!returning)w.path.Add(LiftHall(i));
+            if(!returning)w.path.Add(LiftHall(i,true));
             else if(lunchSteps[i]!=LunchStep.Away){
                 w.path.Add(CafeteriaDoor(0));w.path.Add(CafeteriaDoor(.35f));
             }else if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
@@ -113,7 +113,7 @@ internal sealed partial class CohortJourney
         if(group>=0){
             w.path.Add(RestNearClass(i));w.finalPose=4;
         }else{
-            w.path.Add(new Vector3(0,Ground,0));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));
+            w.path.Add(new Vector3(0,Ground,0));w.path.Add(LiftHall(i,false));w.path.Add(LiftLane(i,false));
         }
         seatSlot[i]=-1;
     }
@@ -146,7 +146,7 @@ internal sealed partial class CohortJourney
                     w.actor.Activity=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
                     if(arrived && (lunchTimer[i]-=dt)<=0){
                         w.Route(w.Position,0,true,-1);FromLounge(w,loungeSlot[i]);
-                        w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));lunchSteps[i]=LunchStep.Out;
+                        w.path.Add(LiftHall(i,false));w.path.Add(LiftLane(i,false));lunchSteps[i]=LunchStep.Out;
                     }
                 }
                 continue;

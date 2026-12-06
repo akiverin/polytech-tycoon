@@ -91,7 +91,7 @@ internal sealed partial class CohortJourney
         for(int i=0;i<students.Length;i++){
             var w=students[i];w.Route(ArrivalDoor(i),(i+group%7)*.44f);w.actor.gameObject.SetActive(false);
             WalkOut(w,i);
-            if(room.x<0 || stem)w.path.Add(Corner(-.19f));
+            if(room.x<0 || stem)w.path.Add(GroundLobby?HallBend():Corner(-.19f));
             w.path.Add(HallAtDoor);
             w.clearByWaypoint=w.path.Count;
             // While a group exits one cabin, the next batch waits for it to clear

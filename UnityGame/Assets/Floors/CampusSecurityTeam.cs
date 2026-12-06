@@ -68,7 +68,7 @@ internal sealed class CampusSecurityTeam
             }else{
                 float side=Vector3.Dot(camera.transform.right,heading);
                 float forward=Vector3.Dot(camera.transform.forward,heading);
-                pose=Mathf.Abs(side)>Mathf.Abs(forward)?(side>=0?3:1):(forward>=0?2:0);
+                pose=heading.sqrMagnitude<.000001f?Standing:Mathf.Abs(side)>Mathf.Abs(forward)?(side>=0?3:1):(forward>=0?2:0);
                 if(state.HasSecurity(SecurityUpgrade.HandheldDetectors))pose+=WithDetector;
                 render.flipX=false;
             }

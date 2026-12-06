@@ -28,9 +28,10 @@ internal sealed class CampusFloorLife : MonoBehaviour
             int look=8+(i+plan.level)%8;
             var v=new Classmate{progress=(i+.55f)*length/total,index=i};
             v.actor=CampusSprites.Student(transform,look,Vector3.zero,1.02f);
+            v.actor.Building=plan.building;v.actor.Floor=plan.level;
             v.actor.Activity=library?"Идёт по библиотеке":i%2==0?"Идёт к лифту":"Осматривает этаж";
             walkers.Add(v);
-            v.actor.transform.position=Position(v.progress,out _);
+            v.actor.transform.position=Position(v.progress,out _,out _);
             if(!CampusPedestrians.Admit(v.actor,v.actor.transform.position,CampusPedestrians.IndoorGap))v.actor.gameObject.SetActive(false);
         }
     }
@@ -64,12 +65,13 @@ internal sealed class CampusFloorLife : MonoBehaviour
         loop[loop.Length-1]=loop[0];
         return loop;
     }
-    Vector3 Position(float at,out Vector3 direction)
+    Vector3 Position(float at,out Vector3 origin,out Vector3 end)
     {
         int k=1;while(k<distance.Length-1 && at>distance[k])k++;
         Vector2 dir=(path[k]-path[k-1]).normalized;
         Vector2 pos=path[k-1]+dir*(at-distance[k-1]);
-        direction=new Vector3(dir.x,0,dir.y);
+        origin=new Vector3(path[k-1].x,.16f,path[k-1].y);
+        end=new Vector3(path[k].x,.16f,path[k].y);
         return new Vector3(pos.x,.16f,pos.y);
     }
 
@@ -86,13 +88,14 @@ internal sealed class CampusFloorLife : MonoBehaviour
             var actor=w.actor;
             var current=actor.transform.position;
             float nextProgress=Mathf.Repeat(w.progress+step,length);
-            var wanted=Position(nextProgress,out _);
+            var wanted=Position(nextProgress,out var origin,out var end);
             if(!actor.gameObject.activeSelf){
                 if(!CampusPedestrians.Admit(actor,current,CampusPedestrians.IndoorGap))continue;
                 actor.gameObject.SetActive(true);
             }
             var next=CampusPedestrians.Move(actor,current,wanted,step,CampusPedestrians.IndoorGap);
             if((next-wanted).sqrMagnitude<.000004f)w.progress=nextProgress;
+            else if((next-current).sqrMagnitude<.000002f && CampusPedestrians.Sidestep(actor,current,origin,end,step,out var side))next=side;
             actor.transform.position=next;
             actor.TravelPose(next-current,CampusWorld.ActiveCamera);
         }

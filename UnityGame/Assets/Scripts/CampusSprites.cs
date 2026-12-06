@@ -112,6 +112,7 @@ public sealed class CampusActor : MonoBehaviour
     internal bool Selectable=true,IsEnrolled;
     internal bool OnFooting=true;
     internal bool IsSitting=>sitting;
+    internal Vector3 RoadFeet=>showingRoadOffset?transform.position:transform.position+roadOffset;
     internal string WaitingRoom;
     internal Sprite Portrait => Job==CampusJob.Medic?CampusServices.MedicPortrait:Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
         Job==CampusJob.Cook?CampusSprites.Frame(look,0,0):CampusSprites.Portrait(look);
@@ -238,7 +239,7 @@ public sealed class CampusActor : MonoBehaviour
         Vector3 target=CampusPathTraffic.Refuge(feet,FacultyParking.PedestrianOffset(feet),Profile>=0?Profile:Look);
         float pace=target==Vector3.zero?2.45f:6.4f;
         roadOffset=CampusPedestrians.Move(this,feet+roadOffset,feet+target,
-            Mathf.Min(.12f,Time.deltaTime)*pace,CampusPedestrians.OutdoorGap)-feet;
+            Mathf.Min(.12f,Time.deltaTime)*pace,CampusPedestrians.OutdoorGap,true)-feet;
         if(roadOffset.sqrMagnitude<.000001f)return;
         roadDisplayPosition=transform.position+roadOffset;
         transform.position=roadDisplayPosition;

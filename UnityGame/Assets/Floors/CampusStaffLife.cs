@@ -24,6 +24,7 @@ public sealed partial class CampusFloors
         public RoomProgress assignment;
         public CampusRoom classroom;
         public bool hasCanteen, initialized;
+        public int waypoint=-1;
         public readonly List<StaffStop> stops=new();
         public string teaching, preparing;
         public void Stop(float minute,StaffPoint p,string activity)=>stops.Add(new StaffStop(minute,p,activity));
@@ -129,7 +130,7 @@ public sealed partial class CampusFloors
 
     void BuildFacultyDay(FacultyWalk walk,int id,RoomProgress assignment,bool canDine)
     {
-        walk.stops.Clear();walk.assignment=assignment;walk.hasCanteen=canDine;walk.initialized=true;
+        walk.stops.Clear();walk.waypoint=-1;walk.assignment=assignment;walk.hasCanteen=canDine;walk.initialized=true;
         FloorPlan floor=null;CampusRoom room=null;
         foreach(var f in catalog.floors){
             if(assignment==null)break;
@@ -274,12 +275,23 @@ public sealed partial class CampusFloors
                 direction=walk.classroom.Rotation*Vector3.right*(phase<46?1:-1);
         }
         float gap=current.building==0?CampusPedestrians.OutdoorGap:CampusPedestrians.IndoorGap;
+        if(!visible || !walkingHere || walk.waypoint<0 || walk.waypoint>left || !stops[walk.waypoint].point.SameFloor(current))
+            walk.waypoint=left;
         if(visible && walkingHere){
+            // Finish traversing the scheduled corner even if someone held up this walk.
+            while(walk.waypoint<left && (prior-stops[walk.waypoint+1].point.feet).sqrMagnitude<.0064f)
+                walk.waypoint++;
+            var segmentStart=a.point.feet;var segmentEnd=b.point.feet;
+            if(walk.waypoint<left && stops[walk.waypoint+1].point.SameFloor(current)){
+                segmentStart=stops[walk.waypoint].point.feet;
+                segmentEnd=stops[walk.waypoint+1].point.feet;
+                desired=segmentEnd;direction=segmentEnd-segmentStart;
+            }
             float pace=current.building==0?CampusCommute.EntranceSpeed(prior):Mathf.Abs(direction.y)>.07f?1.12f:2.9f;
             float step=pace*Mathf.Min(.12f,Time.deltaTime);
             Vector3 next=CampusPedestrians.Move(actor,prior,desired,step,gap);
             if((next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f){
-                if(current.building!=0 && CampusPedestrians.Sidestep(actor,prior,a.point.feet,b.point.feet,step,out var side))next=side;
+                if(current.building!=0 && CampusPedestrians.Sidestep(actor,prior,segmentStart,segmentEnd,step,out var side))next=side;
                 else if(current.building==0){
                     var to=Vector3.MoveTowards(prior,desired,step);
                     Vector2 bearing=new(to.x-prior.x,to.z-prior.z);
@@ -293,7 +305,7 @@ public sealed partial class CampusFloors
         if(actor.gameObject.activeSelf!=visible)actor.gameObject.SetActive(visible);
         if(!visible)return;
         float x=Vector3.Dot(world.Cam.transform.right,direction),z=Vector3.Dot(world.Cam.transform.forward,direction);
-        int row=direction.sqrMagnitude<.0004f?4:Mathf.Abs(x)>Mathf.Abs(z)?x>0?3:1:z>0?2:0;
+        int row=direction.sqrMagnitude<.000001f?4:Mathf.Abs(x)>Mathf.Abs(z)?x>0?3:1:z>0?2:0;
         actor.SetPose(row,(int)(Time.time*(row==4?1.5f:7f))+actor.EmployeeId);
     }
 
