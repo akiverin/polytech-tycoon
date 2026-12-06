@@ -9,52 +9,47 @@ internal static class CampusLakeside
     internal static readonly Vector3 TerraceJoin=new(-.72f,SurfaceY,-5.30f);
     static Vector3 P(float x,float z)=>new(x,SurfaceY,z);
 
-    static readonly Vector3[] ShoreWest=Curve(P(-16.52f,-2.61f),P(-15.27f,-2.66f),P(-13f,-4.70f),
-        P(-9f,-5.25f),P(-4f,-5.33f),TerraceJoin);
-    static readonly Vector3[] ShoreEast=Curve(TerraceJoin,P(3.90f,-4.93f),P(8.30f,-4.43f),
-        P(13f,-3.85f),P(19.65f,-3.66f),P(31.5f,-2.78f),P(41.8f,-1.7f),P(48.4f,-.89f));
+    static readonly Vector3[] ShoreWest=Curve(P(-36.9f,-2.68f),P(-28.5f,-3.3f),P(-23.5f,-4.65f),
+        P(-16,-3.3f),P(-8,-5.00f),TerraceJoin);
+    static readonly Vector3[] ShoreEast=Curve(TerraceJoin,P(3.90f,-4.93f),P(8,-4.6f),
+        P(16,-3.95f),P(20.6f,-3.59f),P(31.5f,-2.78f),P(41.8f,-1.7f),P(48.4f,-.89f));
     internal static readonly Vector3[] Shore=Join(ShoreWest,ShoreEast);
 
-    static readonly Vector3[] CrosswalkBranch=Curve(new Vector3(-17.88f,.174f,-2.60f),ShoreWest[0]);
+    static readonly Vector3[] CrosswalkBranch=Curve(CampusTraffic.PathPoint(CampusTraffic.Crosswalk),ShoreWest[0]);
     internal static readonly Vector3[] WestGate=Join(CrosswalkBranch,ShoreWest);
 
     internal static readonly Vector3[] SouthGate=Curve(TerraceJoin,P(-.72f,-6.84f),P(-.72f,-7.26f));
     static readonly Vector3[] NearBank=Curve(SouthGate[^1],P(2.07f,-7.33f),P(5.75f,-7.01f));
-    static readonly Vector3[] Entry=Curve(TerraceJoin,P(-.72f,-4.6f),P(-.72f,-3.62f));
-
-    static readonly Vector3[] SharedEast=Curve(P(12.9f,-3.86f),P(13.68f,-2.55f),
-        P(13.85f,1.52f),P(13.68f,6.65f),P(13.75f,9.25f),P(13.92f,11.86f));
-    internal static readonly Vector3[] EastGate=Curve(SharedEast[^1],P(15.7f,11.86f),P(17.25f,11.86f));
-    static readonly Vector3[] UpperEast=Curve(SharedEast[^1],P(13.82f,17.1f),P(13.62f,21.88f),P(12.30f,22.07f),P(6.1f,22.40f));
-    internal static readonly Vector3[] NorthGate=Curve(UpperEast[^1],P(6.1f,23.5f),P(6.1f,24.40f));
+    static readonly Vector3[] Entry=Curve(CampusSite.Approach);
+    internal static readonly Vector3[] FromTerrace=Join(Part(ShoreEast,CampusSite.Approach[0]),Entry,CampusSite.EntrySteps);
+    static readonly Vector3[] SharedEast=Curve(P(23.8f,-4),P(29,6),P(34.5f,12),P(34.5f,28),P(36,39));
+    static readonly Vector3[] RearWalk=Curve(CampusSite.GardenWalk);
+    static readonly Vector3[] DockWalk=Curve(CampusSite.CheckpointWalk);
+    static readonly Vector3[] FrontWalk=Curve(CampusSite.FrontWalk);
+    static readonly Vector3[] ParkingWalk=Curve(CampusSite.ParkingWalk);
+    static readonly Vector3[] WestGarden=Curve(CampusSite.WestWalk);
+    static readonly Vector3[] FishFork=Curve(P(20.6f,-3.59f),P(22.46f,-4.31f),P(23.04f,-5.55f));
 
     const float ParkHalfWidth=1.04f, ParkMouthZ=-4.8f;
     const float ParkRadiusX=4.17f, ParkRadiusZ=3.87f;
     static Vector3 ParkMouth=>P(CampusProjects.Park.x,CampusProjects.Park.z+ParkMouthZ);
-    static readonly Vector3[] EastPark=Join(Curve(EastGate[^1],P(17.85f,14.4f),P(17.91f,21.30f)),
-        Bezier(P(17.91f,21.30f),P(17.95f,25.4f),ParkMouth-Vector3.forward*3.1f,ParkMouth));
-    static readonly Vector3[] Engineering=Curve(EastGate[^1],P(19.5f,11.87f),P(22.64f,12.42f),P(24.23f,13.43f));
-    static readonly Vector3[] FishFork=Curve(P(20.6f,-3.59f),P(22.46f,-4.31f),P(23.04f,-5.55f));
-    static readonly Vector3[] WestGarden=Curve(P(-13f,-4.70f),P(-13.65f,-1.65f),
-        P(-13.4f,5.25f),P(-12.2f,11.1f),P(-13.08f,16.75f),P(-13.55f,20.80f));
-    static readonly Vector3[] GardenBridge=Curve(P(-12.56f,9.47f),P(-9.8f,9.62f),P(-4.3f,9.72f),P(-.28f,9.63f),
-        P(6.08f,8.94f),P(10.03f,8.58f),P(13.75f,9.25f));
-    const float RearEntryZ=26.80f;
-    static readonly Vector3[] CourtLoop=Bezier(P(CampusStreet.SidewalkEdgeX(RearEntryZ),RearEntryZ),
-        P(-6.74f,26.02f),P(-.12f,24.4f),NorthGate[^1],denseStart:true);
-    static readonly Vector3[] EastFromTerrace=Join(Part(ShoreEast,P(12.9f,-3.86f)),SharedEast);
+    static readonly Vector3[] EastPark=Curve(SharedEast[^1],P(36,58),ParkMouth);
+    static readonly Vector3[] Engineering=Curve(P(34.5f,28),P(39,29),P(43,31),P(45,34.4f));
+    static readonly Vector3[] Court=Curve(P(34.5f,12),P(35,15.2f),P(36,16.3f));
+    const float RearEntryZ=63f;
+    static readonly Vector3[] CourtLoop=Curve(P(CampusStreet.SidewalkEdgeX(RearEntryZ),RearEntryZ),P(-31.5f,RearEntryZ));
+    static readonly Vector3[] EastFromTerrace=Join(Part(ShoreEast,SharedEast[0]),SharedEast);
 
-    internal static readonly Vector3[] ToPark=Join(EastFromTerrace,EastGate,EastPark);
-    internal static readonly Vector3[] ToCourt=Join(EastFromTerrace,UpperEast,NorthGate);
-    internal static readonly Vector3[] ToCircuit=Join(EastFromTerrace,EastGate,Engineering);
+    internal static readonly Vector3[] ToPark=Join(EastFromTerrace,EastPark);
+    internal static readonly Vector3[] ToCourt=Join(Part(EastFromTerrace,Court[0]),Court);
+    internal static readonly Vector3[] ToCircuit=Join(Part(EastFromTerrace,Engineering[0]),Engineering);
     internal static readonly Vector3[] ToFishing=Join(Part(ShoreEast,FishFork[0]),FishFork);
     internal static readonly Vector3[] ToMarina=Join(SouthGate,NearBank);
     internal static readonly Vector3[] CampusStroll=Join(
-        Part(Reverse(ShoreWest),WestGarden[0]),Part(WestGarden,GardenBridge[0]),GardenBridge,
-        Reverse(Part(SharedEast,GardenBridge[^1])),Reverse(Part(ShoreEast,SharedEast[0])));
+        Part(Reverse(ShoreWest),WestGarden[0]),WestGarden,RearWalk,Reverse(SharedEast),Reverse(Part(ShoreEast,SharedEast[0])));
 
-    static readonly Vector3[][] GroundPaths={Shore,CrosswalkBranch,Entry,SouthGate,NearBank,SharedEast,EastGate,
-        UpperEast,NorthGate,EastPark,Engineering,FishFork,WestGarden,GardenBridge,CourtLoop};
+    static readonly Vector3[][] GroundPaths={Shore,CrosswalkBranch,Entry,SouthGate,NearBank,SharedEast,RearWalk,
+        EastPark,Engineering,FishFork,WestGarden,CourtLoop,DockWalk,FrontWalk,ParkingWalk,Court};
     static Vector3 Cubic(Vector3 a,Vector3 b,Vector3 c,Vector3 d,float t)
     {
         float u=1-t;

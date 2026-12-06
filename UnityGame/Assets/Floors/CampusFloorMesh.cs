@@ -955,6 +955,36 @@ internal sealed partial class CampusFloorMesh
         Box(call,.845f,front+.096f,.049f,.052f,.015f,stripe);
     }
 
+    void Staircase(CampusRoom room,int floor)
+    {
+        const float h=CampusStairs.Level, front=CampusStairs.Start, run=CampusStairs.Tread;
+        const float rise=CampusStairs.Rise, lane=CampusStairs.Lane;
+        float back=front-CampusStairs.Steps*run;
+        Box(0,h-.053f,(front+room.depth*.5f)*.5f,room.width-.10f,.106f,room.depth*.5f-front,"C9B89B");
+        if(floor==1)Box(lane,h-.045f,(front+back)*.5f,1.30f,.09f,front-back,"BFB092");
+        if(floor==4)Box(-lane,h-.045f,(front+back)*.5f,1.30f,.09f,front-back,"BFB092");
+        for(int bank=0;bank<2;bank++){
+            bool up=bank==0;
+            if(up && floor==4 || !up && floor==1)continue;
+            float x=up?-lane:lane, slope=up?rise:-rise;
+            for(int step=0;step<CampusStairs.Steps;step++){
+                float top=h+(step+1)*slope,z=front-(step+.5f)*run;
+                Box(x,top-.10f,z,1.22f,.20f,run+.009f,"9F9C91");
+                Box(x,top-.027f,z+run*.40f,1.22f,.054f,.054f,"C6C1AE");
+                foreach(float side in new[]{-.589f,.589f}){
+                    Box(x+side*.88f,top+.001f,z,.158f,.028f,run,"8F5145");
+                    Box(x+side,top+.255f,z,.032f,.53f,.035f,"343C3B");
+                    Box(x+side,top+.54f,z,.064f,.053f,run+.015f,"A16B43");
+                }
+            }
+            Box(x,h+slope*CampusStairs.Steps-.09f,(back-room.depth*.5f)*.5f,1.24f,.18f,back+room.depth*.5f,"B4ADA0");
+        }
+        foreach(float x in new[]{-1.27f,1.27f}){
+            Box(x,.48f,front+.10f,.054f,.62f,.057f,"383B39");
+            Box(x,.79f,front+.10f,.088f,.063f,.086f,"A16B43");
+        }
+    }
+
     void ServiceImprovements(CampusRoom r,RoomProgress rec)
     {
         if(rec.equipment==0)return;
@@ -981,6 +1011,7 @@ internal sealed partial class CampusFloorMesh
     {
         float w=r.width,d=r.depth;
         if(r.kind=="lift"){ Elevator(r,floor); return; }
+        if(r.kind=="stairs"){ Staircase(r,floor); return; }
         var workshop=CampusStudios.For(r.Key);
         if(workshop!=null && rec!=null){Workshop(r,workshop.Craft,rec);return;}
         if(rec==null){
@@ -1073,14 +1104,14 @@ internal sealed partial class CampusFloorMesh
     void Walls(CampusRoom r,bool opened,int floor)
     {
         float w=r.width,d=r.depth;
-        float doorSide=r.kind=="lift"?1:DoorSide(r);
+        float doorSide=r.VerticalAccess?1:DoorSide(r);
         string plaster=opened?"E7D7B5":"C8C5B7";
         var studio=CampusStudios.For(r.Key);
         string accent=r.IsHall?"776169":studio!=null?WorkshopPaint[(int)studio.Craft]:r.kind=="class"?Accents[(int)Specialty(r,floor)]:r.kind=="canteen"?"688F70":r.kind=="wc"?"72A0A3":"8C8573";
         bool sideDoor=SideDoor(r);
         bool libraryDoor=r.bend!=0 && r.kind=="library";
         float span=sideDoor?d:w;
-        float gap=Mathf.Min(r.IsHall?1.39f:.91f,span*.49f),wing=(span-gap)*.5f;
+        float gap=Mathf.Min(r.kind=="stairs"?1.43f:r.IsHall?1.39f:.91f,span*.53f),wing=(span-gap)*.5f;
         if(sideDoor || doorSide<0 || libraryDoor) Box(0,.83f,d*.5f,w,1.36f,.082f,plaster);
         if(sideDoor || doorSide>0 || libraryDoor) Box(0,.235f,-d*.5f,w,.17f,.08f,plaster);
         for(int s=-1;s<=1;s+=2){
@@ -1228,17 +1259,19 @@ internal sealed partial class CampusFloorMesh
     public Mesh Build(FloorPlan plan,AcademicState state)
     {
         if(plan.building==1)BuildJoinedSlab(plan.slabs[0],plan.slabs[1]);
-        else BuildStemSlab(plan.slabs[0],plan.slabs[1]);
+        else BuildStemSlab(plan.slabs[0],plan.slabs[1],plan.level>1?CampusStairs.Room(plan):null);
         for(int i=0;i<plan.rooms.Length;i++){
             var r=plan.rooms[i];
             section=r;
             if(r.kind=="lobby"){Lobby(r);continue;}
             var rec=state.Get(r.Key);
-            bool opened=rec!=null || r.kind=="lift" || r.kind=="security" || r.kind=="clinic";
-            const string edge="AC997F";
-            Box(0,.082f,0,r.width,.091f,r.depth,edge);
-            if(r.bend!=0)BendBand(new BendExtension(r),.128f,edge);
-            Flooring(r,opened,rec==null?0:rec.interior,plan.level);
+            bool opened=rec!=null || r.VerticalAccess || r.kind=="security" || r.kind=="clinic";
+            if(r.kind!="stairs"){
+                const string edge="AC997F";
+                Box(0,.082f,0,r.width,.091f,r.depth,edge);
+                if(r.bend!=0)BendBand(new BendExtension(r),.128f,edge);
+                Flooring(r,opened,rec==null?0:rec.interior,plan.level);
+            }
             roomIndex=wallIndex=i+1;
             Walls(r,opened,plan.level);
             wallIndex=0;

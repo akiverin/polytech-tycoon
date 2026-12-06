@@ -70,7 +70,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     static float Variation(int seed)=> (Mix(seed)&1023u)/1023f;
 
     internal static Vector3 Road(float z,float lane,float height=.12f)
-        =>new Vector3(-23+Slope*z,height,z)+Right*lane;
+        =>new Vector3(-50+Slope*z,height,z)+Right*lane;
     static int Line(int cohort)=>((cohort%4)+4)%4;
     static int Direction(int line)=>line<2?1:-1;
     static bool IsTram(int line)=>(line&1)!=0;
@@ -110,7 +110,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     }
     internal static Vector3 CrossingPoint(bool morning,int cohort)=>Road(Crosswalk,Platform(Line(cohort)),.18f);
     internal static Vector3 PathPoint(float z)=>Road(z,5.48f,.18f);
-    internal static Vector3 WalkPoint(bool morning,int cohort)=>new Vector3(-15.3f,.17f,-2.68f);
+    internal static Vector3 WalkPoint(bool morning,int cohort)=>CampusSite.Waterfront[0];
     internal static bool TryRide(bool morning,int cohort,out Vector3 door,out float openProgress,int pickup=-1)
     {
         int line=Line(cohort);

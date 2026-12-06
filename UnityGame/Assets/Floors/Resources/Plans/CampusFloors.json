@@ -176,8 +176,7 @@
         {"id":"2-1-1120","code":"1120","name":"Аудитория 1120","kind":"class","x":2.355,"z":-12.64,"width":3.37,"depth":3.46,"yaw":0},
         {"id":"2-1-1121","code":"1121","name":"Аудитория 1121","kind":"class","x":2.355,"z":-16.16,"width":3.37,"depth":3.46,"yaw":0},
         {"id":"2-1-wc","code":"wc","name":"Санузел","kind":"wc","x":-2.42,"z":-2,"width":2.65,"depth":3,"yaw":0},
-        {"id":"2-1-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.55,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},
-        {"id":"2-1-lift-b","code":"lift","name":"Лифт Б","kind":"lift","x":3.01,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0}
+        {"id":"2-1-stairs","code":"stairs","name":"Лестница","kind":"stairs","x":2.28,"z":-2.05,"width":2.88,"depth":2.65,"yaw":0}
       ]
     },
     {
@@ -217,8 +216,7 @@
         {"id":"2-2-1231","code":"1231","name":"Аудитория 1231","kind":"class","x":2.35,"z":-15.375,"width":3.4,"depth":1.705,"yaw":0},
         {"id":"2-2-1232","code":"1232","name":"Аудитория 1232","kind":"class","x":2.35,"z":-17.125,"width":3.4,"depth":1.705,"yaw":0},
         {"id":"2-2-wc","code":"wc","name":"Санузел","kind":"wc","x":-2.42,"z":-2,"width":2.65,"depth":3,"yaw":0},
-        {"id":"2-2-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.55,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},
-        {"id":"2-2-lift-b","code":"lift","name":"Лифт Б","kind":"lift","x":3.01,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0}
+        {"id":"2-2-stairs","code":"stairs","name":"Лестница","kind":"stairs","x":2.28,"z":-2.05,"width":2.88,"depth":2.65,"yaw":0}
       ]
     },
     {
@@ -259,8 +257,7 @@
         {"id":"2-3-1331","code":"1331","name":"Аудитория 1331","kind":"class","x":2.35,"z":-15,"width":3.4,"depth":1.955,"yaw":0},
         {"id":"2-3-1332","code":"1332","name":"Аудитория 1332","kind":"class","x":2.35,"z":-17,"width":3.4,"depth":1.955,"yaw":0},
         {"id":"2-3-wc","code":"wc","name":"Санузел","kind":"wc","x":-2.42,"z":-2,"width":2.65,"depth":3,"yaw":0},
-        {"id":"2-3-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.55,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},
-        {"id":"2-3-lift-b","code":"lift","name":"Лифт Б","kind":"lift","x":3.01,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0}
+        {"id":"2-3-stairs","code":"stairs","name":"Лестница","kind":"stairs","x":2.28,"z":-2.05,"width":2.88,"depth":2.65,"yaw":0}
       ]
     },
     {
@@ -298,8 +295,7 @@
         {"id":"2-4-1426","code":"1426","name":"Аудитория 1426","kind":"class","x":2.35,"z":-14.5,"width":3.4,"depth":2.2883,"yaw":0},
         {"id":"2-4-1427","code":"1427","name":"Аудитория 1427","kind":"class","x":2.35,"z":-16.8333,"width":3.4,"depth":2.2883,"yaw":0},
         {"id":"2-4-wc","code":"wc","name":"Санузел","kind":"wc","x":-2.42,"z":-2,"width":2.65,"depth":3,"yaw":0},
-        {"id":"2-4-lift","code":"lift","name":"Лифт А","kind":"lift","x":1.55,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0},
-        {"id":"2-4-lift-b","code":"lift","name":"Лифт Б","kind":"lift","x":3.01,"z":-2.05,"width":1.42,"depth":2.65,"yaw":0}
+        {"id":"2-4-stairs","code":"stairs","name":"Лестница","kind":"stairs","x":2.28,"z":-2.05,"width":2.88,"depth":2.65,"yaw":0}
       ]
     }
   ]

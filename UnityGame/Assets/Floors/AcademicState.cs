@@ -16,6 +16,7 @@ using UnityEngine;
     public string id, shared, code, name, kind, hall, annex;
     public int bend;
     public string Key => string.IsNullOrEmpty(shared) ? id : shared;
+    public bool VerticalAccess => kind=="lift" || kind=="stairs";
     public bool Accessible => kind != "blank" && kind != "lobby";
     public bool IsHall => !string.IsNullOrEmpty(hall);
     public string Label => kind == "class" ? code : kind == "wc" ? "WC" : name;
@@ -287,7 +288,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     int OpenPrice(FloorPlan plan, CampusRoom room,int classroomCount)
     {
-        if (!Available(plan) || !room.Accessible || (room.kind=="lift" || room.kind=="security" || room.kind=="clinic") || Get(room.Key) != null) return -1;
+        if (!Available(plan) || !room.Accessible || (room.VerticalAccess || room.kind=="security" || room.kind=="clinic") || Get(room.Key) != null) return -1;
         var balance=CampusEconomy.Data;
         if (room.Key == FirstRoom) return balance.firstRoomPrice;
         if (!CampusPurchasesReady) return -1;

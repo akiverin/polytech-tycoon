@@ -16,19 +16,8 @@ internal static class CampusCycleParking
     internal static void Build(Transform parent,Shader shader)
     {
         var ink=new Material(shader);
-        BuildBay(parent,ink,new Vector3(-3.80f,.074f,-2.36f),true);
-        BuildBay(parent,ink,new Vector3(4.57f,.074f,-2.49f),false);
-
-        var connection=new CampusPropMesh();
-        connection.Box(0,-.013f,0,1.66f,.028f,1.58f,"9F9F8E");
-        for(int i=0;i<5;i++){
-            float z=-.62f+i*.31f;
-            connection.Box(0,.006f,z,1.62f,.010f,.294f,i%2==0?"BDAF91":"C8BA9A");
-            connection.Box((i%2==0?1:-1)*.34f,.013f,z,.026f,.004f,.289f,"AE9E82");
-            connection.Box(-.77f,.013f,z,.055f,.006f,.295f,"DDCBA4");
-            connection.Box(.77f,.013f,z,.055f,.006f,.295f,"DDCBA4");
-        }
-        connection.Build(parent,"Мощёный подход к главному входу",ink,new Vector3(-.72f,.079f,-4.41f));
+        BuildBay(parent,ink,CampusSite.Point(-35.34f,.23f,.148f),true);
+        BuildBay(parent,ink,CampusSite.Point(-35.34f,1.96f,.148f),false);
     }
 
     static void BuildBay(Transform parent,Material ink,Vector3 position,bool bicycle)

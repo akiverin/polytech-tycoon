@@ -5,6 +5,7 @@ using UnityEngine;
 internal static class CampusStreet
 {
     const float End=122f;
+    const float DriveStart=3.10f, DriveEnd=8.55f;
     internal const float SidewalkInner=4.76f, SidewalkOuter=7.08f, SidewalkY=.164f;
     internal const float RailTop=.138f, CrossingTop=.199f;
     static readonly Vector3 Axis=new Vector3(CampusTraffic.Slope,0,1).normalized;
@@ -41,14 +42,23 @@ internal static class CampusStreet
         foreach(int side in new[]{-1,1}){
             float a=side*SidewalkInner,b=side*SidewalkOuter;
             Surface(parent,ink,side>0?"Пешеходная дорожка вдоль пруда":"Парковый тротуар",
-                -End,End,Mathf.Min(a,b),Mathf.Max(a,b),SidewalkY,"surface14",4f);
+                -End,side>0?DriveStart:End,Mathf.Min(a,b),Mathf.Max(a,b),SidewalkY,"surface14",4f);
+            if(side>0)Surface(parent,ink,"Тротуар за въездом",DriveEnd,End,a,b,SidewalkY,"surface14",4f);
         }
         var markings=new CampusPropMesh();
         var stopModels=new CampusStopModels(ink);
         foreach(int side in new[]{-1,1}){
             // Low masonry retains the walkway on the water side without obscuring it.
-            markings.Box(side*7.05f,-.175f,0,.18f,.65f,End*2,"9A886D");
-            markings.Box(side*4.75f,.115f,0,.125f,.095f,End*2,"D2C2A4");
+            if(side<0){
+                markings.Box(-7.05f,-.175f,0,.18f,.65f,End*2,"9A886D");
+                markings.Box(-4.75f,.115f,0,.125f,.095f,End*2,"D2C2A4");
+            }else{
+                float start=DriveStart/Axis.z,end=DriveEnd/Axis.z;
+                markings.Box(7.05f,-.175f,(start-End)*.5f,.18f,.65f,End+start,"9A886D");
+                markings.Box(7.05f,-.175f,(end+End)*.5f,.18f,.65f,End-end,"9A886D");
+                markings.Box(4.75f,.115f,(start-End)*.5f,.125f,.095f,End+start,"D2C2A4");
+                markings.Box(4.75f,.115f,(end+End)*.5f,.125f,.095f,End-end,"D2C2A4");
+            }
             markings.Box(side*2.85f,.127f,0,.064f,.019f,End*2,"AEA48E");
             markings.Box(side*4.46f,.113f,0,.06f,.020f,End*2,"A9AEA4");
             float track=side*1.15f;

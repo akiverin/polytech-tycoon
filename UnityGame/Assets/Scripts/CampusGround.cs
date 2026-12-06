@@ -9,7 +9,7 @@ public static class CampusGround
     static Material Surface(Shader shader,Texture texture,bool transparent)
     {
         var m=new Material(shader);
-        if(texture!=null){m.mainTexture=texture;if(texture.height==284)m.SetFloat("_CampusFacade",1);}
+        if(texture!=null)m.mainTexture=texture;
         if(transparent){
             m.SetInt("_Src",(int)BlendMode.SrcAlpha);m.SetInt("_Dst",(int)BlendMode.OneMinusSrcAlpha);
             m.SetInt("_Write",0);m.renderQueue=2990;
@@ -27,7 +27,22 @@ public static class CampusGround
         var shader=Resources.Load<Shader>("Shaders/CampusSurface");
         var pond=Resources.Load<Shader>("Shaders/CampusPond");
         Shader.SetGlobalTexture("_CampusWindowCircuits",Resources.Load<Texture2D>("CampusModel/window-circuits"));
-        var data=Resources.Load<TextAsset>("CampusModel/grounds");
+        ReadLayers(parent,shader,pond,"grounds");
+        var campus=new GameObject("Кампус по фотографиям").transform;
+        campus.SetParent(parent,false);campus.localPosition=CampusSite.ModelOffset;
+        ReadLayers(campus,shader,pond,"campus-photo");
+        CampusLakeside.Build(parent,shader);
+        AddPark(parent,shader);
+        CampusSite.Build(parent,shader);
+        CampusBenches.Build(parent,shader);
+        CampusPromenade.BuildLamps(parent,shader);
+        CampusWayfinding.Build(parent,shader);
+    }
+
+    static void ReadLayers(Transform parent,Shader shader,Shader pond,string resource)
+    {
+        bool building=resource=="campus-photo";
+        var data=Resources.Load<TextAsset>("CampusModel/"+resource);
         using var source=new MemoryStream(data.bytes);
         using var unpack=new GZipStream(source,CompressionMode.Decompress);
         using var raw=new MemoryStream();unpack.CopyTo(raw);raw.Position=0;
@@ -43,31 +58,36 @@ public static class CampusGround
                 colors[i]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
             }
             var triangles=new int[indices];for(int i=0;i<indices;i++) triangles[i]=reader.ReadInt32();
-            triangles=CampusRoofs.RemoveExportedUnits(tex,pos,triangles);
-            CampusArchitecture.RaiseMainBuilding(tex,pos);
             var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
-            triangles=CampusTravelArt.RemoveBakedCycles(tex,pos,colors,triangles);
-            triangles=CampusLakeside.RemoveBakedPaths(tex,pos,triangles);
-            triangles=CampusPondScenery.RemoveExportedProps(tex,pos,triangles);
-            m.vertices=pos;m.uv=uv;m.colors32=colors;m.triangles=CampusBenches.RemoveBakedSeats(tex,pos,triangles);m.UploadMeshData(true);
-            var ink=Surface(tex is 12 or 16?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/surface"+tex):null,clear);
-            if(tex==10)ink.SetFloat("_CampusFacade",2);
-            if(tex is 0 or 1 or 3 or 4)ink.SetFloat("_CampusCircuitTile",tex<2?tex:tex-1);
-            AddMesh(parent,m.name,m,ink);
+            m.vertices=pos;m.uv=uv;m.colors32=colors;
+            if(!building){
+                triangles=CampusLakeside.RemoveBakedPaths(tex,pos,triangles);
+                triangles=CampusPondScenery.RemoveExportedProps(tex,pos,triangles);
+                triangles=CampusBenches.RemoveBakedSeats(tex,pos,triangles);
+            }
+            m.triangles=triangles;
+            m.UploadMeshData(true);
+            string texture=(building?"photo-":"surface")+tex;
+            var ink=Surface(!building && tex is 12 or 16?pond:shader,tex>=0?Resources.Load<Texture2D>("CampusModel/"+texture):null,clear);
+            if(building){
+                ink.SetFloat("_CampusStorey",3.6f);
+                if(tex>=20 && tex<=24){
+                    ink.SetFloat("_CampusFacade",1);
+                    ink.SetFloat("_CampusCircuitTile",tex<22?tex-20:tex-21);
+                }
+                if(tex==10)ink.SetFloat("_CampusFacade",2);
+                if(tex==32 || tex==35)ink.SetFloat("_CampusRoofSign",1);
+            }
+            AddMesh(parent,building?"Фасады и кровля "+tex:m.name,m,ink);
         }
-        CampusArchitecture.Build(parent,shader);
-        CampusPassage.Build(parent,shader);
-        CampusLakeside.Build(parent,shader);
-        AddPark(parent,shader);
-        CampusBenches.Build(parent,shader);
-        CampusPromenade.BuildLamps(parent,shader);
-        CampusWayfinding.Build(parent,shader);
     }
     [System.Serializable] class Plant {public float x,y,h;public int k;public bool flip;}
     [System.Serializable] class Grove {public Plant[] plants;}
     static void AddPark(Transform parent,Shader surface)
     {
-        var plants=JsonUtility.FromJson<Grove>(Resources.Load<TextAsset>("CampusModel/grove").text).plants;
+        var plants=new List<Plant>(JsonUtility.FromJson<Grove>(Resources.Load<TextAsset>("CampusModel/grove").text).plants);
+        foreach(var p in CampusSite.Woodland())
+            plants.Add(new Plant{x=p.x,y=p.z,h=p.height,k=p.kind,flip=p.flip});
         var canopy=Resources.Load<Shader>("Shaders/Canopy");
         var shadows=new List<Vector3>();var shadowColors=new List<Color32>();var shadowIndices=new List<int>();
         for(int kind=0;kind<11;kind++){
@@ -75,7 +95,7 @@ public static class CampusGround
             if(!texture)continue;
             var anchors=new List<Vector3>();var offsets=new List<Vector2>();var uvs=new List<Vector2>();var colors=new List<Color32>();var tris=new List<int>();
             foreach(var p in plants){
-                if(p.k!=kind || !CampusProjects.KeepTree(p.x,p.y,p.k))continue;
+                if(p.k!=kind || !CampusProjects.KeepTree(p.x,p.y,p.k) || !CampusSite.KeepTree(p.x,p.y))continue;
                 float floor=p.y< -42?-.40f:-.075f;
                 var foot=CampusFence.PlantFoot(p.x,floor,p.y,kind>=8);
                 if(!CampusLakeside.IsVegetationClear(foot,kind>=8?.27f:.39f))continue;

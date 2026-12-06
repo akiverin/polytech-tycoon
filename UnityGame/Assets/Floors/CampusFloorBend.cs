@@ -93,7 +93,7 @@ internal sealed partial class CampusFloorMesh
         Runner(.413f,.43f,.046f,"E5D2A9");
     }
 
-    void BuildStemSlab(FloorFootprint head,FloorFootprint stem)
+    void BuildStemSlab(FloorFootprint head,FloorFootprint stem,CampusRoom stairs)
     {
         float left=head.x-head.width*.5f,right=head.x+head.width*.5f;
         float leftStem=stem.x-stem.width*.5f,rightStem=stem.x+stem.width*.5f;
@@ -111,7 +111,14 @@ internal sealed partial class CampusFloorMesh
             Quad(a+trim,b+trim,b,a,Ink("BDA988")*tone[2],span,.087f);
         }
         Quad(rim[2],rim[3],rim[4],rim[1],Ink("DBC8A3"),stem.width,join-end);
-        Quad(rim[0],rim[5],rim[6],rim[7],Ink("DBC8A3"),head.width,head.depth);
+        void Top(float a,float b,float z0,float z1) =>
+            Quad(new Vector3(a,.03f,z0),new Vector3(b,.03f,z0),new Vector3(b,.03f,z1),new Vector3(a,.03f,z1),
+                Ink("DBC8A3"),b-a,z1-z0);
+        if(stairs==null){Top(left,right,join,front);return;}
+        float cutLeft=stairs.x+.03f,cutRight=stairs.x+stairs.width*.5f;
+        float back=stairs.z-stairs.depth*.5f,landing=stairs.z+CampusStairs.Start;
+        Top(left,cutLeft,join,front);Top(cutRight,right,join,front);
+        Top(cutLeft,cutRight,join,back);Top(cutLeft,cutRight,landing,front);
     }
 
     void BendBand(BendExtension bend,float y,string color,float inset=0)

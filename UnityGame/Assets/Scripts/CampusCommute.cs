@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 
 // All passengers use the same two platforms, doors and crossing as the street simulation.
@@ -5,8 +6,8 @@ internal sealed class CampusCommute : MonoBehaviour
 {
     const int EveningWalk=1182, MorningHandoff=525;
     const float BoardMinutes=2.05f, PlatformPace=1.35f, Stagger=.72f;
-    internal static readonly Vector3 Entrance=new Vector3(-.72f,.24f,.24f);
-    internal static readonly Vector3 Threshold=new Vector3(-.72f,.51f,1.93f);
+    internal static readonly Vector3 Entrance=CampusSite.EntryFoot;
+    internal static readonly Vector3 Threshold=CampusSite.EntryDoor;
     static CampusFootpath publicApproach;
     static readonly CampusFootpath[] leisurePaths=new CampusFootpath[5];
     static CampusCommute instance;
@@ -89,7 +90,7 @@ internal sealed class CampusCommute : MonoBehaviour
             if(rider.gameObject.activeSelf!=visible)rider.gameObject.SetActive(visible);
         }
         foreach(var faculty in state.staff){
-            if(faculty.faculty>=AcademicState.BaseFacultyCount)continue;
+            if(faculty.faculty>=AcademicState.BaseFacultyCount || FacultyParking.Drives(faculty.faculty))continue;
             int id=faculty.faculty, line=2+id%2, person=EmployeeQueue(CampusJob.Faculty,id/2);
             LogPassenger(16+id,line,person,EmployeeEntry(person),AvailableEveningRide(tier,line,person,EveningWalk),CampusRide.OnFoot,minute);
         }
@@ -101,8 +102,8 @@ internal sealed class CampusCommute : MonoBehaviour
 
     static Vector3 ArrivalLane(Vector3 position,int rider)
     {
-        float capacity=Mathf.InverseLerp(-6.3f,-3.3f,position.z)*
-            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.75f,2.4f,Mathf.Abs(position.x+.72f))));
+        float capacity=Mathf.InverseLerp(6.5f,11.8f,position.z)*
+            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.75f,2.4f,Mathf.Abs(position.x-Entrance.x))));
         int slot=(rider%AcademicState.GroupSize+2*(rider/AcademicState.GroupSize))%6;
         return position+Vector3.right*((slot-2.5f)*.34f*capacity);
     }
@@ -110,7 +111,7 @@ internal sealed class CampusCommute : MonoBehaviour
     static Vector2 Ground(Vector3 point)=>new(point.x,point.z);
     internal static float ForecourtGap=>CampusClock.Raining?.66f:.53f;
 
-    static bool SharedPath(Vector2 point)=>point.x>-17f && point.x<50f && point.y>-8.1f && point.y<-.6f;
+    static bool SharedPath(Vector2 point)=>point.x>-37f && point.x<50f && point.y>-8.1f && point.y<14f;
 
     internal bool CrowdAhead(CampusActor walker,Vector2 start,Vector2 end,float gap,bool joining,bool rolling=false)
     {
@@ -408,22 +409,13 @@ internal sealed class CampusCommute : MonoBehaviour
             CampusVenue.Park=>CampusLakeside.ToPark,
             _=>CampusLakeside.ToCircuit
         };
-        var route=new Vector3[destination.Length+3];
-        route[0]=Threshold;route[1]=Entrance;route[2]=new Vector3(-.72f,.151f,-3.57f);
-        destination.CopyTo(route,3);
+        var route=CampusLakeside.FromTerrace.Reverse().Concat(destination.Skip(1)).ToArray();
         return leisurePaths[index]=new CampusFootpath(route);
     }
 
     static Vector3 StopToEntrance(float progress,Vector3 start,float lane)
     {
-        if(publicApproach==null){
-            var road=CampusLakeside.WestGate;
-            var route=new Vector3[road.Length+3];
-            road.CopyTo(route,0);
-            route[^3]=new Vector3(-.72f,.151f,-3.57f);
-            route[^2]=Entrance;route[^1]=Threshold;
-            publicApproach=new CampusFootpath(route);
-        }
+        publicApproach??=new CampusFootpath(CampusLakeside.WestGate.Concat(CampusLakeside.FromTerrace.Skip(1)).ToArray());
         var walking=publicApproach.At(publicApproach.Length*progress,lane*Mathf.Sin(progress*Mathf.PI));
         return walking+(start-publicApproach.At(0))*(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(progress*8)));
     }

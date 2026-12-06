@@ -4,9 +4,9 @@ internal static class CampusFence
 {
     const string Iron="3E5356", Cap="6B8180", Stone="A58D76", Mortar="C5AA88";
     static readonly Vector3[] Outline={
-        new(-15.4f,0,-7.3f), new(-11.0f,0,-7.3f), new(-6.0f,0,-6.83f),
-        new(12.85f,0,-6.83f), new(15.7f,0,-2.3f), new(15.7f,0,22.95f),
-        new(12.3f,0,23.50f), new(-10.7f,0,23.50f),new(-13.2f,0,13.3f)
+        new(-33.3f,0,3.38f),new(-29,0,-.25f),new(-6,0,-.59f),
+        new(15.7f,0,1.65f),new(31.5f,0,7.5f),new(32.2f,0,52.6f),
+        new(23.9f,0,68.2f),new(-29.5f,0,68.2f),new(-33.3f,0,9.55f)
     };
 
     static readonly System.Collections.Generic.List<Vector2>[] GateGaps=BuildGateGaps();
@@ -14,6 +14,8 @@ internal static class CampusFence
     static System.Collections.Generic.List<Vector2>[] BuildGateGaps(){
         var gaps=new System.Collections.Generic.List<Vector2>[Outline.Length];
         for(int i=0;i<Outline.Length;i++)gaps[i]=CampusLakeside.Openings(Outline[i],Outline[(i+1)%Outline.Length]);
+        gaps[^1].Clear();
+        gaps[^1].Add(new Vector2(0,Vector3.Distance(Outline[^1],Outline[0])));
         return gaps;
     }
 

@@ -11,8 +11,7 @@ Shader "Campus/Daylight on paving" {
 
    struct V { float4 position:SV_POSITION; float2 ground:TEXCOORD0; };
    float4 _Cast;
-   float _MainRoof;
-   V vert(float4 vertex:POSITION) {
+      V vert(float4 vertex:POSITION) {
        V o; o.position=UnityObjectToClipPos(vertex); o.ground=vertex.xz; return o;
    }
 
@@ -36,11 +35,11 @@ Shader "Campus/Daylight on paving" {
        clip(p.y-shore);
        float coverage=0;
        if (_Cast.z>.001) {
-           coverage=building(p,float2(-6.575,2.825),float2(5.925,2.5),4.65/11.85,_MainRoof);
-           coverage=max(coverage,building(p,float2(5.325,4.75),float2(5.975,2.5),-.8/11.95,_MainRoof));
-           coverage=max(coverage,building(p,float2(-.65,20),float2(10.5,2.1),0,4.7));
-           coverage=max(coverage,building(p,float2(-.65,14.57),float2(2,3.38),0,4.7));
-           coverage=max(coverage,building(p-_Cast.xy*2.15,float2(-.65,9.21),float2(1.05,2.1),0,1.4));
+           coverage=building(p,float2(-15.47,20.65),float2(13.94,5.88),4.65/11.85,29.7);
+           coverage=max(coverage,building(p,float2(12.53,25.17),float2(14.06,5.88),-.8/11.95,29.7));
+           coverage=max(coverage,building(p,float2(-3.76,61.06),float2(24.71,4.94),0,16.3));
+           coverage=max(coverage,building(p,float2(-3.76,46.06),float2(4.71,10.06),0,16.3));
+           coverage=max(coverage,building(p,float2(-2.66,33.73),float2(2.40,2.28),0,10.35));
        }
        float shade=coverage*_Cast.z*(.32+_CampusAtmosphere.x*.18);
        // The LED heads project a broad oval over the waterfront paving.

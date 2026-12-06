@@ -15,12 +15,11 @@ public sealed class CampusDayShadows : MonoBehaviour
         Shader shader = Resources.Load<Shader>("Shaders/CampusGroundLight");
         if (!shader) return;
         material = new Material(shader);
-        material.SetFloat("_MainRoof",CampusArchitecture.MainRoof);
         patch = new Mesh { name = "Освещение площади" };
-        const float y = .09f;
+        const float y = .132f;
         patch.vertices = new[] {
-            new Vector3(-26, y, -9), new Vector3(24, y, -9),
-            new Vector3(24, y, 25), new Vector3(-26, y, 25)
+            new Vector3(-50, y, -9), new Vector3(46, y, -9),
+            new Vector3(46, y, 80), new Vector3(-50, y, 80)
         };
         patch.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         patch.UploadMeshData(true);
@@ -58,28 +57,30 @@ public sealed class CampusDayShadows : MonoBehaviour
         // The ribbon shaders and these beams use the same circuit atlas, including its bottom two bands.
         foreach(float x in new[]{-10.23f,-7.21f,-4.43f,3.55f,5.87f,8.35f,10.43f}){
             float slope=x<-.65f?4.65f/11.85f:-.80f/11.95f;
-            float z=2.65f+(x+.65f)*slope;
+            float z=CampusSite.ModelNorth+(2.65f+(x+.65f)*slope)*CampusSite.ModelScale;
+            float worldX=x*CampusSite.ModelScale;
             Vector3 outward=new Vector3(slope,0,-1).normalized;
             Vector3 across=new Vector3(1,0,slope).normalized;
-            var sill=new Vector3(x,.73f+CampusArchitecture.MainElevation,z)+outward*.072f;
-            var path=new Vector3(x,.139f,z);
+            var sill=new Vector3(worldX,2.4f,z)+outward*.072f;
+            var path=new Vector3(worldX,.139f,z);
             float length=3.12f+Mathf.Repeat(x*.77f,1.35f);
             Fan(path+outward*.29f,path+outward*length,across,.30f,.98f,0,x,7);
             Fan(sill,path+outward*(length-.3f),across,.25f,.76f,1,x,7);
-            var high=sill+Vector3.up*1.12f;
+            var high=sill+Vector3.up*3.6f;
             if(x< -7 || x>8)
                 Fan(high,path+outward*(length+1.5f),across,.25f,.69f,1,x,6);
         }
 
         // The entrance retains a low courtesy light after the final classroom circuits are off.
-        Fan(new Vector3(-.70f,.61f,.72f),new Vector3(-.70f,.14f,-2.7f),Vector3.right,1.14f,1.68f,2,0);
-        Fan(new Vector3(-.70f,.14f,-.5f),new Vector3(-.70f,.14f,-4.25f),Vector3.right,1.10f,1.84f,2,0);
+        Fan(CampusSite.Entry(0,3.23f,.65f),CampusSite.Entry(0,7.57f,.14f),Vector3.right,2.15f,2.68f,2,0);
         foreach(int bay in new[]{1,4,7,10,14}){
-            float x=CampusArchitecture.ParkBrickWindowX(bay);
+            float x=CampusArchitecture.ParkBrickWindowX(bay)*CampusSite.ModelScale;
             float circuit=CampusArchitecture.BrickCircuit(CampusArchitecture.ParkBrickFace,bay,CampusArchitecture.ParkBrickBays,0)/255f;
-            var sill=new Vector3(x,.59f,22.17f);
-            Fan(new Vector3(x,.137f,22.19f),new Vector3(x+.17f,.137f,25.9f),Vector3.right,.26f,.89f,4,circuit);
-            Fan(sill,new Vector3(x+.17f,.137f,25.55f),Vector3.right,.245f,.76f,5,circuit);
+            float z=CampusSite.ModelNorth+22.1f*CampusSite.ModelScale;
+            var sill=new Vector3(x,2.05f,z);
+            var ground=sill+new Vector3(.1f,-1.91f,4f);
+            Fan(sill,ground,Vector3.right,.50f,1.23f,5,circuit);
+            Fan(sill+new Vector3(0,-1.91f,.03f),ground,Vector3.right,.50f,1.35f,4,circuit);
         }
         beams=new Mesh{name="Пиксельный свет фасадов"};
         beams.SetVertices(vertices);beams.SetUVs(0,uv);beams.SetUVs(1,windowsAndFloor);beams.SetTriangles(faces,0);

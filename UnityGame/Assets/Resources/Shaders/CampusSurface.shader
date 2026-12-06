@@ -1,5 +1,5 @@
 Shader "Campus/Pixel Surface" {
- Properties { _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
+ Properties { _CampusRoofSign ("Roof sign",Float)=0 _CampusStorey ("Floor pitch",Float)=1.09 _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
  SubShader { Tags { "RenderType"="Opaque" }
    Pass { Cull Off ZWrite [_Write] Blend [_Src] [_Dst]
     CGPROGRAM
@@ -10,7 +10,7 @@ Shader "Campus/Pixel Surface" {
     #include "CampusLight.cginc"
     struct A {float4 pos:POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
     struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;float3 world:TEXCOORD1;};
-    sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile;
+    sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile, _CampusRoofSign, _CampusStorey;
     V vert(A v){
       V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;
       o.world=mul(unity_ObjectToWorld,v.pos).xyz;return o;
@@ -45,6 +45,7 @@ Shader "Campus/Pixel Surface" {
     #endif
     fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
       half3 shaded=CampusGrade(c.rgb,0);
+      if(_CampusRoofSign>.5) return fixed4(lerp(shaded,half3(1,1,1),smoothstep(.57,.84,_CampusNight)),c.a);
       if(_CampusFacade>3.5){
         float seed=i.color.a;
         half source=CampusCircuitPower(seed)*_CampusAtmosphere.y;
@@ -57,8 +58,8 @@ Shader "Campus/Pixel Surface" {
       }
       else if(_CampusFacade>1.5){
         float wall=step(.49,abs(frac(i.world.z*.25)-.5));
-        float room=floor(i.world.y/1.09);
-        float bay=i.world.x+wall*i.world.z*.43;
+        float room=floor(i.world.y/_CampusStorey);
+        float bay=(i.world.x+wall*i.world.z*.43)*(1.09/_CampusStorey);
         half source=CampusWindowPower(bay,room+1.0)*_CampusAtmosphere.y;
         half glass=saturate((c.b+c.g-c.r*1.77)*3.1+.08);
         half3 hot=lerp(half3(1,.70,.39),half3(.98,.89,.64),frac(floor(bay*.7)*.618+room*.173));

@@ -20,8 +20,9 @@ public sealed class CampusPixels : AssetPostprocessor
         // The ground mesh uses world-sized repeating tiles. Character and facade atlases clamp at their edges.
         string tile = Path.GetFileNameWithoutExtension(assetPath);
         if (assetPath.StartsWith("Assets/Resources/CampusModel/", StringComparison.Ordinal) &&
-            tile.StartsWith("surface", StringComparison.Ordinal) &&
-            int.TryParse(tile.Substring(7), out int index) && index >= 11 && index <= 16) {
+            (tile == "photo-27" || tile == "photo-28" ||
+                (tile.StartsWith("surface", StringComparison.Ordinal) &&
+                 int.TryParse(tile.Substring(7), out int index) && index >= 11 && index <= 16))) {
             importer.wrapModeU = TextureWrapMode.Repeat;
             importer.wrapModeV = TextureWrapMode.Repeat;
         }

@@ -3,8 +3,8 @@ using UnityEngine;
 
 internal sealed class CampusProjects : MonoBehaviour
 {
-    internal static readonly Vector3 Park=new Vector3(23,0,34);
-    internal static readonly Vector3 Circuit=new Vector3(33,0,16.5f);
+    internal static readonly Vector3 Park=new Vector3(33,0,66);
+    internal static readonly Vector3 Circuit=new Vector3(47,0,39f);
     static CampusProjects instance;
     internal static bool Blocked=>instance && (instance.open || instance.closed==Time.frameCount);
     static readonly CultureInfo Russian=CultureInfo.GetCultureInfo("ru-RU");

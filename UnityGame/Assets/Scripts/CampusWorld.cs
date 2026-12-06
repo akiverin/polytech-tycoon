@@ -10,6 +10,7 @@ public sealed class CampusWorld : MonoBehaviour
     CampusProjects projects;
     CampusCommute commute;
     Transform exterior,fence;
+    internal FacultyParking FacultyParking { get; private set; }
     Vector3 focus;
     float yaw,pitch;
     float lastAspect;
@@ -41,11 +42,11 @@ public sealed class CampusWorld : MonoBehaviour
         exterior.gameObject.AddComponent<CampusLife>();
         exterior.gameObject.AddComponent<CampusTraffic>();
         exterior.gameObject.AddComponent<CampusDayShadows>();
-        float rise=CampusArchitecture.MainElevation;
-        HitBuilding("1",new Vector3(-6.5f,4.7f+rise*.5f,2.7f),new Vector3(12.7f,9.55f+rise,4.8f),-21);
-        HitBuilding("1",new Vector3(5.3f,4.7f+rise*.5f,4.7f),new Vector3(11.9f,9.55f+rise,4.9f),4);
-        HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,20),new Vector3(21,4.7f,4.2f),0);
-        HitBuilding("2",new Vector3(CampusPassage.CenterX,2.1f,14.57f),new Vector3(4,4.7f,6.76f),0);
+        const float k=CampusSite.ModelScale;
+        HitBuilding("1",CampusSite.Point(-6.57f*k,CampusSite.ModelNorth+2.825f*k,14.4f),new Vector3(12.6f*k,29f,4.7f*k),-21);
+        HitBuilding("1",CampusSite.Point(5.33f*k,CampusSite.ModelNorth+4.75f*k,14.4f),new Vector3(11.9f*k,29f,4.9f*k),4);
+        HitBuilding("2",CampusSite.Point(-1.6f*k,CampusSite.ModelNorth+20f*k,7.65f),new Vector3(21f*k,15.3f,4.20f*k),0);
+        HitBuilding("2",CampusSite.Point(-1.6f*k,CampusSite.ModelNorth+13.65f*k,7.65f),new Vector3(4*k,15.3f,8.6f*k),0);
         foreach(var part in exterior.GetComponentsInChildren<Transform>())part.gameObject.layer=8;
         floors=gameObject.AddComponent<CampusFloors>();
         floors.Initialize(saved);
@@ -54,6 +55,8 @@ public sealed class CampusWorld : MonoBehaviour
         gameObject.AddComponent<CampusTransitPanel>().Init(this,floors.GameState);
         projects=exterior.gameObject.AddComponent<CampusProjects>();projects.Init(this,floors.GameState);
         commute=exterior.gameObject.AddComponent<CampusCommute>();commute.Init(this,floors.GameState);
+        FacultyParking=exterior.gameObject.AddComponent<FacultyParking>();
+        FacultyParking.Init(floors.GameState);
         marina=gameObject.AddComponent<CampusMarina>();marina.Init(exterior,floors,this);
         ShowExterior(true);
         session.Initialize(this,floors,clock,options);
@@ -78,16 +81,16 @@ public sealed class CampusWorld : MonoBehaviour
         Cam.backgroundColor=visible?new Color32(179,188,153,255):new Color32(224,215,193,255);
         if(visible)Home();
     }
-    void Home()=>Frame(new Vector3(-1,1.8f,4.2f),Mathf.Max(17.5f,22f/Cam.aspect),25,42);
+    void Home()=>Frame(new Vector3(-3,6.6f,23),Mathf.Max(39f,43f/Cam.aspect),-25,42);
     internal void ShowTitleView()
     {
         bool wide=CampusSession.WideMenu;
-        float angle=23+Mathf.Sin(Time.time*.14f)*.65f;
-        const float elevation=26;
+        float angle=-25+Mathf.Sin(Time.time*.14f)*.65f;
+        const float elevation=42;
         var rotation=Quaternion.Euler(elevation,angle,0);
-        float size=Mathf.Max(22,(wide?39f:21f)/Cam.aspect);
-        var center=new Vector3(-2,2,5);
-        if(wide)center-=rotation*Vector3.right*(size*Cam.aspect*.42f);
+        float size=Mathf.Max(49,(wide?79f:47f)/Cam.aspect);
+        var center=new Vector3(-4,8,24);
+        if(wide)center-=rotation*Vector3.right*(size*Cam.aspect*.30f);
         else center-=rotation*Vector3.up*(size*.13f);
         focus=center;yaw=angle;pitch=elevation;
         Cam.orthographicSize=size;lastAspect=Cam.aspect;
@@ -113,7 +116,7 @@ public sealed class CampusWorld : MonoBehaviour
         var u=Flat(rotation*Vector3.right)*Cam.aspect;
         var v=Flat(rotation*Vector3.up);
         float sx=Mathf.Abs(u.x)+Mathf.Abs(v.x),sz=Mathf.Abs(u.z)+Mathf.Abs(v.z);
-        const float west=-48,east=55,south=-54,north=59;
+        const float west=-92,east=91,south=-76,north=116;
         Cam.orthographicSize=Mathf.Min(Cam.orthographicSize,(east-west)*.5f/sx,(north-south)*.5f/sz);
         var ground=Flat(focus);
         float rx=sx*Cam.orthographicSize,rz=sz*Cam.orthographicSize;
@@ -203,8 +206,8 @@ public sealed class CampusWorld : MonoBehaviour
         var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
         DrawCampusHeader(w,false);
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
-            Pin(new Vector3(-.6f,CampusArchitecture.MainRoof+.25f,4),"I  ·  Корпус",1,88,s);
-            Pin(new Vector3(CampusPassage.CenterX,5.1f,20),"II  ·  Корпус",2,92,s);
+            Pin(new Vector3(1,30.05f,20),"I  ·  Корпус",1,88,s);
+            Pin(new Vector3(-7,16.6f,63),"II  ·  Корпус",2,92,s);
         }
         DrawCampusDock(w,h,false);
         GUI.matrix=previousMatrix;

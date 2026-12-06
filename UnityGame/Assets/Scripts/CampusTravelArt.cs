@@ -1,3 +1,4 @@
+using System.Linq;
 using UnityEngine;
 using System.Collections.Generic;
 
@@ -9,14 +10,12 @@ internal static class CampusTravelArt
     const int RiderWidth=72,RiderHeight=66,BicycleFrames=4,ScooterFrames=2;
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
     static readonly Sprite[,,,] Riders=new Sprite[2,3,BicycleFrames,CampusSprites.LookCount];
-    static readonly Vector3 ForecourtJoin=new(-.72f,.101f,-3.57f);
-    internal static readonly Vector3 PromenadeJoin=new(-.72f,.101f,-5.30f);
+    static readonly Vector3 ForecourtJoin=CampusSite.Approach[0];
+    internal static readonly Vector3 PromenadeJoin=CampusLakeside.TerraceJoin;
     static readonly Vector3[] RackApproaches={
-        ForecourtJoin,new(-3.80f,.101f,-3.53f),new(4.57f,.101f,-3.53f)
+        ForecourtJoin,CampusSite.Point(-35.42f,-.7f,.15f),CampusSite.Point(-35.42f,1.17f,.15f)
     };
-    static readonly Vector3[] WalkIn={
-        ForecourtJoin,new(-.72f,.106f,-.41f),new(-.72f,.24f,.24f),new(-.72f,.51f,1.93f)
-    };
+    static readonly Vector3[] WalkIn=CampusSite.Approach.Concat(CampusSite.EntrySteps).ToArray();
     static readonly Way[] Approaches=BuildApproaches();
     static readonly Way[] Dismount=BuildDismounts();
 
@@ -86,9 +85,13 @@ internal static class CampusTravelArt
                     CampusTraffic.PathPoint(side==0?-96f:102f),
                     CampusTraffic.PathPoint(CampusTraffic.Crosswalk)
                 };
-                path.AddRange(CampusLakeside.WestGate);
-                path.Add(ForecourtJoin);
-                if(mode>0)path.Add(RackApproaches[mode]);
+                if(mode==0){
+                    path.AddRange(CampusLakeside.WestGate.Skip(1));
+                    path.Add(ForecourtJoin);
+                }else{
+                    path.AddRange(CampusSite.CheckpointWalk.Take(2));
+                    path.Add(RackApproaches[mode]);
+                }
                 ways[side*3+mode]=new Way(path.ToArray());
             }
         }
@@ -100,10 +103,8 @@ internal static class CampusTravelArt
         var ways=new Way[RackApproaches.Length];
         ways[0]=new Way(WalkIn);
         for(int mode=1;mode<ways.Length;mode++){
-            var path=new Vector3[WalkIn.Length+1];
-            path[0]=RackApproaches[mode];
-            WalkIn.CopyTo(path,1);
-            ways[mode]=new Way(path);
+            ways[mode]=new Way(new[]{RackApproaches[mode],CampusSite.CheckpointWalk[1]}
+                .Concat(CampusSite.AdmissionWalk).ToArray());
         }
         return ways;
     }

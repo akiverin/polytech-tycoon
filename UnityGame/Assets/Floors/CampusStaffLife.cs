@@ -47,7 +47,7 @@ public sealed partial class CampusFloors
     readonly float[] staffWallHeights=new float[64];
     internal static int FacultyLook(int id)=>(6+id)%CampusSprites.LookCount;
     static Vector3 Feet(float x,float z)=>new Vector3(x,.17f,z);
-    static StaffPoint Exterior(float x,float z)=>new StaffPoint(0,0,new Vector3(x,.11f,z));
+    static StaffPoint Exterior(Vector3 position)=>new StaffPoint(0,0,position);
     static StaffPoint FloorPoint(FloorPlan floor,Vector3 p)=>new StaffPoint(floor.building,floor.level,p);
     static Vector3 TeachingPoint(CampusRoom room,float shift=0)
     {
@@ -56,17 +56,18 @@ public sealed partial class CampusFloors
             room.Local(-edge*.68f+shift,.17f,back-.40f);
     }
 
-    static StaffPoint Lift(FloorPlan floor,int id){
-        var cabin=System.Array.Find(floor.rooms,r=>r.id.EndsWith((id&1)==0?"-lift":"-lift2"));
-        if(cabin==null)cabin=System.Array.Find(floor.rooms,r=>r.kind=="lift");
-        return FloorPoint(floor,cabin!=null?cabin.Local(0,.17f,cabin.depth*.32f):Feet(1.3f,-.5f));
+    static StaffPoint Access(FloorPlan floor,int id){
+        var stairs=CampusStairs.Room(floor);
+        if(stairs!=null)return FloorPoint(floor,CampusStairs.Landing(stairs));
+        var lifts=System.Array.FindAll(floor.rooms,r=>r.kind=="lift");
+        return FloorPoint(floor,lifts[id%lifts.Length].Local(0,.17f,lifts[id%lifts.Length].depth*.32f));
     }
 
     // Follow the aisle past the front row, the room door, and the bend of the V-shaped hall.
-    static List<StaffPoint> ClassroomToLift(FloorPlan floor,CampusRoom room,int id)
+    static List<StaffPoint> ClassroomToAccess(FloorPlan floor,CampusRoom room,int id)
     {
         var route=new List<StaffPoint>();
-        var lift=Lift(floor,id);
+        var access=Access(floor,id);
         void Point(Vector3 p)=>route.Add(FloorPoint(floor,p));
         if(room!=null){
             float side=CampusFloorMesh.DoorSide(room);
@@ -88,8 +89,32 @@ public sealed partial class CampusFloors
                 Point(room.Local(0,.17f,side*(room.depth*.5f+.38f)));
             }
         }else Point(Feet(4.3f+(id%8)*.66f,-.10f));
-        Point(Feet(0,-.09f));Point(Feet(lift.feet.x,-.09f));route.Add(lift);
+        Point(Feet(0,-.09f));Point(Feet(access.feet.x,-.09f));route.Add(access);
         return route;
+    }
+
+    void ToTeachingBuilding(List<StaffPoint> route,FloorPlan from,FloorPlan front,int id)
+    {
+        if(from==front)return;
+        if(from.building==2){
+            while(from.level!=3){
+                bool up=from.level<3;
+                var leaving=CampusStairs.Room(from);
+                route.Add(FloorPoint(from,CampusStairs.Near(leaving,up)));
+                route.Add(FloorPoint(from,CampusStairs.Far(leaving,up)));
+                int next=from.level+(up?1:-1);
+                from=System.Array.Find(catalog.floors,p=>p.building==2 && p.level==next);
+                var arriving=CampusStairs.Room(from);
+                route.Add(FloorPoint(from,CampusStairs.Far(arriving,!up)));
+                route.Add(FloorPoint(from,CampusStairs.Near(arriving,!up)));
+                route.Add(FloorPoint(from,CampusStairs.Landing(arriving)));
+            }
+            route.Add(FloorPoint(from,Feet(CampusStairs.Room(from).x,-.09f)));
+            route.Add(FloorPoint(from,Feet(0,-.09f)));
+            route.Add(FloorPoint(from,Feet(0,-16.8f)));
+            route.Add(FloorPoint(front,Feet(0,-.09f)));
+        }
+        route.Add(Access(front,id));
     }
 
     void BuildFacultyDay(FacultyWalk walk,int id,RoomProgress assignment,bool canDine)
@@ -107,12 +132,17 @@ public sealed partial class CampusFloors
         string code=room?.code;
         walk.teaching="Ведёт пару в "+code;
         walk.preparing=room!=null?"Готовит материалы в "+code:"Работает в коридоре";
-        var corridor=ClassroomToLift(floor,room,id);
-        var desk=corridor[0];var promenade=new List<StaffPoint>(corridor);
-        promenade.Add(Exterior(-.72f,.24f));promenade.Add(Exterior(-.72f,-4.95f));
-        var tree=Exterior(-3.9f-(id%8)*.87f,-5.24f+(id%2)*.48f);
+        var corridor=ClassroomToAccess(floor,room,id);
+        var buildingExit=new List<StaffPoint>(corridor);
+        ToTeachingBuilding(buildingExit,floor,teachingFloor,id);
+        var desk=corridor[0];var promenade=new List<StaffPoint>(buildingExit);
+        for(int i=CampusSite.EntrySteps.Length-1;i>=0;i--)
+            promenade.Add(Exterior(CampusSite.EntrySteps[i]));
+        for(int i=CampusSite.Approach.Length-1;i>=0;i--)
+            promenade.Add(Exterior(CampusSite.Approach[i]));
+        var tree=Exterior(CampusSite.Point(8+(id%8)*.72f,-4.58f+(id%2)*.38f));
         promenade.Add(tree);
-        walk.Walk(525,537,corridor,true,"Идёт к аудитории");
+        walk.Walk(525,537,buildingExit,true,"Идёт к аудитории");
 
         var nearDoor=corridor.GetRange(0,Mathf.Min(corridor.Count,room==null?2:4));
         var lunch=new List<StaffPoint>();
@@ -122,7 +152,7 @@ public sealed partial class CampusFloors
                 lunch.AddRange(corridor.GetRange(0,corridor.Count-3));
             }else{
                 lunch.AddRange(corridor);
-                if(floor!=teachingFloor)lunch.Add(Lift(teachingFloor,id));
+                ToTeachingBuilding(lunch,floor,teachingFloor,id);
                 lunch.Add(FloorPoint(teachingFloor,Feet(0,-.13f)));
             }
             lunch.Add(FloorPoint(teachingFloor,kitchen.Local(kitchen.width*.5f+.15f,.17f,0)));
@@ -141,7 +171,7 @@ public sealed partial class CampusFloors
                 walk.Walk(end-18,end,promenade,true,"Возвращается в корпус");
             }else walk.Stop(start,desk,walk.preparing);
             if(i==starts.Length-1){
-                walk.Walk(end,1182,corridor,false,"Идёт к выходу");
+                walk.Walk(end,1182,buildingExit,false,"Идёт к выходу");
                 break;
             }
             int next=starts[i+1];
@@ -180,7 +210,10 @@ public sealed partial class CampusFloors
             bool usesKitchen=hasKitchen && id<AcademicState.BaseFacultyCount;
             if(!walk.initialized || owner!=walk.assignment || usesKitchen!=walk.hasCanteen)
                 BuildFacultyDay(walk,id,owner,usesKitchen);
-            if(CampusCommute.Staff(walk.actor,2+id%2,(id%8)/2,world.Cam,out bool aboard)){
+            if(world.FacultyParking.SampleFaculty(walk.actor,world.Cam,out bool parkedWalker)){
+                bool visible=parkedWalker && !IsInside;
+                if(walk.actor.gameObject.activeSelf!=visible)walk.actor.gameObject.SetActive(visible);
+            }else if(!FacultyParking.Drives(id) && CampusCommute.Staff(walk.actor,2+id%2,(id%8)/2,world.Cam,out bool aboard)){
                 bool visible=!aboard && !IsInside && (id<AcademicState.BaseFacultyCount || CampusStudentCards.Observed==walk.actor);
                 if(walk.actor.gameObject.activeSelf!=visible)walk.actor.gameObject.SetActive(visible);
             }else SampleFaculty(walk,minute);
@@ -206,7 +239,9 @@ public sealed partial class CampusFloors
         var direction=crossing?Vector3.zero:b.point.feet-a.point.feet;
         actor.transform.position=crossing?current.feet:Vector3.Lerp(a.point.feet,b.point.feet,t);
         actor.transform.localScale=Vector3.one*(current.building==0?1.54f:1.10f);
-        actor.Activity=crossing?"Едет в лифте":a.activity;
+        actor.Activity=crossing?(a.point.building==2 && b.point.building==2?"Идёт по лестнице":
+            a.point.building*b.point.building==2?"Идёт по переходу":a.point.building!=b.point.building?"Проходит через вход":"Едет на лифте"):a.activity;
+        if(!crossing && current.building==2 && Mathf.Abs(direction.y)>.15f)actor.Activity="Идёт по лестнице";
         if(walk.classroom!=null && a.activity==walk.preparing && State.IsRoomTeaching(walk.assignment.id)){
             actor.Activity=walk.teaching;
             // A short trip to the centre of the board and back during an otherwise stationary lecture.

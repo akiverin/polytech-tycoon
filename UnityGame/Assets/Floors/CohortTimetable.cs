@@ -90,7 +90,7 @@ internal sealed partial class CohortJourney
         if(alreadyInRoom)return;
         for(int i=0;i<students.Length;i++){
             var w=students[i];w.Route(ArrivalDoor(i),(i+group%7)*.44f);w.actor.gameObject.SetActive(false);
-            w.path.Add(ArrivalHall(i));
+            WalkOut(w,i);
             if(room.x<0 || stem)w.path.Add(Corner(-.19f));
             w.path.Add(HallAtDoor);
             w.clearByWaypoint=w.path.Count;
@@ -154,7 +154,7 @@ internal sealed partial class CohortJourney
                 places[i]=BreakPlace.Gallery;
                 ToGallery(w,i);
             }else if(useLounge){
-                places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));w.finalPose=-1;
+                places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));WalkDown(w,i);w.finalPose=-1;
             }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(room.IsHall?ReleaseOrder(i):i));}
             restRank++;
         }
@@ -178,8 +178,8 @@ internal sealed partial class CohortJourney
         for(int i=0;i<students.Length;i++){
             var w=students[i];int next=(i+4)%students.Length;ordered[next]=w;w.carrying=false;
             if(places[i]==BreakPlace.Outside){
-                w.Route(LiftDoor(i),.48f+i*.42f);w.actor.gameObject.SetActive(false);
-                w.path.Add(LiftHall(i));w.path.Add(Corner(-.17f));
+                w.Route(ArrivalDoor(i),.48f+i*.42f);w.actor.gameObject.SetActive(false);
+                WalkOut(w,i);w.path.Add(Corner(-.17f));
             }else if(places[i]==BreakPlace.Gallery){
                 FromGallery(w,i*.43f);
             }else{

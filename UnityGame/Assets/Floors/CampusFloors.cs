@@ -164,7 +164,7 @@ public sealed partial class CampusFloors : MonoBehaviour
     void Select(CampusRoom room)
     {
         loungeCard=false;
-        if(room.kind=="lift"){ menu=Flyout.Floors;return; }
+        if(room.VerticalAccess){ menu=Flyout.Floors;return; }
         chosen=room;menu=Flyout.None;RefreshRoomMarker();
         if(room.kind=="class"){FrameClassroomCard();return;}
         world.Frame(room.Position+Vector3.up*.42f,Mathf.Max(4f,(room.width*.5f+2.5f)/world.Cam.aspect),0,51);
@@ -308,6 +308,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
         float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
         if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || y<55 || y>Height-47 || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>Height-77 && Mathf.Abs(x-Width*.5f)<111)return true;
+        if(ShowPassage && PassageControl().Contains(new Vector2(x,y)))return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
         if(loungeCard)return LoungeCardRect().Contains(new Vector2(x,y));
         return chosen!=null && x<panelWidth+12 && y>panelTop && y<Height-47;
@@ -549,8 +550,14 @@ public sealed partial class CampusFloors : MonoBehaviour
 
     bool StepButton(Rect r,string value){if(!Button(r,value))return false;CampusSound.Play("tap");return true;}
 
+    Rect PassageControl()=>new Rect(Width-154,Height-79,143,28);
+    bool ShowPassage=>plan!=null && plan.level==3 && menu==Flyout.None && chosen==null && !loungeCard;
+
     void DrawNavigation()
     {
+        if(ShowPassage && Button(PassageControl(),plan.building==1?"Переход в корпус II":"Переход в корпус I")){
+            CampusSound.Play("tap");SetFloor(3-plan.building,3);return;
+        }
         float width=Mathf.Min(440,Width-12);
         var bar=new Rect((Width-width)/2,Height-47,width,43);
         Plate(bar,CampusPalette.Navy,8);
@@ -726,7 +733,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         }
         GUI.EndScrollView();
         if(pickLounge)SelectLounge();
-        else if(dest!=null){CampusSound.Play("elevator");SetFloor(dest.building,dest.level);}
+        else if(dest!=null){CampusSound.Play(dest.building==2?"tap":"elevator");SetFloor(dest.building,dest.level);}
         else if(room!=null){CampusSound.Play("tap");Select(room);}
     }
 }

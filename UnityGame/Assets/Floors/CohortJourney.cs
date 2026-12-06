@@ -82,6 +82,7 @@ internal sealed partial class CohortJourney
     readonly FloorPlan plan;
     CampusRoom room;
     readonly CampusRoom[] lifts;
+    readonly CampusRoom stairs;
     readonly AcademicState state;
     int doorSide;
     readonly bool stem;
@@ -124,6 +125,7 @@ internal sealed partial class CohortJourney
         places=new BreakPlace[groupSize];
         loungeSlot=new int[groupSize];
         lifts=System.Array.FindAll(plan.rooms,r=>r.kind=="lift");
+        stairs=CampusStairs.Room(plan);
         doorSide=CampusFloorMesh.DoorSide(room);
         stem=plan.building==2 && room.z < -4;
         root=new GameObject(GroupName+" · "+room.code).transform;
@@ -179,9 +181,7 @@ internal sealed partial class CohortJourney
             }else{
                 if(stem)rider.path.Add(new Vector3(-.31f,Ground,-.31f));
                 else if(room.x<0)rider.path.Add(new Vector3(0,Ground,-.35f));
-                int lift=(i/4%lifts.Length)*4;
-                rider.path.Add(LiftHall(lift)+Vector3.back*.22f);
-                rider.path.Add(LiftDoor(lift));
+                WalkDown(rider,i);
             }
         }
         StageRoomExits();
@@ -230,10 +230,9 @@ internal sealed partial class CohortJourney
             float lane=i%2==0?-.44f:.35f;
             var w=students[i]; w.actor.transform.localScale=Vector3.one*1.48f;
             int order=Mathf.Max(0,i-attended);
-            w.Route(new Vector3(-2.2f+lane,.13f,-3.3f-(order/2)*.62f),order*.19f,i>=attended,-1);
-            w.path.Add(new Vector3(-.72f+lane,.16f,-.1f));
-            w.path.Add(new Vector3(-.72f+lane,.48f,.94f));
-            w.path.Add(new Vector3(-.72f+lane,.54f,1.99f));
+            w.Route(CampusSite.Entry(lane,.62f*(order/2)+7.2f,.12f),order*.19f,i>=attended,-1);
+            w.path.Add(CampusSite.EntryFoot+Vector3.right*lane);
+            foreach(var step in CampusSite.EntrySteps)w.path.Add(step+Vector3.right*lane);
         }
     }
 
@@ -274,10 +273,29 @@ internal sealed partial class CohortJourney
         }
     }
 
-    Vector3 LiftDoor(int index)=>lifts[index/4%lifts.Length].Local(0,Ground,.31f);
+    Vector3 LiftDoor(int index)=>stairs!=null?CampusStairs.Landing(stairs):lifts[index/4%lifts.Length].Local(0,Ground,.31f);
+    void WalkDown(Walker walker,int index)
+    {
+        walker.path.Add(LiftHall(index)+Vector3.back*.22f);
+        walker.path.Add(LiftDoor(index));
+        if(stairs!=null && plan.level>1){
+            walker.path.Add(CampusStairs.Near(stairs,false));
+            walker.path.Add(CampusStairs.Far(stairs,false));
+        }
+    }
+
+    void WalkOut(Walker walker,int index)
+    {
+        if(stairs!=null && plan.level>1){
+            walker.path.Add(CampusStairs.Near(stairs,false));
+            walker.path.Add(LiftDoor(index));
+        }
+        walker.path.Add(ArrivalHall(index));
+    }
     Vector3 LiftHall(int index)=>new Vector3(LiftDoor(index).x,Ground,0);
     static readonly Vector3 LobbyEntrance=new(2.02f,Ground,3.98f);
-    Vector3 ArrivalDoor(int index)=>plan.building==1 && plan.level==1?LobbyEntrance:LiftDoor(index);
+    Vector3 ArrivalDoor(int index)=>stairs!=null && plan.level>1?CampusStairs.Far(stairs,false):
+        plan.building==1 && plan.level==1?LobbyEntrance:LiftDoor(index);
     Vector3 ArrivalHall(int index)=>plan.building==1 && plan.level==1?new Vector3(2.02f,Ground,0):LiftHall(index);
     Vector3 AtDoor(float x,float distance,float y=Ground)
     {
@@ -337,13 +355,13 @@ internal sealed partial class CohortJourney
         {
             var w=students[i];w.actor.transform.localScale=Vector3.one*1.08f;
             int order=Mathf.Max(0,i-attended);
-            int nearBank=room.x<lifts[0].x || stem?0:1;
+            int nearBank=stairs!=null || room.x<lifts[0].x || stem?0:1;
             float mergeWait=order/4==nearBank || students.Length-attended<=4 ? 0 : .58f;
-            w.Route(LiftDoor(order),(order%4)*.41f+mergeWait,i>=attended && !w.commuting);
+            w.Route(ArrivalDoor(order),stairs!=null?order*.35f:(order%4)*.41f+mergeWait,i>=attended && !w.commuting);
             if(i<attended)continue;
             // Hide each sprite behind the lift threshold until their turn to step out.
             w.actor.gameObject.SetActive(i>=attended && order%4==0 && !w.commuting);
-            w.path.Add(LiftHall(order));
+            WalkOut(w,order);
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
             if(i-attended<SeatCount)w.path.Add(HallAtDoor);
             ToDestination(w,i);
@@ -389,7 +407,7 @@ internal sealed partial class CohortJourney
             if(stem)w.path.Add(room.Local(0,Ground,0));
             w.path.Add(AtDoor(0,-.13f));w.path.Add(HallAtDoor);w.clearByWaypoint=w.path.Count;
             if(room.x<0||stem)w.path.Add(new Vector3(0,Ground,0));
-            w.path.Add(LiftHall(i));w.path.Add(LiftDoor(i));
+            WalkDown(w,i);
         }
         StageRoomExits();
         attended=nextAttended;
@@ -479,7 +497,7 @@ internal sealed partial class CohortJourney
         w.actor.transform.localScale=Vector3.one*1.08f;
         w.Route(ArrivalDoor(index),0);
         w.actor.gameObject.SetActive(false);
-        w.path.Add(ArrivalHall(index));
+        WalkOut(w,index);
         if(room.x<0 || stem)w.path.Add(new Vector3(0,Ground,0));
         w.path.Add(HallAtDoor);
         ToDestination(w,index);
@@ -522,7 +540,7 @@ internal sealed partial class CohortJourney
         if(!done)return false;
         switch(phase)
         {
-            case Phase.Entrance:Board();break;
+            case Phase.Entrance:if(stairs!=null)WalkFromLift();else Board();break;
             case Phase.Boarding:Change(Phase.Ascent);CampusSound.Play("elevator");break;
             case Phase.Leaving:WalkFromLift();break;
             case Phase.ToClass:Settle();return true;
