@@ -16,8 +16,8 @@ internal static class CampusTravelArt
         ForecourtJoin,CampusSite.Point(-39.35f,-6.68f,CampusSite.WalkY),CampusSite.Point(-39.35f,-4.82f,CampusSite.WalkY)
     };
 
-    static readonly Way[] Approaches=BuildApproaches();
-    static readonly Way[] Dismount=BuildDismounts();
+    static readonly CampusFootpath[] Approaches=BuildApproaches();
+    static readonly CampusFootpath[] Dismount=BuildDismounts();
 
     internal static CampusRide RideFor(int look,int seed)
     {
@@ -45,83 +45,59 @@ internal static class CampusTravelArt
         return Riders[kind,direction,frame,look]=sprite;
     }
 
-    sealed class Way
+    static CampusFootpath[] BuildApproaches()
     {
-        readonly Vector3[] points;
-        readonly float[] distances;
-        internal float Length=>distances[^1];
-
-        internal Way(Vector3[] points)
-        {
-            this.points=points;
-            distances=new float[points.Length];
-            for(int i=1;i<points.Length;i++)distances[i]=distances[i-1]+Vector3.Distance(points[i-1],points[i]);
-        }
-
-        internal Vector3 At(float progress,float lane)
-        {
-            float distance=Mathf.Clamp01(progress)*distances[^1];
-            for(int i=1;i<points.Length;i++){
-                if(distance>distances[i])continue;
-                float t=Mathf.InverseLerp(distances[i-1],distances[i],distance);
-                var location=Vector3.Lerp(points[i-1],points[i],t);
-                if(Mathf.Approximately(lane,0))return location;
-                var before=Normal(points[i]-points[i-1]);
-                var after=i+1<points.Length?Normal(points[i+1]-points[i]):Vector3.zero;
-                var ahead=i>1?Normal(points[i-1]-points[i-2]):before;
-                return location+Vector3.Lerp((ahead+before)*.5f,(before+after)*.5f,t)*lane;
-            }
-            return points[^1];
-        }
-
-        static Vector3 Normal(Vector3 tangent)=>new Vector3(tangent.z,0,-tangent.x).normalized;
-    }
-
-    static Way[] BuildApproaches()
-    {
-        var ways=new Way[6];
+        var ways=new CampusFootpath[6];
         for(int side=0;side<2;side++){
+            var sidewalk=CampusTraffic.PathPoint(CampusSite.DriveZ+(side==0?-1.35f:1.35f));
+            var ramp=CampusTraffic.PathPoint(CampusSite.DriveZ)+CampusSite.RoadRight*1.10f;
+            ramp.y=CampusSite.DriveHeight(ramp);
+            var approach=CampusSite.Curve(CampusTraffic.PathPoint(side==0?-96f:102f),sidewalk,ramp,ForecourtJoin);
             for(int mode=0;mode<RackApproaches.Length;mode++){
-                var path=new List<Vector3>{
-                    CampusTraffic.PathPoint(side==0?-96f:102f),
-                    CampusTraffic.PathPoint(CampusTraffic.Crosswalk)
-                };
-                if(mode==0){
-                    path.AddRange(CampusSite.Follow(CampusLakeside.WestGate,CampusLakeside.WestGate[0],ForecourtJoin).Skip(1));
-                    path.Add(ForecourtJoin);
-                }else{
-                    path.AddRange(CampusSite.CheckpointWalk.Take(2));
+                var path=new List<Vector3>(approach);
+                if(mode!=0){
+                    path.Add(CampusSite.CheckpointWalk[1]);
                     path.Add(RackApproaches[mode]);
                 }
-                ways[side*3+mode]=new Way(path.ToArray());
+                ways[side*3+mode]=new CampusFootpath(path.ToArray());
             }
         }
         return ways;
     }
 
-    static Way[] BuildDismounts()
+    static CampusFootpath[] BuildDismounts()
     {
-        var ways=new Way[RackApproaches.Length];
-        var admission=CampusSite.AdmissionWalk.Take(CampusSite.AdmissionWalk.Length-CampusSite.EntrySteps.Length);
-        ways[0]=new Way(admission.ToArray());
-        for(int mode=1;mode<ways.Length;mode++){
-            ways[mode]=new Way(new[]{RackApproaches[mode],CampusSite.CheckpointWalk[1]}.Concat(admission).ToArray());
+        var ways=new CampusFootpath[RackApproaches.Length*2];
+        for(int branch=0;branch<2;branch++){
+            var admission=branch==0?CampusSite.AdmissionWalk.Take(CampusSite.AdmissionWalk.Length-CampusSite.EntrySteps.Length):
+                CampusSite.Follow(CampusSite.WaterfrontDrive,ForecourtJoin,CampusSite.EastJunction)
+                    .Concat(CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.EastJunction,CampusSite.ForecourtTurn).Skip(1))
+                    .Concat(CampusSite.EntranceDrive.Skip(1));
+            int start=branch*RackApproaches.Length;
+            ways[start]=new CampusFootpath(admission.ToArray());
+            for(int mode=1;mode<RackApproaches.Length;mode++)
+                ways[start+mode]=new CampusFootpath(new[]{RackApproaches[mode],CampusSite.CheckpointWalk[1]}.Concat(admission).ToArray());
         }
         return ways;
     }
 
+    static CampusFootpath CampusWalk(CampusRide mode,bool alongShore)=>Dismount[(alongShore?RackApproaches.Length:0)+(int)mode];
     internal static float ApproachMetres(int line,CampusRide mode)=>Approaches[(line<2?0:3)+(int)mode].Length;
-    internal static float DismountMetres(CampusRide mode)=>Dismount[(int)mode].Length;
+    internal static float DismountMetres(CampusRide mode,bool alongShore)=>CampusWalk(mode,alongShore).Length;
 
     internal static Vector3 CycleCommute(float progress,int line,CampusRide mode,int person,bool morning)
     {
+        var path=Approaches[(line<2?0:3)+(int)mode];
         float lane=mode==CampusRide.OnFoot?CampusPathTraffic.WalkerLane(morning,person):
             (morning?1:-1)*CampusPathTraffic.RollingLane;
-        return Approaches[(line<2?0:3)+(int)mode].At(progress,lane*Mathf.SmoothStep(0,1,(1-progress)*12));
+        return path.At(path.Length*progress,lane*Mathf.Sin(progress*Mathf.PI));
     }
 
-    internal static Vector3 WalkFromParking(float progress,CampusRide mode,int person,bool morning)
-        =>Dismount[(int)mode].At(progress,CampusPathTraffic.WalkerLane(morning,person)*Mathf.Sin(progress*Mathf.PI));
+    internal static Vector3 WalkFromParking(float progress,CampusRide mode,int person,bool morning,bool alongShore)
+    {
+        var path=CampusWalk(mode,alongShore);
+        return path.At(path.Length*progress,CampusPathTraffic.WalkerLane(morning,person)*Mathf.Sin(progress*Mathf.PI));
+    }
 
     // The original bikes occupy this narrow grass verge in two baked materials.
     // Filter by all three coordinates and by the component's height and paint.
