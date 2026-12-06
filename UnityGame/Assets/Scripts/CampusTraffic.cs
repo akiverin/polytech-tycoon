@@ -4,7 +4,7 @@ using UnityEngine;
 // The two traffic lanes flank a double-track tramway. Positive z runs toward the park.
 internal sealed class CampusTraffic : MonoBehaviour
 {
-    internal const float Slope=.16f, Crosswalk=-1.85f, DwellMinutes=17f;
+    internal const float Slope=.16f, Crosswalk=-20f, DwellMinutes=17f;
     internal const float VehicleGround=.126f;
     // Each direction has a three-hour headway; no two lines share a stop window.
     const int ServiceCycle=180;
@@ -12,7 +12,8 @@ internal sealed class CampusTraffic : MonoBehaviour
     const float ExitAt=83f, ApproachMinutes=37f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
     const float TramCrossing=4.2f, RoadCrossing=4.9f, BusLength=4.15f;
-    const float TrafficStep=.20f, Brake=3.4f, Gap=.88f;
+    internal const float TrafficStep=.20f;
+    const float Brake=3.4f, Gap=.88f;
     const int CarsPerLane=15;
     static readonly Vector3 Axis=new Vector3(Slope,0,1).normalized;
     static readonly Vector3 Right=new Vector3(Axis.z,0,-Axis.x);
@@ -29,6 +30,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     readonly Transform[] stops=new Transform[4];
     CampusStreet.Signals signals;
     AcademicState state;
+    FacultyParking parking;
     int visibleRouteStage=-1, visibleStopStage=-1, trafficDay=-1;
     float trafficTime,lastTrafficMinute;
 
@@ -42,6 +44,8 @@ internal sealed class CampusTraffic : MonoBehaviour
         internal Transform hull;
         internal MeshFilter silhouette,lights;
         internal float distance,previous,speed,cruise,halfLength;
+        internal int faculty=-1;
+        internal bool turningIn;
     }
 
     sealed class MotorTraffic
@@ -173,7 +177,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     static float Sample(int line,float phase,float minute,out float open)
     {
         float stop=CampusStops[line],direction=Direction(line);
-        if(line==0)return NorthboundBus(phase,minute,out open);
+        if(direction>0)return ArriveAcrossCrossing(line,phase,minute,out open);
         open=0;
         if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
 
@@ -181,7 +185,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         bool tram=IsTram(line);
         float half=tram?2.95f:BusLength*.5f;
         float lineHold=Crosswalk-direction*(2.18f+half*Axis.z);
-        float atLine=start+DwellMinutes+1.6f;
+        float atLine=start+DwellMinutes+Mathf.Max(1.6f,Mathf.Abs(stop-lineHold)/4.3f);
         float crossing=tram?TramCrossing:RoadCrossing;
         // The entire queued group clears the zebra before amber starts.
         float release=VehicleRelease(atLine,crossing+.55f);
@@ -204,24 +208,26 @@ internal sealed class CampusTraffic : MonoBehaviour
         return Approach(Mathf.Lerp(entry,stop,brake),stop,(arriving-brake)/(1-brake),false,true);
     }
 
-    // This platform is beyond the zebra. Cross on arrival and continue north after the stop.
+    // The northbound platforms are beyond the zebra. Cross on arrival, then dwell at the platform.
     const float NorthboundEntry=112f;
-    static float NorthboundBus(float phase,float minute,out float open)
+    static float ArriveAcrossCrossing(int line,float phase,float minute,out float open)
     {
-        float stop=CampusStops[0];
+        float stop=CampusStops[line];
         open=0;
         if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
         if(phase<ExitAt)return Approach(stop,Portal,(phase-DwellMinutes)/(ExitAt-DwellMinutes),true,false);
         if(phase<NorthboundEntry)return Portal;
 
         float nextArrival=minute-phase+ServiceCycle;
-        float hold=Crosswalk-2.36f-BusLength*.5f*Axis.z;
+        float halfLength=(IsTram(line)?2.95f:BusLength*.5f)*Axis.z;
+        float hold=Crosswalk-2.36f-halfLength;
         float reachLine=nextArrival-41;
-        float release=LastVehicleRelease(nextArrival-3.4f,3.8f);
+        const float crossing=4.5f;
+        float release=LastVehicleRelease(nextArrival-crossing,crossing+.4f);
         if(minute<reachLine)
             return Approach(-Portal,hold,(phase-NorthboundEntry)/(ServiceCycle-41-NorthboundEntry),false,true);
         if(minute<release)return hold;
-        return Approach(hold,stop,(minute-release)/3.4f,true,true);
+        return Approach(hold,stop,(minute-release)/crossing,true,true);
     }
 
     void Awake()=>instance=this;
@@ -229,6 +235,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     void Start()
     {
         state=FindAnyObjectByType<CampusFloors>()?.GameState;
+        parking=GetComponent<FacultyParking>();
         var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
         signals=CampusStreet.Build(transform,ink,CampusStops,stops);
         CacheCarAppearances(ink);
@@ -326,10 +333,49 @@ internal sealed class CampusTraffic : MonoBehaviour
         return Mathf.Lerp(peak?5.8f:9f,peak?13.5f:22f,Variation(seed+311));
     }
 
+    bool BusClearAtJunction(float minute,bool busRuns)
+    {
+        if(!busRuns)return true;
+        const float window=4.5f;
+        // Buses keep their published stop times. Give the junction to a bus already approaching it.
+        for(float t=minute;t<=minute+window;t+=.45f){
+            float bus=Sample(0,Mathf.Repeat(t-Arrival[0],ServiceCycle),t,out _);
+            if(bus>FacultyParking.TurnIn-5 && bus<FacultyParking.JoinStreet+4)return false;
+        }
+        return true;
+    }
+
+    bool MergeGap(float minute,bool busRuns)
+    {
+        if(!BusClearAtJunction(minute,busRuns))return false;
+        foreach(var car in motor[0].active){
+            if(car.distance+car.halfLength>FacultyParking.TurnIn-3.1f &&
+                car.distance-car.halfLength<FacultyParking.JoinStreet+5.25f)return false;
+        }
+        return true;
+    }
+
+    StreetCar FacultyCar(int index,float position,bool arrival)=>new(){
+        hull=parking.StreetHull(index),faculty=index,turningIn=arrival,
+        distance=position,previous=position,cruise=5.95f,speed=arrival?5.95f:4.7f,
+        halfLength=parking.StreetHalfLength(index)
+    };
+
+    void JoinNorthbound(int index)
+    {
+        var lane=motor[0].active;
+        var car=FacultyCar(index,FacultyParking.JoinStreet,false);
+        int insert=0;
+        while(insert<lane.Count && lane[insert].distance>car.distance)insert++;
+        lane.Insert(insert,car);
+        parking.StreetPosition(index,car.distance);
+    }
+
     void AdvanceMotorLane(int line,float at,bool busRuns)
     {
         var lane=motor[line/2];
         int direction=Direction(line);
+        bool north=direction>0;
         float signal=SignalPhase(at);
         float phase=Mathf.Repeat(at-Arrival[line],ServiceCycle);
         float busProgress=busRuns?direction*Sample(line,phase,at,out _):Portal;
@@ -337,15 +383,19 @@ internal sealed class CampusTraffic : MonoBehaviour
         float leadPosition=Portal+20;
         float leadHalf=0;
 
-        foreach(var car in lane.active){
+        for(int i=0;i<lane.active.Count;i++){
+            var car=lane.active[i];
+            if(car.faculty>=0 && !parking.KeepsStreetCar(car.faculty)){
+                lane.active.RemoveAt(i--);
+                continue;
+            }
             car.previous=car.distance;
             float limit=leadPosition-leadHalf-car.halfLength-Gap;
             if(busRuns && busProgress>car.distance && busProgress<Portal)
                 limit=Mathf.Min(limit,busProgress-BusLength*.5f*Axis.z-car.halfLength-Gap);
-            if(direction>0){
-                float staff=FacultyParking.HighwayVehicle(at,car.distance);
-                limit=Mathf.Min(limit,staff-2.1f-car.halfLength-Gap);
-            }
+            if(north && parking && parking.JunctionOccupied && car.distance<=FacultyParking.TurnIn)
+                limit=Mathf.Min(limit,FacultyParking.TurnIn-car.halfLength-1.6f);
+            if(car.turningIn)limit=Mathf.Min(limit,FacultyParking.TurnIn);
 
             float limitBeforeZebra=zebra-2.45f-car.halfLength;
             bool clearExit=limit>=zebra+2.42f+car.halfLength;
@@ -356,23 +406,43 @@ internal sealed class CampusTraffic : MonoBehaviour
             float target=Mathf.Min(car.cruise,Mathf.Sqrt(2*Brake*room));
             car.speed=Mathf.MoveTowards(car.speed,target,(target<car.speed?Brake:2.2f)*TrafficStep);
             car.distance+=Mathf.Min(room,car.speed*TrafficStep);
+            if(car.faculty>=0){
+                parking.StreetPosition(car.faculty,car.distance);
+                if(car.turningIn && car.distance>=FacultyParking.TurnIn-.001f &&
+                    BusClearAtJunction(at,busRuns) && parking.TurnIntoCampus(car.faculty)){
+                    lane.active.RemoveAt(i--);
+                    continue;
+                }
+            }
             leadPosition=car.distance;
             leadHalf=car.halfLength;
         }
 
         if(lane.active.Count>0 && lane.active[0].previous>=Portal){
             var cleared=lane.active[0];
-            cleared.hull.gameObject.SetActive(false);
             lane.active.RemoveAt(0);
-            lane.parked.Push(cleared);
+            if(cleared.faculty>=0)parking.ExitStreet(cleared.faculty);
+            else{
+                cleared.hull.gameObject.SetActive(false);
+                lane.parked.Push(cleared);
+            }
         }
 
-        if(at<lane.nextEntry || lane.parked.Count==0)return;
         if(lane.active.Count>0 && lane.active[^1].distance<-Portal+7)return;
         // Reserve the portal for the scheduled bus, then settle into the queue behind it.
         float busEntry=line==0?NorthboundEntry:ServiceCycle-ApproachMinutes;
         float toBus=Mathf.Repeat(busEntry-phase,ServiceCycle);
         if(busRuns && (busProgress<-Portal+10 || toBus<121 || lane.active.Count>=6))return;
+        if(north && parking){
+            int faculty=parking.NextDriver(at);
+            if(faculty>=0){
+                parking.StartOnStreet(faculty,-Portal);
+                lane.active.Add(FacultyCar(faculty,-Portal,true));
+                return;
+            }
+            if(busRuns && parking.NextDriver(at+13)>=0)return;
+        }
+        if(at<lane.nextEntry || lane.parked.Count==0)return;
         int seed=lane.seed+lane.serial++*2411;
         lane.nextEntry=at+NextMotorGap(lane,direction,seed,at);
         EnterMotorLane(lane,direction,seed,at);
@@ -384,11 +454,14 @@ internal sealed class CampusTraffic : MonoBehaviour
         if(day!=trafficDay || minute<lastTrafficMinute-.1f){
             trafficDay=day;
             trafficTime=390;
+            if(parking)parking.ResetTraffic();
             for(int i=0;i<motor.Length;i++){
                 var lane=motor[i];
                 foreach(var car in lane.active){
-                    car.hull.gameObject.SetActive(false);
-                    lane.parked.Push(car);
+                    if(car.faculty<0){
+                        car.hull.gameObject.SetActive(false);
+                        lane.parked.Push(car);
+                    }
                 }
                 lane.active.Clear();
                 lane.seed=1913+day*7147+i*1319;
@@ -400,12 +473,20 @@ internal sealed class CampusTraffic : MonoBehaviour
         lastTrafficMinute=minute;
         while(trafficTime<minute){
             trafficTime+=TrafficStep;
+            if(parking){
+                parking.BeginTrafficStep();
+                bool merge=parking.MergeRequested && MergeGap(trafficTime,Runs(routeStage,0));
+                int joined=parking.AdvanceCampus(trafficTime,merge);
+                if(joined>=0)JoinNorthbound(joined);
+            }
             for(int i=0;i<motor.Length;i++)AdvanceMotorLane(i*2,trafficTime,Runs(routeStage,i*2));
         }
         float blend=1-Mathf.Clamp01((trafficTime-minute)/TrafficStep);
+        if(parking)parking.PaintTraffic(blend);
         for(int i=0;i<motor.Length;i++){
             int direction=Direction(i*2);
             foreach(var car in motor[i].active){
+                if(car.faculty>=0)continue;
                 float z=direction*Mathf.Lerp(car.previous,car.distance,blend);
                 car.hull.localPosition=Road(z,direction*MotorLane,VehicleGround);
             }
