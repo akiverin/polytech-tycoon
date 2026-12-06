@@ -6,12 +6,15 @@ using UnityEngine;
 internal static class CampusEntranceFlow
 {
     internal const float Lane=.48f, Pace=.97f, Gap=.65f;
+    const float QueueRange=6.7f, FirstWaitingPlace=1.28f, QueueInterval=.79f;
     static readonly CampusFootpath stairs=new CampusFootpath(new[]{CampusSite.EntryFoot}
         .Concat(CampusSite.EntrySteps).Append(CampusSite.Entry(0,2.77f,.59f)).ToArray());
+    static readonly CampusFootpath forecourt=new CampusFootpath(CampusSite.Approach.Reverse().ToArray());
     internal static float Length=>stairs.Length;
     internal static float Minutes=>Length*CampusClock.MinutesPerSecond/Pace;
     static readonly Dictionary<CampusActor,Passage> passages=new();
     static readonly List<CampusActor> expired=new();
+    static readonly List<CampusActor> inlet=new(),newWaiters=new();
     static readonly HashSet<CampusActor> controlled=new();
     static int cleanedFrame=-1,tick;
 
@@ -19,12 +22,15 @@ internal static class CampusEntranceFlow
     {
         internal readonly bool Inbound;
         internal float Distance;
-        internal bool Started,Aligning,Aligned;
+        internal bool Started,Queued,Aligning,Aligned;
         internal int Tick;
         internal Passage(bool inbound){Inbound=inbound;Tick=tick;}
     }
 
-    internal static void Reset(){passages.Clear();expired.Clear();controlled.Clear();cleanedFrame=-1;tick=0;}
+    internal static void Reset()
+    {
+        passages.Clear();expired.Clear();inlet.Clear();newWaiters.Clear();controlled.Clear();cleanedFrame=-1;tick=0;
+    }
 
     static void ClearExpired()
     {
@@ -33,7 +39,45 @@ internal static class CampusEntranceFlow
         cleanedFrame=frame;tick++;expired.Clear();controlled.Clear();
         foreach(var pair in passages)
             if(!pair.Key || tick-pair.Value.Tick>2)expired.Add(pair.Key);
-        foreach(var actor in expired)passages.Remove(actor);
+        foreach(var actor in expired)Leave(actor);
+
+        // Reserve the inlet before anyone enters the last metre. Keep the reservation until they step onto it.
+        var start=Point(true,0);
+        newWaiters.Clear();
+        foreach(var pair in passages)
+            if(pair.Value.Inbound && !pair.Value.Queued && !pair.Value.Started &&
+                CampusSite.GroundDistanceSquared(pair.Key.transform.position,start)<QueueRange*QueueRange)
+                newWaiters.Add(pair.Key);
+        newWaiters.Sort((a,b)=>CampusSite.GroundDistanceSquared(a.transform.position,start)
+            .CompareTo(CampusSite.GroundDistanceSquared(b.transform.position,start)));
+        foreach(var actor in newWaiters){
+            passages[actor].Queued=true;
+            inlet.Add(actor);
+        }
+    }
+
+    static Vector3 ForecourtPlace(float metres,Vector3 start)
+    {
+        var along=forecourt.At(metres,Lane);
+        var straight=forecourt.At(metres)+(start-CampusSite.EntryFoot);
+        return Vector3.Lerp(straight,along,Mathf.SmoothStep(0,1,Mathf.InverseLerp(.36f,1.35f,metres)));
+    }
+
+    static Vector3 ApproachTarget(Passage passage,Vector3 current,Vector3 start,int rank)
+    {
+        if(rank>0)return ForecourtPlace(FirstWaitingPlace+(rank-1)*QueueInterval,start);
+        if(rank<0)return ForecourtPlace(Mathf.Max(QueueRange-1.6f,forecourt.Nearest(current)-.94f),start);
+
+        // The leader crosses to the inbound side on the forecourt, out of the descending lane.
+        var offset=current-start;
+        if(!passage.Aligned && Vector3.Dot(offset,CampusSite.EntryAcross)>.40f &&
+            Vector3.Dot(offset,CampusSite.EntryOutward)<.78f)passage.Aligning=true;
+        var outer=start+CampusSite.EntryOutward*.94f;
+        if(passage.Aligning && (current-outer).sqrMagnitude<.0081f){
+            passage.Aligning=false;
+            passage.Aligned=true;
+        }
+        return passage.Aligning?outer:start;
     }
 
     internal static bool Active(CampusActor actor,bool inbound)
@@ -72,24 +116,16 @@ internal static class CampusEntranceFlow
             actor.OnFooting=true;
             if(inbound){
                 var current=actor.transform.position;
-                if((current-start).sqrMagnitude>.000004f){
-                    // Cross to the inbound side on the forecourt, before meeting people at the bottom step.
-                    var offset=current-start;
-                    if(!passage.Aligned && current.y<.12f && Vector3.Dot(offset,CampusSite.EntryAcross)>.40f &&
-                        Vector3.Dot(offset,CampusSite.EntryOutward)<.78f)passage.Aligning=true;
-                    var outer=start+CampusSite.EntryOutward*.94f;
-                    if(passage.Aligning && (current-outer).sqrMagnitude<.0081f){
-                        passage.Aligning=false;
-                        passage.Aligned=true;
-                    }
-                    var target=passage.Aligning?outer:start;
+                int rank=inlet.IndexOf(actor);
+                if(rank!=0 || (current-start).sqrMagnitude>.000004f){
+                    var target=ApproachTarget(passage,current,start,rank);
+                    bool atInlet=rank==0 && CampusSite.GroundDistanceSquared(current,start)<1.32f*1.32f;
                     float travel=CampusCommute.EntranceSpeed(current,2.65f)*Mathf.Clamp(delta,0,.12f);
-                    float gap=CampusPedestrians.OutdoorGap;
-                    var next=StairTarget(current) || (current-target).sqrMagnitude<.25f*.25f
-                        ?CampusPedestrians.Move(actor,current,target,travel,gap)
-                        :CampusPedestrians.Advance(actor,current,target,travel,gap,start);
+                    float gap=atInlet?.39f:CampusPedestrians.OutdoorGap;
+                    var next=CampusPedestrians.Advance(actor,current,target,travel,gap,start,!atInlet && !StairTarget(current));
                     if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,next,Gap))return false;
-                    CampusCommute.Step(actor,next,activity,camera,true);
+                    CampusCommute.Step(actor,next,rank==0?activity:"Ждёт перед ступенями",camera,
+                        (next-current).sqrMagnitude>.000001f);
                     return true;
                 }
             }
@@ -100,6 +136,7 @@ internal static class CampusEntranceFlow
                     CampusPedestrians.Admit(actor,actor.transform.position,Gap));
             }
             passage.Started=true;
+            if(inbound)inlet.Remove(actor);
             CampusPedestrians.Stop(actor);
             actor.transform.position=start;
         }
@@ -129,5 +166,9 @@ internal static class CampusEntranceFlow
         return true;
     }
 
-    internal static void Leave(CampusActor actor)=>passages.Remove(actor);
+    internal static void Leave(CampusActor actor)
+    {
+        passages.Remove(actor);
+        inlet.Remove(actor);
+    }
 }
