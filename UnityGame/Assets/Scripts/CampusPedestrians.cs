@@ -16,8 +16,8 @@ internal static class CampusPedestrians
     {
         internal int order, frame;
         internal CampusActor blocker, passing;
-        internal Vector3 anchor,heading,lookAhead;
-        internal float since,until,opacityUntil,cooldown,steerUntil,steerSide;
+        internal Vector3 anchor,heading,lookAhead,asideTarget;
+        internal float since,until,opacityUntil,cooldown,steerUntil,steerSide,asideUntil,asideRetry;
         internal bool stalled, reported;
     }
 
@@ -137,7 +137,7 @@ internal static class CampusPedestrians
     }
 
     internal static Vector3 Advance(CampusActor actor,Vector3 start,Vector3 target,float travel,float gap,
-        Vector3 lookAhead,bool recover=true)
+        Vector3 lookAhead,bool recover=true,bool eastMerge=false)
     {
         var motion=target-start;
         float distance=motion.magnitude,step=Mathf.Min(travel,distance);
@@ -153,6 +153,16 @@ internal static class CampusPedestrians
             passage.stalled=false;passage.reported=false;passage.blocker=null;
         }
         passage.frame=Time.frameCount;passage.heading=heading;passage.lookAhead=lookAhead;
+        bool canStepAside=eastMerge && Mathf.Abs(heading.y)<.2f && !actor.YieldingToVehicle && !IsPassing(actor) &&
+            CampusSite.GroundDistanceSquared(start,CampusSite.EastJunction)<3.3f*3.3f;
+        if(canStepAside && now<passage.asideUntil){
+            var move=passage.asideTarget-start;
+            if(move.sqrMagnitude<.0004f)return start;
+            float amount=Mathf.Min(move.magnitude,travel*1.28f);
+            float clearance=Clearance(actor,start,move.normalized,amount,gap);
+            if(clearance>=amount*.72f)return start+move.normalized*clearance;
+            passage.asideUntil=0;
+        }
         if(actor.gameObject.layer==8 && !actor.IsSitting && !actor.YieldingToVehicle && !IsPassing(actor) &&
             Anticipate(actor,start,target,lookAhead,step,travel,gap,out var steered))return steered;
         if(!blocker || allowed>=step*.45f)return start+heading*allowed;
@@ -166,6 +176,13 @@ internal static class CampusPedestrians
         }
         passage.blocker=blocker;
         float seconds=now-passage.since;
+        if(canStepAside && seconds>=.44f && now>=passage.asideRetry && now>=blocker.Passage.asideUntil &&
+            TryEastMergeStep(actor,start,heading,blocker,gap,out passage.asideTarget)){
+            // Commit to one side briefly so the other walker can clear the merge.
+            passage.asideUntil=now+.70f;
+            passage.asideRetry=now+1.65f;
+            return Move(actor,start,passage.asideTarget,travel*1.28f,gap);
+        }
         LongestStall=Mathf.Max(LongestStall,seconds);
         if(!passage.reported && seconds>=ReportAfter){
             passage.reported=true;
@@ -179,6 +196,22 @@ internal static class CampusPedestrians
         Passes++;
         RecoveryObserved?.Invoke(actor,blocker,seconds,true);
         return start+heading*Clearance(actor,start,heading,step,gap);
+    }
+
+    static bool TryEastMergeStep(CampusActor actor,Vector3 start,Vector3 heading,CampusActor blocker,float gap,out Vector3 target)
+    {
+        var side=Vector3.Cross(Vector3.up,heading).normalized;
+        if(Vector3.Dot(side,blocker.transform.position-start)>0)side=-side;
+        const float space=.57f;
+        for(int i=0;i<2;i++,side=-side){
+            var landing=start+side*space;
+            if(!CampusPathTraffic.ClearSteering(start+side*space*.5f) || !CampusPathTraffic.ClearSteering(landing))continue;
+            if(Clearance(actor,start,side,space,gap)<space-.001f)continue;
+            target=landing;
+            return true;
+        }
+        target=start;
+        return false;
     }
 
     static Vector2 Flat(Vector3 value)=>new(value.x,value.z);

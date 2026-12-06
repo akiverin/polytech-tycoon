@@ -181,7 +181,7 @@ public sealed class CampusLife : MonoBehaviour
         float lane=visitor.direction*visitor.lane;
         Vector3 end=visitor.path.At(visitor.distance,lane);
         var lookAhead=visitor.path.At(visitor.distance+visitor.direction*1.28f,lane);
-        Vector3 next=CampusPedestrians.Advance(visitor.actor,visitor.position,end,dt*.95f,PedestrianGap,lookAhead);
+        Vector3 next=CampusPedestrians.Advance(visitor.actor,visitor.position,end,dt*.95f,PedestrianGap,lookAhead,eastMerge:true);
         if((next-visitor.position).sqrMagnitude>.000002f){
             Move(visitor,next,"Идёт по набережной",camera,true);
             visitor.blocked=0;
@@ -258,7 +258,7 @@ public sealed class CampusLife : MonoBehaviour
         float nextLane=Mathf.MoveTowards(visitor.lateral,lane,step*.87f);
         var direct=visitor.path.At(distance,nextLane);
         var lookAhead=visitor.path.At(distance+visitor.direction*1.52f,nextLane);
-        target=CampusPedestrians.Advance(visitor.actor,visitor.position,direct,step,gap,lookAhead);
+        target=CampusPedestrians.Advance(visitor.actor,visitor.position,direct,step,gap,lookAhead,eastMerge:gap!=RollingGap);
         if((target-direct).sqrMagnitude<=Mathf.Min(.000004f,step*step*.01f)){
             visitor.distance=distance;visitor.lateral=nextLane;
             return true;
