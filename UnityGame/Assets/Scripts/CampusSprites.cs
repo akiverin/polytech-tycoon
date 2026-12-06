@@ -179,8 +179,8 @@ public sealed class CampusActor : MonoBehaviour
     {
         if(!display)display=GetComponent<SpriteRenderer>();
         bool outdoors=gameObject.layer==8;
-        bool umbrella=outdoors && CampusClock.Raining && Job!=CampusJob.Cook && Job!=CampusJob.Guard;
-        bool cycle=outdoors && !umbrella && !sitting && riding!=CampusRide.OnFoot && Job!=CampusJob.Cleaner;
+        bool cycle=outdoors && !sitting && riding!=CampusRide.OnFoot && Job!=CampusJob.Cleaner;
+        bool umbrella=outdoors && !cycle && CampusClock.Raining && Job!=CampusJob.Cook && Job!=CampusJob.Guard;
         if(!umbrella && !cycle){
             display.enabled=true;
             if(travelArt)travelArt.enabled=false;

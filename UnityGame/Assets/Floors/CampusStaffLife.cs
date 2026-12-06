@@ -39,7 +39,13 @@ public sealed partial class CampusFloors
             }
         }
         // Walking to the lift and exiting it take place on different stages.
-        static float Distance(StaffPoint a,StaffPoint b)=>a.SameFloor(b)?Vector3.Distance(a.feet,b.feet):1.6f;
+        static float Distance(StaffPoint a,StaffPoint b)
+        {
+            if(!a.SameFloor(b))return 1.6f;
+            float metres=Vector3.Distance(a.feet,b.feet);
+            if(a.building==0)return metres*2.8f/CampusCommute.EntranceSpeed((a.feet+b.feet)*.5f);
+            return Mathf.Abs(a.feet.y-b.feet.y)>.07f?metres*2.5f:metres;
+        }
     }
 
     readonly FacultyWalk[] facultyWalks=new FacultyWalk[AcademicState.Faculty.Length];
@@ -101,11 +107,15 @@ public sealed partial class CampusFloors
                 bool up=from.level<3;
                 var leaving=CampusStairs.Room(from);
                 route.Add(FloorPoint(from,CampusStairs.Near(leaving,up)));
+                for(int step=0;step<CampusStairs.Steps;step++)
+                    route.Add(FloorPoint(from,CampusStairs.Step(leaving,up,step)));
                 route.Add(FloorPoint(from,CampusStairs.Far(leaving,up)));
                 int next=from.level+(up?1:-1);
                 from=System.Array.Find(catalog.floors,p=>p.building==2 && p.level==next);
                 var arriving=CampusStairs.Room(from);
                 route.Add(FloorPoint(from,CampusStairs.Far(arriving,!up)));
+                for(int step=CampusStairs.Steps-1;step>=0;step--)
+                    route.Add(FloorPoint(from,CampusStairs.Step(arriving,!up,step)));
                 route.Add(FloorPoint(from,CampusStairs.Near(arriving,!up)));
                 route.Add(FloorPoint(from,CampusStairs.Landing(arriving)));
             }
@@ -241,7 +251,7 @@ public sealed partial class CampusFloors
         actor.transform.localScale=Vector3.one*(current.building==0?1.54f:1.10f);
         actor.Activity=crossing?(a.point.building==2 && b.point.building==2?"Идёт по лестнице":
             a.point.building*b.point.building==2?"Идёт по переходу":a.point.building!=b.point.building?"Проходит через вход":"Едет на лифте"):a.activity;
-        if(!crossing && current.building==2 && Mathf.Abs(direction.y)>.15f)actor.Activity="Идёт по лестнице";
+        if(!crossing && current.building==2 && Mathf.Abs(direction.y)>.07f)actor.Activity="Идёт по лестнице";
         if(walk.classroom!=null && a.activity==walk.preparing && State.IsRoomTeaching(walk.assignment.id)){
             actor.Activity=walk.teaching;
             // A short trip to the centre of the board and back during an otherwise stationary lecture.

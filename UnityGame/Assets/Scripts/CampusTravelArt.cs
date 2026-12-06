@@ -10,12 +10,12 @@ internal static class CampusTravelArt
     const int RiderWidth=72,RiderHeight=66,BicycleFrames=4,ScooterFrames=2;
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
     static readonly Sprite[,,,] Riders=new Sprite[2,3,BicycleFrames,CampusSprites.LookCount];
-    static readonly Vector3 ForecourtJoin=CampusSite.Approach[0];
+    static readonly Vector3 ForecourtJoin=CampusSite.AdmissionWalk[0];
     internal static readonly Vector3 PromenadeJoin=CampusLakeside.TerraceJoin;
     static readonly Vector3[] RackApproaches={
         ForecourtJoin,CampusSite.Point(-39.35f,-6.68f,CampusSite.WalkY),CampusSite.Point(-39.35f,-4.82f,CampusSite.WalkY)
     };
-    static readonly Vector3[] WalkIn=CampusSite.Approach.Concat(CampusSite.EntrySteps).ToArray();
+
     static readonly Way[] Approaches=BuildApproaches();
     static readonly Way[] Dismount=BuildDismounts();
 
@@ -49,6 +49,7 @@ internal static class CampusTravelArt
     {
         readonly Vector3[] points;
         readonly float[] distances;
+        internal float Length=>distances[^1];
 
         internal Way(Vector3[] points)
         {
@@ -86,7 +87,7 @@ internal static class CampusTravelArt
                     CampusTraffic.PathPoint(CampusTraffic.Crosswalk)
                 };
                 if(mode==0){
-                    path.AddRange(CampusLakeside.WestGate.Skip(1));
+                    path.AddRange(CampusSite.Follow(CampusLakeside.WestGate,CampusLakeside.WestGate[0],ForecourtJoin).Skip(1));
                     path.Add(ForecourtJoin);
                 }else{
                     path.AddRange(CampusSite.CheckpointWalk.Take(2));
@@ -101,13 +102,16 @@ internal static class CampusTravelArt
     static Way[] BuildDismounts()
     {
         var ways=new Way[RackApproaches.Length];
-        ways[0]=new Way(WalkIn);
+        var admission=CampusSite.AdmissionWalk.Take(CampusSite.AdmissionWalk.Length-CampusSite.EntrySteps.Length);
+        ways[0]=new Way(admission.ToArray());
         for(int mode=1;mode<ways.Length;mode++){
-            ways[mode]=new Way(new[]{RackApproaches[mode],CampusSite.CheckpointWalk[1]}
-                .Concat(CampusSite.AdmissionWalk).ToArray());
+            ways[mode]=new Way(new[]{RackApproaches[mode],CampusSite.CheckpointWalk[1]}.Concat(admission).ToArray());
         }
         return ways;
     }
+
+    internal static float ApproachMetres(int line,CampusRide mode)=>Approaches[(line<2?0:3)+(int)mode].Length;
+    internal static float DismountMetres(CampusRide mode)=>Dismount[(int)mode].Length;
 
     internal static Vector3 CycleCommute(float progress,int line,CampusRide mode,int person,bool morning)
     {
