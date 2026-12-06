@@ -7,7 +7,7 @@ using UnityEngine.Rendering;
 internal sealed class CampusStopModels
 {
     const string Iron="344D54", Zinc="6F8C88", Teal="457F80", Honey="D5A36F";
-    const float CanopyZ=-.80f;
+    const float CanopyZ=-.80f, PlatformEnd=3.85f, Deck=.213f;
     readonly Material ink, enamel, glass, lamps;
 
     internal CampusStopModels(Material baseInk)
@@ -28,6 +28,7 @@ internal sealed class CampusStopModels
         var graphics=new AtlasFaces();
         var lenses=new CampusPropMesh();
         BuildIsland(metal,tram);
+        if(tram)BuildConnection(metal);
         BuildMarker(metal,graphics,lenses,tram);
         var panes=new AtlasFaces();
         if(!tram)BuildShelter(metal,graphics,panes,lenses);
@@ -48,7 +49,7 @@ internal sealed class CampusStopModels
     static void BuildIsland(CampusPropMesh frame,bool tram)
     {
         float half=tram?.53f:.775f;
-        const float end=3.85f,cut=.18f,deck=.213f;
+        const float end=PlatformEnd,cut=.18f,deck=Deck;
         var rim=new[]{
             new Vector3(-half+cut,deck,-end),new Vector3(half-cut,deck,-end),
             new Vector3(half,deck,-end+cut),new Vector3(half,deck,end-cut),
@@ -67,6 +68,22 @@ internal sealed class CampusStopModels
             float z=-3.52f+tile*.37f;
             frame.Box(-half+.124f,.223f,z,.141f,.017f,.326f,"D8AD67");
             frame.Box(-half+.141f,.234f,z-.013f,.023f,.009f,.221f,"ECD098");
+        }
+    }
+
+    static void BuildConnection(CampusPropMesh frame)
+    {
+        // A narrow island joins the platform to the zebra, clear of the rails and bus lane.
+        const float start=PlatformEnd-.05f,end=CampusTraffic.StopApproach-.71f;
+        const float half=.415f,kerb=.180f;
+        var a=new Vector3(-half,Deck-.004f,start);var b=new Vector3(half,Deck-.004f,start);
+        var c=new Vector3(half,kerb,end);var d=new Vector3(-half,kerb,end);
+        frame.Face(Paint("C1BAA4"),a,b,c,d);
+        frame.Face(Paint("837F71"),a,d,d-Vector3.up*.067f,a-Vector3.up*.092f);
+        frame.Face(Paint("837F71"),b,b-Vector3.up*.092f,c-Vector3.up*.067f,c);
+        for(int i=1;i<=5;i++){
+            float t=i/6f;
+            frame.Box(0,Mathf.Lerp(a.y,d.y,t)+.0025f,Mathf.Lerp(start,end,t),half*2,.005f,.023f,"A6A28D");
         }
     }
 

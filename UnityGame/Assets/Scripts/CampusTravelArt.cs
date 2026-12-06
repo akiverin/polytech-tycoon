@@ -8,6 +8,7 @@ internal static class CampusTravelArt
 {
     const int PixelsPerUnit=52;
     const int RiderWidth=72,RiderHeight=66,BicycleFrames=4,ScooterFrames=2;
+    const float BusBypass=CampusStreet.SidewalkOuter-.43f;
     static readonly Texture2D[] RiderSheets=new Texture2D[2];
     static readonly Sprite[,,,] Riders=new Sprite[2,3,BicycleFrames,CampusSprites.LookCount];
     static readonly Vector3 ForecourtJoin=CampusSite.AdmissionWalk[0];
@@ -52,7 +53,16 @@ internal static class CampusTravelArt
             var sidewalk=CampusTraffic.PathPoint(CampusSite.DriveZ+(side==0?-1.35f:1.35f));
             var ramp=CampusTraffic.PathPoint(CampusSite.DriveZ)+CampusSite.RoadRight*1.10f;
             ramp.y=CampusSite.DriveHeight(ramp);
-            var approach=CampusSite.Curve(CampusTraffic.PathPoint(side==0?-96f:102f),sidewalk,ramp,ForecourtJoin);
+            var street=new List<Vector3>{CampusTraffic.PathPoint(side==0?-96f:102f)};
+            if(side==0){
+                float stop=CampusTraffic.StopZ(0);
+                street.Add(CampusTraffic.PathPoint(stop-8.6f));
+                street.Add(CampusTraffic.Road(stop-5f,BusBypass,.18f));
+                street.Add(CampusTraffic.Road(stop+5f,BusBypass,.18f));
+                street.Add(CampusTraffic.PathPoint(stop+8.6f));
+            }
+            street.Add(sidewalk);street.Add(ramp);street.Add(ForecourtJoin);
+            var approach=CampusSite.Curve(street.ToArray());
             for(int mode=0;mode<RackApproaches.Length;mode++){
                 var path=new List<Vector3>(approach);
                 if(mode!=0){
@@ -90,7 +100,15 @@ internal static class CampusTravelArt
         var path=Approaches[(line<2?0:3)+(int)mode];
         float lane=mode==CampusRide.OnFoot?CampusPathTraffic.WalkerLane(morning,person):
             (morning?1:-1)*CampusPathTraffic.RollingLane;
-        return path.At(path.Length*progress,lane*Mathf.Sin(progress*Mathf.PI));
+        float metres=path.Length*progress;
+        if(line<2){
+            var eastStop=CampusTraffic.Road(CampusTraffic.StopZ(0),0);
+            var axis=new Vector3(CampusTraffic.Slope,0,1).normalized;
+            float fromStop=Mathf.Abs(Vector3.Dot(path.At(metres)-eastStop,axis));
+            float spread=Mathf.SmoothStep(0,1,Mathf.InverseLerp(4.5f,8.1f,fromStop));
+            lane=Mathf.Lerp(Mathf.Clamp(lane,-.19f,.19f),lane,spread);
+        }
+        return path.At(metres,lane*Mathf.Sin(progress*Mathf.PI));
     }
 
     internal static Vector3 WalkFromParking(float progress,CampusRide mode,int person,bool morning,bool alongShore)

@@ -10,6 +10,8 @@ internal sealed class CampusTraffic : MonoBehaviour
     const int ServiceCycle=180;
     const float Portal=118f, SignalCycle=32f, SignalOffset=22f;
     const float ExitAt=83f, ApproachMinutes=37f;
+    const float ServiceEntry=ServiceCycle-ApproachMinutes;
+    internal const float StopApproach=7.6f, StopBarOffset=2.08f;
     const float WalkGreen=12f, WalkClear=15f, RoadGreen=28f, RoadAmber=30f;
     const float TramCrossing=4.2f, RoadCrossing=4.9f, BusLength=4.15f;
     internal const float TrafficStep=.20f;
@@ -20,9 +22,8 @@ internal sealed class CampusTraffic : MonoBehaviour
     static readonly Quaternion Along=Quaternion.LookRotation(Axis);
     internal const float MotorLane=3.66f;
     static readonly float[] Lanes={MotorLane,1.15f,-MotorLane,-1.15f};
-    static readonly int[] Arrival={482,502,554,604};
-    // The east-side bus platform is up the street from the new driveway.
-    static readonly float[] CampusStops={4.6f,-8.3f,4.6f,4.6f};
+    // The first tram unloads early enough for pedestrians to reach the morning walk phase.
+    static readonly int[] Arrival={482,470,554,604};
     CarAppearance[] carAppearances;
     static CampusTraffic instance;
     readonly Vehicle[] fleet=new Vehicle[4];
@@ -97,8 +98,11 @@ internal sealed class CampusTraffic : MonoBehaviour
     }
     static float LocalMinute=>(float)(CampusClock.CampusMinutes%1440);
     static float Platform(int line)=>Direction(line)*(IsTram(line)?2.44f:4.98f);
-    static float DoorZ(bool tram)=>tram?0:(4.15f-.23f)/12f;
-    static Vector3 DoorPoint(int line)=>Road(CampusStops[line],Lanes[line],.48f)
+    static float DoorZ(bool tram)=>tram?0:(BusLength-.23f)/12f;
+    internal static float StopZ(int line)=>Crosswalk-Direction(line)*StopApproach*Axis.z;
+    internal static Vector3 QueueOffset(int cohort,int person)=>-Direction(Line(cohort))*Axis*((person+1)*.52f);
+    static float HoldDistance(float halfLength)=>StopBarOffset*Axis.z+.24f+halfLength;
+    static Vector3 DoorPoint(int line)=>Road(StopZ(line),Lanes[line],.48f)
         +Direction(line)*(Axis*DoorZ(IsTram(line))+Right*.73f);
 
     internal static Vector3 InteriorPoint(bool morning,int cohort)
@@ -119,7 +123,7 @@ internal sealed class CampusTraffic : MonoBehaviour
     internal static Vector3 StopPoint(bool morning,int cohort)
     {
         int line=Line(cohort);
-        return Road(CampusStops[line],Platform(line),.222f)+Axis*(Direction(line)*DoorZ(IsTram(line)));
+        return Road(StopZ(line),Platform(line),.222f)+Axis*(Direction(line)*DoorZ(IsTram(line)));
     }
     internal static Vector3 CrossingPoint(bool morning,int cohort)=>Road(Crosswalk,Platform(Line(cohort)),.18f);
     internal static Vector3 PathPoint(float z)=>Road(z,5.48f,.18f);
@@ -166,68 +170,36 @@ internal sealed class CampusTraffic : MonoBehaviour
         return arrival+SignalCycle-phase+WalkClear;
     }
 
-    static float LastVehicleRelease(float deadline,float allowance)
-    {
-        float phase=SignalPhase(deadline);
-        float latest=RoadGreen-allowance;
-        return phase<WalkClear ? deadline-phase-SignalCycle+latest :
-            deadline-Mathf.Max(0,phase-latest);
-    }
-
     static float Sample(int line,float phase,float minute,out float open)
     {
-        float stop=CampusStops[line],direction=Direction(line);
-        if(direction>0)return ArriveAcrossCrossing(line,phase,minute,out open);
+        float stop=StopZ(line),direction=Direction(line);
         open=0;
         if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
+        if(phase>=ServiceEntry){
+            // Brake only on the last leg into the platform. This keeps the entrance
+            // to the lane clear for the following scheduled traffic.
+            float arriving=(phase-ServiceEntry)/ApproachMinutes;
+            const float brake=.79f;
+            float entry=-direction*Portal;
+            if(arriving<brake)return Approach(entry,stop,arriving,false,false);
+            return Approach(Mathf.Lerp(entry,stop,brake),stop,(arriving-brake)/(1-brake),false,true);
+        }
+        if(phase>=ExitAt)return direction*Portal;
 
         float start=minute-phase;
         bool tram=IsTram(line);
-        float half=tram?2.95f:BusLength*.5f;
-        float lineHold=Crosswalk-direction*(2.18f+half*Axis.z);
-        float atLine=start+DwellMinutes+Mathf.Max(1.6f,Mathf.Abs(stop-lineHold)/4.3f);
+        float half=(tram?2.95f:BusLength*.5f)*Axis.z;
+        float hold=Crosswalk-direction*HoldDistance(half);
+        float atLine=start+DwellMinutes+Mathf.Max(1.6f,Mathf.Abs(stop-hold)/4.3f);
         float crossing=tram?TramCrossing:RoadCrossing;
-        // The entire queued group clears the zebra before amber starts.
         float release=VehicleRelease(atLine,crossing+.55f);
         float crossed=release+crossing;
-        float after=Crosswalk+direction*(tram?8.15f:31f);
-        if(minute<atLine)return Approach(stop,lineHold,(minute-start-DwellMinutes)/(atLine-start-DwellMinutes),true,true);
-        if(minute<release)return lineHold;
-        if(minute<crossed)return Approach(lineHold,after,(minute-release)/crossing,true,false);
-
-        if(phase<ExitAt)return Approach(after,direction*Portal,(minute-crossed)/(start+ExitAt-crossed),false,false);
-        const float enterAt=ServiceCycle-ApproachMinutes;
-        if(phase<enterAt)return direction*Portal;
-        float arriving=(phase-enterAt)/ApproachMinutes;
-        if(tram)return Approach(-direction*Portal,stop,arriving,false,true);
-        // Stay at cruising speed until the last part of the approach. This keeps the next
-        // bus from reaching the back of the previous convoy when it waits through a signal.
-        const float brake=.79f;
-        float entry=-direction*Portal;
-        if(arriving<brake)return Approach(entry,stop,arriving,false,false);
-        return Approach(Mathf.Lerp(entry,stop,brake),stop,(arriving-brake)/(1-brake),false,true);
-    }
-
-    // The northbound platforms are beyond the zebra. Cross on arrival, then dwell at the platform.
-    const float NorthboundEntry=112f;
-    static float ArriveAcrossCrossing(int line,float phase,float minute,out float open)
-    {
-        float stop=CampusStops[line];
-        open=0;
-        if(phase<DwellMinutes){open=DoorOpening(phase,DwellMinutes);return stop;}
-        if(phase<ExitAt)return Approach(stop,Portal,(phase-DwellMinutes)/(ExitAt-DwellMinutes),true,false);
-        if(phase<NorthboundEntry)return Portal;
-
-        float nextArrival=minute-phase+ServiceCycle;
-        float halfLength=(IsTram(line)?2.95f:BusLength*.5f)*Axis.z;
-        float hold=Crosswalk-2.36f-halfLength;
-        float reachLine=nextArrival-41;
-        const float crossing=4.5f;
-        float release=LastVehicleRelease(nextArrival-crossing,crossing+.4f);
-        if(minute<reachLine)
-            return Approach(-Portal,hold,(phase-NorthboundEntry)/(ServiceCycle-41-NorthboundEntry),false,true);
+        float after=Crosswalk+direction*(tram?8.15f:12.0f);
+        bool stopsAtSignal=release>atLine+.001f;
+        if(minute<atLine)return Approach(stop,hold,(minute-start-DwellMinutes)/(atLine-start-DwellMinutes),true,stopsAtSignal);
         if(minute<release)return hold;
-        return Approach(hold,stop,(minute-release)/crossing,true,true);
+        if(minute<crossed)return Approach(hold,after,(minute-release)/crossing,stopsAtSignal,false);
+        return Approach(after,direction*Portal,(minute-crossed)/(start+ExitAt-crossed),false,false);
     }
 
     void Awake()=>instance=this;
@@ -237,7 +209,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         state=FindAnyObjectByType<CampusFloors>()?.GameState;
         parking=GetComponent<FacultyParking>();
         var ink=new Material(Resources.Load<Shader>("Shaders/CampusSurface"));
-        signals=CampusStreet.Build(transform,ink,CampusStops,stops);
+        signals=CampusStreet.Build(transform,ink,stops);
         CacheCarAppearances(ink);
         for(int i=0;i<fleet.Length;i++){
             int line=i%4;
@@ -397,7 +369,7 @@ internal sealed class CampusTraffic : MonoBehaviour
                 limit=Mathf.Min(limit,FacultyParking.TurnIn-car.halfLength-1.6f);
             if(car.turningIn)limit=Mathf.Min(limit,FacultyParking.TurnIn);
 
-            float limitBeforeZebra=zebra-2.45f-car.halfLength;
+            float limitBeforeZebra=zebra-HoldDistance(car.halfLength);
             bool clearExit=limit>=zebra+2.42f+car.halfLength;
             bool canEnter=signal>=WalkClear && signal+3.4f<=RoadGreen && clearExit;
             if(car.distance<=limitBeforeZebra+.001f && !canEnter)limit=Mathf.Min(limit,limitBeforeZebra);
@@ -430,8 +402,7 @@ internal sealed class CampusTraffic : MonoBehaviour
 
         if(lane.active.Count>0 && lane.active[^1].distance<-Portal+7)return;
         // Reserve the portal for the scheduled bus, then settle into the queue behind it.
-        float busEntry=line==0?NorthboundEntry:ServiceCycle-ApproachMinutes;
-        float toBus=Mathf.Repeat(busEntry-phase,ServiceCycle);
+        float toBus=Mathf.Repeat(ServiceEntry-phase,ServiceCycle);
         if(busRuns && (busProgress<-Portal+10 || toBus<121 || lane.active.Count>=6))return;
         if(north && parking){
             int faculty=parking.NextDriver(at);

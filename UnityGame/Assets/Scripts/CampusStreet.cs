@@ -35,7 +35,7 @@ internal static class CampusStreet
         layer.AddComponent<MeshRenderer>().sharedMaterial=paving;
     }
 
-    internal static Signals Build(Transform parent,Material ink,float[] campus,Transform[] stops)
+    internal static Signals Build(Transform parent,Material ink,Transform[] stops)
     {
         Surface(parent,ink,"Две полосы улицы Прянишникова",-End,End,-4.75f,4.75f,.108f,"surface13",8.5f);
         Surface(parent,ink,"Бетонные плиты трамвайных путей",-End,End,-2.83f,2.83f,.115f,"tram-concrete",3.9f);
@@ -96,7 +96,7 @@ internal static class CampusStreet
             bool tram=(i&1)!=0;
             float lane=side*(tram?2.36f:5.53f);
             Quaternion direction=side>0?Along:Along*Quaternion.Euler(0,180,0);
-            stops[i]=stopModels.Build(parent,Road(campus[i],lane,0),direction,tram);
+            stops[i]=stopModels.Build(parent,Road(CampusTraffic.StopZ(i),lane,0),direction,tram);
         }
         return BuildSignals(parent,ink);
     }
@@ -118,8 +118,8 @@ internal static class CampusStreet
         }
         foreach(int side in new[]{-1,1}){
             street.Box(side*4.82f,.187f,along,.21f,.028f,1.46f,"D0A45D");
-            street.Box(side*3.73f,.136f,along-side*2.08f,1.57f,.024f,.103f,"F3DDB1");
-            street.Box(side*1.15f,.168f,along-side*2.08f,1.43f,.024f,.103f,"F3DDB1");
+            street.Box(side*3.73f,.136f,along-side*CampusTraffic.StopBarOffset,1.57f,.024f,.103f,"F3DDB1");
+            street.Box(side*1.15f,.168f,along-side*CampusTraffic.StopBarOffset,1.43f,.024f,.103f,"F3DDB1");
         }
     }
 

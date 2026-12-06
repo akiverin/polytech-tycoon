@@ -77,7 +77,7 @@ internal sealed class CampusPublicWalkers : MonoBehaviour
     static Vector3 Place(Walker walker)
     {
         float z=walker.direction>0?MinZ+walker.progress:MaxZ-walker.progress;
-        float shelter=Mathf.Clamp01(1-Mathf.Abs(z-4.9f)/4.3f);
+        float shelter=Mathf.Clamp01(1-Mathf.Abs(z-CampusTraffic.StopZ(2))/4.3f);
         float lane=walker.direction>0?Mathf.Lerp(walker.lane,-4.87f,Mathf.SmoothStep(0,1,shelter)):walker.lane;
         float pavement=shelter>.35f && lane>-6.24f?.218f:.174f;
         return CampusTraffic.Road(z,lane,pavement);

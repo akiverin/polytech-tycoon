@@ -86,6 +86,8 @@ internal sealed class CampusCommute : MonoBehaviour
             if(i<size){
                 int group=i/AcademicState.GroupSize,person=i%AcademicState.GroupSize;
                 float entry=AcademicState.CampusEntryMinute(tier,group,person);
+                int line=group%2*2,sequence=person;
+                bool publicMorning=minute<AcademicState.TimetableStarts[0] && MorningRide(tier,group,person,ref entry,out line,out sequence);
                 morning=minute<entry;
                 int bell=AcademicState.GroupEndMinute(group);
                 float leave=bell+4.4f+person*.53f;
@@ -103,7 +105,7 @@ internal sealed class CampusCommute : MonoBehaviour
                 }
                 var venue=eveningPlans[i];
                 float departure=venue.HasValue?leave+2*VisitTravelMinutes(venue.Value)+10+(person%4)*2:leave;
-                bool publicRoute=morning?MorningRide(tier,group,person,entry,out int line,out int sequence):
+                bool publicRoute=morning?publicMorning:
                     EveningRide(tier,group,person,departure,out line,out sequence);
                 // Rain changes clothing, not the itinerary or the origin of a bicycle trip.
                 CampusRide gear=publicRoute?CampusRide.OnFoot:CampusTravelArt.RideFor(rider.Look,day);
@@ -177,7 +179,7 @@ internal sealed class CampusCommute : MonoBehaviour
     }
 
     // Boarding slots are independent of group size. The rest arrive from their walking routes.
-    static bool MorningRide(int tier,int group,int person,float entry,out int line,out int sequence)
+    static bool MorningRide(int tier,int group,int person,ref float entry,out int line,out int sequence)
     {
         line=group%2*2;sequence=person;
         if(person>=AcademicState.GroupSize-AcademicState.ExpectedLate(tier))return false;
@@ -185,7 +187,13 @@ internal sealed class CampusCommute : MonoBehaviour
         if(!bus && !tram)return false;
         int candidate=bus?0:1;
         int seat=2*group+(person==4 || person==7?1:0);
-        if(!CampusTraffic.Runs(tier,candidate) || new WalkToStop(true,candidate,seat,0).exitCrossing+MinimumPublicWalk>entry)return false;
+        if(!CampusTraffic.Runs(tier,candidate))return false;
+        var crossing=new WalkToStop(true,candidate,seat,0);
+        float reachesDoor=crossing.exitCrossing+MinimumPublicWalk;
+        float lastArrival=AcademicState.TimetableStarts[0]-.15f;
+        if(reachesDoor>lastArrival)return false;
+        // Boarding happens on the timetable; the walk follows the actual stop and signal.
+        entry=Mathf.Min(lastArrival,Mathf.Max(entry,reachesDoor+.65f));
         line=candidate;sequence=seat;
         return true;
     }
@@ -303,6 +311,7 @@ internal sealed class CampusCommute : MonoBehaviour
         internal readonly Vector3 curb, island, sidewalk;
         internal readonly float leave, reachCrossing, enterCrossing, exitCrossing, platform, doorTime;
         internal readonly int pickup;
+        internal readonly bool crossesRoad;
 
         internal WalkToStop(bool morning,int cohort,int person,float departure)
         {
@@ -312,6 +321,7 @@ internal sealed class CampusCommute : MonoBehaviour
             island=CampusTraffic.CrossingPoint(morning,cohort);
             sidewalk=CampusTraffic.PathPoint(CampusTraffic.Crosswalk);
             float across=Vector3.Distance(island,sidewalk);
+            crossesRoad=across>=1;
             float crossingMinutes=across/PlatformPace;
             float approachMinutes=Vector3.Distance(curb,island)/PlatformPace;
             int morningArrival=CampusTraffic.RideStart(true,cohort);
@@ -320,7 +330,7 @@ internal sealed class CampusCommute : MonoBehaviour
             reachCrossing=morning?leave+BoardMinutes+approachMinutes:leave+PublicWalkMinutes;
             float mergeDelay=rank*.55f+(cohort%2)*.24f;
             float joinCrossing=reachCrossing+.58f;
-            enterCrossing=across<1?joinCrossing+mergeDelay*.33f:
+            enterCrossing=!crossesRoad?joinCrossing+mergeDelay*.33f:
                 CampusTraffic.PedestrianRelease(joinCrossing,crossingMinutes+mergeDelay+.22f)+mergeDelay;
             exitCrossing=enterCrossing+crossingMinutes;
             platform=morning?leave+BoardMinutes:exitCrossing+approachMinutes;
@@ -346,7 +356,7 @@ internal sealed class CampusCommute : MonoBehaviour
         Vector3 inside=CampusTraffic.InteriorPoint(morning,cohort);
         Vector3 alongRoad=new Vector3(CampusTraffic.Slope,0,1).normalized;
         Vector3 lineOffset=alongRoad*(cohort%2==0?-.41f:.41f);
-        Vector3 queueOffset=alongRoad*((Mathf.Clamp(person,0,morning?7:6)+1)*.52f*(cohort%2==0?-1:1));
+        Vector3 queueOffset=CampusTraffic.QueueOffset(cohort,Mathf.Clamp(person,0,morning?7:6));
         string vehicleName=(cohort%2==0)?"автобус":"трамвай";
         if(morning){
             if(now<walk.doorTime){
@@ -359,10 +369,10 @@ internal sealed class CampusCommute : MonoBehaviour
                 activity="Идёт к переходу";
             }else if(now<walk.enterCrossing){
                 sample=CrossingQueue(now,walk.enterCrossing,walk.island,queueOffset,lineOffset);
-                waiting=now<walk.enterCrossing-.55f;activity="Ждёт зелёного сигнала";
+                waiting=now<walk.enterCrossing-.55f;activity=walk.crossesRoad?"Ждёт зелёного сигнала":"Идёт по тротуару";
             }else if(now<walk.exitCrossing){
                 sample=Between(now,walk.enterCrossing,walk.exitCrossing,walk.island+lineOffset,walk.sidewalk+lineOffset);
-                activity="Переходит улицу";
+                activity=walk.crossesRoad?"Переходит улицу":"Идёт по тротуару";
             }else{
                 sample=StopToEntrance(now-walk.exitCrossing,morningEntry-walk.exitCrossing,
                     walk.sidewalk+lineOffset,CampusPathTraffic.WalkerLane(true,person));
@@ -377,10 +387,10 @@ internal sealed class CampusCommute : MonoBehaviour
             waiting=now<walk.leave;activity="Идёт к остановке";
         }else if(now<walk.enterCrossing){
             sample=CrossingQueue(now,walk.enterCrossing,walk.sidewalk,queueOffset,lineOffset);
-            waiting=now<walk.enterCrossing-.55f;activity="Ждёт зелёного сигнала";
+            waiting=now<walk.enterCrossing-.55f;activity=walk.crossesRoad?"Ждёт зелёного сигнала":"Идёт по тротуару";
         }else if(now<walk.exitCrossing){
             sample=Between(now,walk.enterCrossing,walk.exitCrossing,walk.sidewalk+lineOffset,walk.island+lineOffset);
-            activity="Переходит улицу";
+            activity=walk.crossesRoad?"Переходит улицу":"Идёт по тротуару";
         }else if(now<walk.platform){
             sample=Between(now,walk.exitCrossing,walk.platform,walk.island+lineOffset,walk.curb+queueOffset);
             activity="Идёт на платформу";
