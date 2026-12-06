@@ -116,7 +116,8 @@ internal static class CampusPathTraffic
         var terrace=CampusSite.Terrace;
         bool onTerrace=Mathf.Abs(current.x-terrace.x)<.96f && current.z>terrace.z-2.0f && current.z<terrace.z+3.1f;
         if(!onRoad && !onTerrace)return false;
-        float preferred=WalkingSlot(profile)<0?-1:1;
+        // Move off an occupied lane toward the wider space at the centre of the road.
+        float preferred=WalkingSlot(profile)>0?-1:1;
         if(onRoad && Vector3.Dot(right,road.right)<0)preferred=-preferred;
         for(int i=0;i<4;i++){
             float side=(i%2==0?1:-1)*preferred,advance=i<2?.36f:0f;
