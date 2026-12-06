@@ -4,7 +4,8 @@ internal sealed class CampusPublicWalkers : MonoBehaviour
 {
     const int PeoplePerSide=7;
     const int DogTileWidth=24, DogTileHeight=17;
-    const float MinZ=-92f, MaxZ=99f, RouteLength=MaxZ-MinZ;
+    // Recycle sidewalk walkers beyond the playable camera view.
+    const float MinZ=-119.35f, MaxZ=119.35f, RouteLength=MaxZ-MinZ;
     static readonly Vector3 StreetAxis=new Vector3(CampusTraffic.Slope,0,1).normalized;
     static readonly Vector3 CurbNormal=new(StreetAxis.z,0,-StreetAxis.x);
     readonly Sprite[,,] dogFrames=new Sprite[3,3,4];

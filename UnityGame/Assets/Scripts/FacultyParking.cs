@@ -72,7 +72,7 @@ internal sealed class FacultyParking : MonoBehaviour
             var turn=CampusSite.Point(x+side*2.15f,CampusSite.ParkingAisle);
             var shared=baseline.Concat(CampusSite.Follow(CampusSite.ForecourtDrive,baseline[^1],turn).Skip(1)).ToArray();
             var approach=Lane(shared,.92f);
-            var exit=Lane(shared,-.92f).Reverse();
+            var exit=Lane(shared,-.92f).Reverse().ToArray();
             var arrivalTurn=CampusSite.Curve(CampusTraffic.Road(CampusSite.DriveZ-19,3.55f),
                 highway-streetAxis*4.65f-CampusSite.RoadRight*1.13f,
                 highway-streetAxis*.85f+CampusSite.RoadRight*.54f,approach[0]);

@@ -342,6 +342,10 @@ internal sealed class CampusTraffic : MonoBehaviour
             float limit=leadPosition-leadHalf-car.halfLength-Gap;
             if(busRuns && busProgress>car.distance && busProgress<Portal)
                 limit=Mathf.Min(limit,busProgress-BusLength*.5f*Axis.z-car.halfLength-Gap);
+            if(direction>0){
+                float staff=FacultyParking.HighwayVehicle(at,car.distance);
+                limit=Mathf.Min(limit,staff-2.1f-car.halfLength-Gap);
+            }
 
             float limitBeforeZebra=zebra-2.45f-car.halfLength;
             bool clearExit=limit>=zebra+2.42f+car.halfLength;
@@ -368,7 +372,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         // Reserve the portal for the scheduled bus, then settle into the queue behind it.
         float busEntry=line==0?NorthboundEntry:ServiceCycle-ApproachMinutes;
         float toBus=Mathf.Repeat(busEntry-phase,ServiceCycle);
-        if(busRuns && (busProgress<-Portal+10 || toBus<97))return;
+        if(busRuns && (busProgress<-Portal+10 || toBus<121 || lane.active.Count>=6))return;
         int seed=lane.seed+lane.serial++*2411;
         lane.nextEntry=at+NextMotorGap(lane,direction,seed,at);
         EnterMotorLane(lane,direction,seed,at);

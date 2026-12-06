@@ -81,6 +81,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
     static CampusTransitPanel instance;
     CampusWorld world;
     AcademicState state;
+    Vector2 scrollPosition;
     bool open;
     int closed=-1;
     internal static bool Blocked=>instance && (instance.open || instance.closed==Time.frameCount);
@@ -96,6 +97,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
     {
         if(!instance)return;
         instance.open=true;
+        instance.scrollPosition=Vector2.zero;
         var view=instance.world;
         view.Frame(new Vector3(-7f,1.2f,4f),Mathf.Max(13f,24f/view.Cam.aspect),18,48);
         CampusSound.Play("tap");
@@ -109,7 +111,8 @@ internal sealed class CampusTransitPanel : MonoBehaviour
     {
         if(!open || CampusOptions.Blocked)return;
         float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        float width=Mathf.Min(414,w-14),height=Mathf.Min(326,h-12);
+        const float contentHeight=326;
+        float width=Mathf.Min(414,w-14),height=Mathf.Min(contentHeight,h-12);
         var panel=new Rect((w-width)*.5f,h-height-8,width,height);
         var before=GUI.matrix;int depth=GUI.depth;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
@@ -118,6 +121,12 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         CampusPalette.Icon(new Rect(5,5,30,30),CampusIcon.Transit);
         CampusUI.Label(new Rect(38,3,width-78,34),"Транспорт кампуса",18,CampusPalette.Paper,true);
         if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
+        bool scroll=height<contentHeight;
+        if(scroll){
+            var view=new Rect(0,42,width,height-42);
+            width-=16;
+            scrollPosition=GUI.BeginScrollView(view,scrollPosition,new Rect(0,42,width,contentHeight-42));
+        }
         int stage=state.TransitStage;
         int today=AcademicState.ExpectedLate(state.TransitToday);
         string delay=today==0?"Все успевают к 09:00":$"К 09:00 опаздывают {today} из {AcademicState.GroupSize}";
@@ -143,6 +152,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         if(CampusUI.Button(new Rect(9,196,width-18,37),action,canBuy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
             canBuy && state.BuyTransit())CampusSound.Play("upgrade");
         DrawParking(width);
+        if(scroll)GUI.EndScrollView();
         GUI.EndGroup();GUI.matrix=before;GUI.depth=depth;
     }
 
