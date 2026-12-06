@@ -11,7 +11,7 @@ ART = Path(__file__).resolve().parents[1] / "Assets/Resources/CampusModel"
 def rgb(hex_color, shift=0):
     return tuple(max(0, min(255, v + shift)) for v in ImageColor.getrgb("#" + hex_color))
 
-def facade(index, width, clay, side, reverse):
+def facade(index, width, clay, side, reverse, circuits, tile):
     rng = Random(index + 330)
     image = Image.new("RGB", (width, 284), rgb(clay))
     d = ImageDraw.Draw(image)
@@ -33,6 +33,7 @@ def facade(index, width, clay, side, reverse):
 
     palette = ("567084", "5f798e", "6e899a", "698394", "7993a1",
                "526c83", "71899b", "53697a", "8ba0aa")
+    circuit = ImageDraw.Draw(circuits)
     for band in range(8):
         y = 24 + band * 33
         high = y + (22 if band < 7 else 17)
@@ -44,9 +45,11 @@ def facade(index, width, clay, side, reverse):
             d.line((0, 281, width - 1, 281), fill="#8e8b81")
         d.rectangle((margin - 1, y, end + 1, high), fill="#374b55")
         d.line((margin - 1, y - 1, end + 1, y - 1), fill=rgb(clay, -19))
+        panes = []
         cursor = margin + 1
         while cursor < end - 2:
             pane_end = min(end, cursor + rng.choice((7, 9, 10, 12, 14)))
+            panes.append((cursor, pane_end))
             paint = rng.choice(palette)
             d.rectangle((cursor, y + 1, pane_end, high - 1), fill=rgb(paint))
             d.rectangle((cursor, y + 3, pane_end, y + 7), fill=rgb(paint, 14))
@@ -64,6 +67,16 @@ def facade(index, width, clay, side, reverse):
                            fill=rgb(paint, 33))
             d.line((pane_end + 1, y + 1, pane_end + 1, high - 1), fill="#a0aaac")
             cursor = pane_end + 2
+        # A circuit crosses physical panes and their shared mullions at the same time.
+        start, group = 0, 0
+        while start < len(panes):
+            remaining = len(panes) - start
+            count = remaining if remaining <= 3 else 2 if remaining == 4 else 2 + (group + band + index) % 2
+            seed = 26 + (group * 73 + band * 31 + index * 43) % 210
+            x0, x1 = panes[start][0], panes[start + count - 1][1]
+            circuit.line((tile * 312 + x0, band, tile * 312 + x1, band), fill=(seed, seed, seed))
+            start += count
+            group += 1
         d.line((margin - 1, high + 1, end + 1, high + 1), fill="#827b74")
         for x in range(11 + band % 2, width - 2, 38):
             if band < 7:
@@ -72,11 +85,10 @@ def facade(index, width, clay, side, reverse):
 
 def photo_facades():
     """Daylight colour in RGB, emissive glass coverage in alpha on the photo model."""
-    circuits = Image.new("RGB", (4 * 312, 8))
-    for tile, (texture, width, clay, bay_count) in enumerate((
+    for texture, width, clay, bay_count in (
         (20, 312, "bf9485", 26), (21, 136, "b78d80", 11),
         (23, 312, "c49888", 26), (24, 136, "b38a7d", 11),
-    )):
+    ):
         wall = rgb(clay)
         image = Image.new("RGB", (width, 284), wall)
         glass = Image.new("L", image.size, 0)
@@ -97,18 +109,6 @@ def photo_facades():
                            fill="#43505a")
             draw.line((margin - 1, y + height + 1, width - margin, y + height + 1),
                       fill="#9e9c92")
-            # Each physical classroom shares a switch across one to three complete panes.
-            rng = Random(texture * 419 + floor * 29)
-            first = 0
-            while first < bay_count:
-                last = min(bay_count, first + rng.choice((1, 2, 2, 2, 3)))
-                left = margin + round((width - 2*margin) * first / bay_count)
-                right = margin + round((width - 2*margin) * last / bay_count)
-                switch = rng.randrange(1, 250)
-                for x in range(left, right):
-                    across = round(255 * (x - left + .5) / (right - left))
-                    circuits.putpixel((tile * 312 + x, floor), (switch, across, 0))
-                first = last
             for bay in range(bay_count):
                 x0 = margin + round((width - 2*margin) * bay / bay_count)
                 x1 = margin + round((width - 2*margin) * (bay+1) / bay_count) - 2
@@ -126,7 +126,6 @@ def photo_facades():
                     draw.line((x, y+height+3, x, y+height+8), fill=rgb(clay, -5))
         image.putalpha(glass)
         image.save(ART / f"photo-{texture}.png", optimize=True)
-    circuits.save(ART / "window-circuits.png", optimize=True)
 
 
 def brick():
@@ -152,11 +151,13 @@ def street():
     image.save(ART / "tram-concrete.png", optimize=True)
 
 if __name__ == "__main__":
-    for i, width, color, side, reverse in (
+    circuits = Image.new("RGB", (4 * 312, 8))
+    for tile, (i, width, color, side, reverse) in enumerate((
         (0, 312, "c2907f", False, False), (1, 136, "b18374", True, False),
         (3, 312, "b98374", False, True), (4, 136, "aa7f71", True, True),
-    ):
-        facade(i, width, color, side, reverse)
+    )):
+        facade(i, width, color, side, reverse, circuits, tile)
+    circuits.save(ART / "window-circuits.png", optimize=True)
     photo_facades()
     brick()
     street()

@@ -56,7 +56,7 @@ public sealed class CampusDayShadows : MonoBehaviour
             faces.Add(first+1);faces.Add(first+2);faces.Add(first+3);
         }
 
-        // The ribbon shaders and these beams use the same circuit atlas, including its bottom two bands.
+        // Each beam samples its matching room on the bottom two facade ribbons.
         foreach(float x in new[]{-10.23f,-7.21f,-4.43f,3.55f,5.87f,8.35f,10.43f}){
             float slope=x<-.65f?4.65f/11.85f:-.80f/11.95f;
             float z=CampusSite.ModelNorth+(2.65f+(x+.65f)*slope)*CampusSite.ModelScale;

@@ -8,7 +8,6 @@ float4 _CampusAtmosphere;
 // Street lamps, progress toward closing time, daylight and the saved evening’s room roster.
 float4 _CampusLights;
 float4 _CampusSunColor;
-sampler2D _CampusWindowCircuits;
 
 // Falling rain, standing water, morning mist and the diffuse light of a distant storm.
 float4 _CampusWeather;
@@ -36,8 +35,22 @@ half3 CampusGrade(half3 baseColor,half indoors)
 
 float2 CampusRibbonCircuit(float u,float tile,float pixels,float band)
 {
-    float column=min(pixels-1,floor(saturate(u)*pixels))+.5;
-    return tex2D(_CampusWindowCircuits,float2((tile*312+column)/1248,1-(band+.5)/8)).rg;
+    // The daylight texture has 26 panes across a wing and 11 across its narrow end.
+    float panes=pixels>200?26:11;
+    float margin=pixels>200?6:4;
+    float usable=pixels-2*margin;
+    float column=floor(saturate(u)*pixels)+.5-margin;
+    if(column<0 || column>=usable)return 0;
+    float bay=column*panes/usable;
+    // Alternating offices, seminar rooms and large studios group whole panes together.
+    float shifted=bay+fmod(band*3+tile*2,9);
+    float block=floor(shifted/9);
+    float part=shifted-block*9;
+    float start=part<2?0:part<5?2:part<6?5:6;
+    float end=part<2?2:part<5?5:part<6?6:9;
+    float room=block*9+start;
+    float seed=frac(room*.618034+band*.413+tile*.733+frac(room*.173+band*.721)*.317+.053);
+    return float2((1+floor(seed*249))/255,saturate((part-start)/(end-start)));
 }
 
 half CampusCircuitPower(float seed)

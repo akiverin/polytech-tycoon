@@ -28,7 +28,6 @@ public static class CampusGround
         var pond=Resources.Load<Shader>("Shaders/CampusPond");
         Shader.SetGlobalFloat("_CampusModelEast",CampusSite.ModelEast);
         Shader.SetGlobalFloat("_CampusModelScale",CampusSite.ModelScale);
-        Shader.SetGlobalTexture("_CampusWindowCircuits",Resources.Load<Texture2D>("CampusModel/window-circuits"));
         ReadLayers(parent,shader,pond,"grounds");
         var campus=new GameObject("Кампус по фотографиям").transform;
         campus.SetParent(parent,false);campus.localPosition=CampusSite.ModelOffset;
