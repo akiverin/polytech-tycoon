@@ -279,6 +279,7 @@ public sealed class CampusLife : MonoBehaviour
     {
         float nextLane=Mathf.MoveTowards(visitor.lateral,lane,step*.87f);
         var direct=visitor.path.At(distance,nextLane);
+        if(!rolling)direct=CampusPathTraffic.Spread(direct,visitor.actor.Profile);
         target=Vector3.MoveTowards(visitor.position,direct,step);
         if(CanAdvance(visitor,target,gap,rolling)){
             if((target-direct).sqrMagnitude<.0004f){visitor.distance=distance;visitor.lateral=nextLane;}
@@ -286,7 +287,7 @@ public sealed class CampusLife : MonoBehaviour
             return true;
         }
         bool Clear(Vector3 spot)=>CanAdvance(visitor,spot,gap,rolling);
-        if(CampusPathTraffic.TryPass(visitor.position,target,Ground(target)-Ground(visitor.position),rolling,Clear,out target)){
+        if(CampusPathTraffic.TryPass(visitor.position,target,Ground(target)-Ground(visitor.position),rolling,visitor.actor.Profile,Clear,out target)){
             TrackProgress(visitor,target,distance);
             return true;
         }

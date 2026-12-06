@@ -229,7 +229,8 @@ public sealed class CampusActor : MonoBehaviour
             roadOffset=Vector3.zero;
             return;
         }
-        Vector3 target=FacultyParking.PedestrianOffset(transform.position);
+        var feet=transform.position;
+        Vector3 target=CampusPathTraffic.Refuge(feet,FacultyParking.PedestrianOffset(feet),Profile>=0?Profile:Look);
         roadOffset=Vector3.MoveTowards(roadOffset,target,Time.deltaTime*(target==Vector3.zero?2.45f:6.4f));
         if(roadOffset.sqrMagnitude<.000001f)return;
         roadDisplayPosition=transform.position+roadOffset;

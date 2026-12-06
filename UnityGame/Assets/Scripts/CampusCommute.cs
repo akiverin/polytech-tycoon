@@ -108,20 +108,20 @@ internal sealed class CampusCommute : MonoBehaviour
                     EveningRide(tier,group,person,departure,out line,out sequence);
                 // Rain changes clothing, not the itinerary or the origin of a bicycle trip.
                 CampusRide gear=publicRoute?CampusRide.OnFoot:CampusTravelArt.RideFor(rider.Look,day);
+                bool alongShore=!publicRoute && (i+i/AcademicState.GroupSize+day)%4==0;
                 if(venue.HasValue && SampleLeisure(venue.Value,person,leave,departure,out var leisure,out bool walking)){
                     rider.SetRide(CampusRide.OnFoot);
                     visible=PlaceRider(rider,leisure,LeisureCaption(venue.Value),walking);
-                }else if(Sample(line,sequence,entry,publicRoute,gear,departure,out var spot,out string activity,out bool waits,out bool onboard,out bool cycling)){
+                }else if(Sample(line,sequence,entry,publicRoute,gear,departure,alongShore,out var spot,out string activity,out bool waits,out bool onboard,out bool cycling)){
                     CampusRide riding=waits || onboard || !cycling?CampusRide.OnFoot:gear;
                     rider.SetRide(riding);
                     if(!onboard){
-                        if(morning && riding==CampusRide.OnFoot)spot=ArrivalLane(spot,i);
                         float flatPace=morning && publicRoute?BriskPace:CampusPace;
                         visible=PlaceRider(rider,spot,activity,!waits,riding!=CampusRide.OnFoot,flatPace);
                     }
                 }
                 // The original save ledger assigns its first 16 flags to students and the next flags to staff.
-                if(i<16)LogPassenger(i,line,sequence,entry,publicRoute,gear,minute,departure);
+                if(i<16)LogPassenger(i,line,sequence,entry,publicRoute,gear,minute,departure,alongShore);
             }
             arriving[i]=visible && morning;
             if(rider.gameObject.activeSelf!=visible)rider.gameObject.SetActive(visible);
@@ -137,18 +137,11 @@ internal sealed class CampusCommute : MonoBehaviour
         }
     }
 
-    static Vector3 ArrivalLane(Vector3 position,int rider)
-    {
-        float capacity=Mathf.InverseLerp(6.5f,11.8f,position.z)*
-            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(.75f,2.4f,Mathf.Abs(position.x-Entrance.x))));
-        int slot=(rider%AcademicState.GroupSize+2*(rider/AcademicState.GroupSize))%6;
-        return position+Vector3.right*((slot-2.5f)*.34f*capacity);
-    }
-
     static Vector2 Ground(Vector3 point)=>new(point.x,point.z);
     internal static float ForecourtGap=>CampusClock.Raining?.66f:.53f;
 
-    static bool SharedPath(Vector2 point)=>point.x>-37f && point.x<50f && point.y>-8.1f && point.y<14f;
+    static bool SharedPath(Vector2 point)=>point.x>CampusSite.RampEnd.x-1.6f && point.x<56f &&
+        point.y>CampusSite.GateZ-4f && point.y<79f;
 
     internal bool CrowdAhead(CampusActor walker,Vector2 start,Vector2 end,float gap,bool joining,bool rolling=false)
     {
@@ -165,13 +158,15 @@ internal sealed class CampusCommute : MonoBehaviour
         Vector3 current=rider.transform.position;
         Vector2 start=Ground(current);
         bool joining=!rider.gameObject.activeSelf;
+        bool walkingOnCampus=walking && activity!="Переходит улицу" && SharedPath(Ground(position));
+        if(walkingOnCampus && !rolling)position=CampusPathTraffic.Spread(position,rider.Profile);
         if(!joining){
             // The timetable selects a target. A visible passenger still walks the distance to it.
             float pace=rolling?5.2f:Mathf.Min(EntranceSpeed(current,flatPace),EntranceSpeed(position,flatPace));
             position=Vector3.MoveTowards(current,position,Mathf.Min(.12f,Time.deltaTime)*pace);
         }
         Vector2 end=Ground(position);
-        if(SharedPath(end) && activity!="Переходит улицу" && walking){
+        if(walkingOnCampus){
             float gap=rolling?.67f:ForecourtGap;
             bool Clear(Vector3 spot)
             {
@@ -181,7 +176,7 @@ internal sealed class CampusCommute : MonoBehaviour
             }
             if(!Clear(position)){
                 var direction=end-start;
-                if(!joining && CampusPathTraffic.TryPass(current,position,direction,rolling,Clear,out var bypass))position=bypass;
+                if(!joining && CampusPathTraffic.TryPass(current,position,direction,rolling,rider.Profile,Clear,out var bypass))position=bypass;
                 else if(joining)return false;
                 else {position=current;walking=false;}
             }
@@ -249,12 +244,12 @@ internal sealed class CampusCommute : MonoBehaviour
 
     static float EmployeeEntry(int person)=>MorningHandoff-2+.25f*Mathf.Min(person,6);
 
-    void LogPassenger(int id,int line,int sequence,float entry,bool useTransit,CampusRide gear,float minute,float leave=EveningWalk)
+    void LogPassenger(int id,int line,int sequence,float entry,bool useTransit,CampusRide gear,float minute,float leave=EveningWalk,bool alongShore=false)
     {
         if(minute>=entry && minute<560)state.CreditTransit(1<<id,true);
         if(minute<leave || minute>=1318)return;
         float departure=useTransit?new WalkToStop(false,line,sequence,leave).doorTime+BoardMinutes:
-            WalkHomeEnd(WalkLeave(sequence,leave),line,gear);
+            WalkHomeEnd(WalkLeave(sequence,leave),line,gear,alongShore);
         if(minute>=departure)state.CreditTransit(1<<id,false);
     }
 
@@ -269,7 +264,7 @@ internal sealed class CampusCommute : MonoBehaviour
         bool morning=Minute<entry;
         bool route=morning?StaffMorningRide(tier,actor.Job,cohort,person,entry,ref cohort,ref sequence):
             AvailableEveningRide(tier,cohort,sequence,EveningWalk);
-        if(!Sample(cohort,sequence,entry,route,CampusRide.OnFoot,EveningWalk,
+        if(!Sample(cohort,sequence,entry,route,CampusRide.OnFoot,EveningWalk,false,
                    out var spot,out string detail,out bool waiting,out aboard,out _)){
             if(Minute<EveningWalk)return false;
             aboard=true;detail="Ушёл домой";
@@ -343,7 +338,7 @@ internal sealed class CampusCommute : MonoBehaviour
         }
     }
 
-    static bool Sample(int cohort,int person,float morningEntry,bool publicRoute,CampusRide gear,float departure,
+    static bool Sample(int cohort,int person,float morningEntry,bool publicRoute,CampusRide gear,float departure,bool alongShore,
         out Vector3 sample,out string activity,out bool waiting,out bool aboard,out bool cycling)
     {
         cohort%=4;
@@ -351,7 +346,7 @@ internal sealed class CampusCommute : MonoBehaviour
         bool morning=now<morningEntry;
         sample=Entrance;activity="На кампусе";waiting=false;aboard=false;cycling=false;
         if(!morning && now<departure)return false;
-        if(!publicRoute)return WalkWithoutRoute(cohort,person,morningEntry,gear,now,departure,out sample,out activity,out cycling);
+        if(!publicRoute)return WalkWithoutRoute(cohort,person,morningEntry,gear,now,departure,alongShore,out sample,out activity,out cycling);
 
         var walk=new WalkToStop(morning,cohort,person,departure);
         if(!morning && now<walk.leave)return false;
@@ -411,17 +406,17 @@ internal sealed class CampusCommute : MonoBehaviour
     static float WalkLeave(int person,float departure)=>departure+Mathf.Min(person,6)*.52f;
     static float ApproachMinutes(int line,CampusRide gear)=>TravelMinutes(CampusTravelArt.ApproachMetres(line,gear),
         gear==CampusRide.Bicycle?5.15f:gear==CampusRide.Scooter?4.7f:CampusPace);
-    static float DismountMinutes(CampusRide gear)=>TravelMinutes(CampusTravelArt.DismountMetres(gear),CampusPace);
-    static float WalkDuration(int line,CampusRide gear)=>ApproachMinutes(line,gear)+DismountMinutes(gear)+StairMinutes;
-    static float WalkHomeEnd(float start,int line,CampusRide gear)=>Mathf.Min(start+WalkDuration(line,gear),1320f);
-    static bool WalkWithoutRoute(int line,int person,float entry,CampusRide gear,float now,float departure,
+    static float DismountMinutes(CampusRide gear,bool alongShore)=>TravelMinutes(CampusTravelArt.DismountMetres(gear,alongShore),CampusPace);
+    static float WalkHomeEnd(float start,int line,CampusRide gear,bool alongShore)
+        =>Mathf.Min(start+ApproachMinutes(line,gear)+DismountMinutes(gear,alongShore)+StairMinutes,1320f);
+    static bool WalkWithoutRoute(int line,int person,float entry,CampusRide gear,float now,float departure,bool alongShore,
         out Vector3 spot,out string activity,out bool cycling)
     {
         bool morning=now<entry;
-        float approach=ApproachMinutes(line,gear),dismount=DismountMinutes(gear),stairs=StairMinutes;
+        float approach=ApproachMinutes(line,gear),dismount=DismountMinutes(gear,alongShore),stairs=StairMinutes;
         float duration=approach+dismount+stairs;
         float start=morning?entry-duration:WalkLeave(person,departure);
-        float end=morning?entry:WalkHomeEnd(start,line,gear);
+        float end=morning?entry:Mathf.Min(start+duration,1320f);
         if(end<=start || now<start || now>=end){
             spot=Entrance;activity="Ушёл домой";cycling=false;return false;
         }
@@ -431,7 +426,7 @@ internal sealed class CampusCommute : MonoBehaviour
         if(elapsed<approach)
             spot=CampusTravelArt.CycleCommute(Mathf.InverseLerp(0,approach,elapsed),line,gear,person,morning);
         else if(elapsed<approach+dismount)
-            spot=CampusTravelArt.WalkFromParking(Mathf.InverseLerp(approach,approach+dismount,elapsed),gear,person,morning);
+            spot=CampusTravelArt.WalkFromParking(Mathf.InverseLerp(approach,approach+dismount,elapsed),gear,person,morning,alongShore);
         else
             spot=SampleStairs(Mathf.InverseLerp(approach+dismount,duration,elapsed));
         string mode=cycling?(gear==CampusRide.Bicycle?"едет на велосипеде":"едет на самокате"):"идёт пешком";
