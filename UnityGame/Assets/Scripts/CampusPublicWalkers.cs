@@ -74,9 +74,10 @@ internal sealed class CampusPublicWalkers : MonoBehaviour
         return dogFrames[breed,direction,frame]=Sprite.Create(dogSheet,tile,new Vector2(.5f,.045f),30,0,SpriteMeshType.FullRect);
     }
 
-    static Vector3 Place(Walker walker)
+    static Vector3 Place(Walker walker,float? progress=null)
     {
-        float z=walker.direction>0?MinZ+walker.progress:MaxZ-walker.progress;
+        float distance=progress??walker.progress;
+        float z=walker.direction>0?MinZ+distance:MaxZ-distance;
         float shelter=Mathf.Clamp01(1-Mathf.Abs(z-CampusTraffic.StopZ(2))/4.3f);
         float lane=walker.direction>0?Mathf.Lerp(walker.lane,-4.87f,Mathf.SmoothStep(0,1,shelter)):walker.lane;
         float pavement=shelter>.35f && lane>-6.24f?.218f:.174f;
@@ -95,12 +96,18 @@ internal sealed class CampusPublicWalkers : MonoBehaviour
                 float gap=Mathf.Repeat(ahead.progress-walker.progress,RouteLength);
                 step=Mathf.Min(step,Mathf.Max(0,gap-2.1f));
             }
-            float previous=walker.progress;
-            walker.progress=Mathf.Repeat(previous+step,RouteLength);
-            Vector3 feet=Place(walker);
+            float proposed=Mathf.Repeat(walker.progress+step,RouteLength);
+            Vector3 feet=Place(walker,proposed);
             Vector3 start=walker.person.transform.position;
-            if(walker.progress>=previous && !CampusPedestrians.Clear(walker.person,start,feet,CampusPedestrians.OutdoorGap)){
-                walker.progress=previous;feet=start;step=0;
+            if(proposed>=walker.progress){
+                var look=Place(walker,Mathf.Min(RouteLength,proposed+1.47f));
+                var reached=CampusPedestrians.Advance(walker.person,start,feet,step*1.17f,CampusPedestrians.OutdoorGap,look);
+                if((reached-feet).sqrMagnitude<.000005f)walker.progress=proposed;
+                else step=Vector3.Distance(start,reached);
+                feet=reached;
+            }else{
+                walker.progress=proposed;
+                CampusPedestrians.Stop(walker.person);
             }
             walker.clock+=step/walker.speed;
             CampusCommute.Step(walker.person,feet,"Гуляет по городскому тротуару",camera,step>.001f);

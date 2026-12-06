@@ -105,6 +105,7 @@ public sealed class CampusActor : MonoBehaviour
     bool sitting,eating;
     Vector3 seatForward,roadOffset,roadDisplayPosition;
     bool showingRoadOffset;
+    float passOpacity=1;
     public int Look => look;
     internal CampusJob Job;
     internal int EmployeeId, Building, Floor;
@@ -112,6 +113,7 @@ public sealed class CampusActor : MonoBehaviour
     internal bool Selectable=true,IsEnrolled;
     internal bool OnFooting=true;
     internal bool IsSitting=>sitting;
+    internal CampusPedestrians.Passage Passage;
     internal Vector3 RoadFeet=>showingRoadOffset?transform.position:transform.position+roadOffset;
     internal string WaitingRoom;
     internal Sprite Portrait => Job==CampusJob.Medic?CampusServices.MedicPortrait:Job==CampusJob.Cleaner?GetComponent<SpriteRenderer>().sprite:
@@ -174,6 +176,7 @@ public sealed class CampusActor : MonoBehaviour
         obj.transform.SetParent(transform,false);
         var layer=obj.AddComponent<SpriteRenderer>();
         layer.sharedMaterial=display.sharedMaterial;
+        layer.color=display.color;
         layer.spriteSortPoint=SpriteSortPoint.Pivot;
         return layer;
     }
@@ -227,6 +230,7 @@ public sealed class CampusActor : MonoBehaviour
         CampusPedestrians.Remove(this);
         RestoreRoadPosition();
         roadOffset=Vector3.zero;
+        if(passOpacity<1)ApplyPassOpacity(1);
     }
 
     void YieldAtRoad()
@@ -246,8 +250,24 @@ public sealed class CampusActor : MonoBehaviour
         showingRoadOffset=true;
     }
 
+    static void SetPassOpacity(SpriteRenderer sprite,float opacity)
+    {
+        if(!sprite)return;
+        var color=sprite.color;
+        if(color.a==opacity)return;
+        color.a=opacity;sprite.color=color;
+    }
+
+    void ApplyPassOpacity(float opacity)
+    {
+        passOpacity=opacity;
+        SetPassOpacity(display,opacity);SetPassOpacity(travelArt,opacity);
+    }
+
     void LateUpdate(){
         YieldAtRoad();
+        float opacity=CampusPedestrians.IsFaded(this)?.54f:1;
+        if(opacity!=passOpacity)ApplyPassOpacity(opacity);
         if(Job==CampusJob.Medic)return;
         if(Job==CampusJob.Cleaner || Job==CampusJob.Guard){UpdateTravelArt();return;}
         if(look==CampusSprites.LookCount)SetPose(0,(int)(Time.time*3.3f));

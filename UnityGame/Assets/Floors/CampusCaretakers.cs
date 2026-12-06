@@ -125,17 +125,19 @@ internal sealed class CampusCaretakers
                 continue;
             }
             var before=w.feet;
+            var lookAhead=before;
             bool walkingHere=w.figure.gameObject.activeSelf && w.figure.gameObject.layer==0 &&
                 w.actor.Building==c.building && w.actor.Floor==c.floor;
             w.figure.gameObject.layer=0;
             if(w.job==null)PickJob(w,s);
             if(w.job!=null){
                 if(w.transit>0){
-                    w.feet=Vector3.MoveTowards(w.feet,Point(c.building,1.45f,-.21f),dt*2.35f);
+                    lookAhead=Point(c.building,1.45f,-.21f);
+                    w.feet=Vector3.MoveTowards(w.feet,lookAhead,dt*2.35f);
                     w.transit-=dt;
                     if(w.transit<=0){c.building=w.job.building;c.floor=w.job.floor;w.feet=Point(c.building,1.45f,0);}
                 }else{
-                    Vector3 dest=Trash(w.job,w.slot);dest.x-=.20f;
+                    Vector3 dest=Trash(w.job,w.slot);dest.x-=.20f;lookAhead=dest;
                     Vector3 delta=dest-w.feet;
                     if(delta.sqrMagnitude>.018f){
                         float x=Mathf.MoveTowards(w.feet.x,dest.x,dt*(1.38f+.27f*c.grade));
@@ -152,7 +154,9 @@ internal sealed class CampusCaretakers
             bool show=plan!=null && plan.building==c.building && plan.level==c.floor && cam.cullingMask==1;
             w.actor.Building=c.building;w.actor.Floor=c.floor;
             w.actor.Activity=w.transit>0?"Переходит на другой этаж":brushing?"Убирает мусор":w.job!=null?"Идёт к мусору":"Дежурит в коридоре";
-            if(show && walkingHere)w.feet=CampusPedestrians.Move(w.actor,before,w.feet,(w.feet-before).magnitude,CampusPedestrians.IndoorGap);
+            if(show && walkingHere && (w.feet-before).sqrMagnitude>.000001f)
+                w.feet=CampusPedestrians.Advance(w.actor,before,w.feet,(w.feet-before).magnitude,CampusPedestrians.IndoorGap,lookAhead);
+            else if(show && walkingHere)CampusPedestrians.Stop(w.actor);
             else if(show)show=CampusPedestrians.Admit(w.actor,w.feet,CampusPedestrians.IndoorGap);
             w.figure.position=w.feet;
             w.figure.gameObject.SetActive(show);

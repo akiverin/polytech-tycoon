@@ -150,6 +150,7 @@ public sealed class CampusLife : MonoBehaviour
         foreach(var visitor in visitors){
             switch(visitor.activity){
                 case Activity.Bench:
+                    CampusPedestrians.Stop(visitor.actor);
                     visitor.actor.SetRide(CampusRide.OnFoot);
                     visitor.actor.SetSeated(false,(int)(Time.time*1.35f),CampusBenches.Facing(visitor.chair));
                     visitor.actor.Activity="Читает на скамейке";
@@ -176,8 +177,9 @@ public sealed class CampusLife : MonoBehaviour
     {
         float lane=visitor.direction*visitor.lane;
         Vector3 end=visitor.path.At(visitor.distance,lane);
-        Vector3 next=Vector3.MoveTowards(visitor.position,end,dt*.95f);
-        if(CanAdvance(visitor,next,WalkGap)){
+        var lookAhead=visitor.path.At(visitor.distance+visitor.direction*1.28f,lane);
+        Vector3 next=CampusPedestrians.Advance(visitor.actor,visitor.position,end,dt*.95f,WalkGap,lookAhead);
+        if((next-visitor.position).sqrMagnitude>.000002f){
             Move(visitor,next,"Идёт по набережной",camera,true);
             visitor.blocked=0;
         }else if((visitor.blocked+=dt)>1.1f){
@@ -195,6 +197,7 @@ public sealed class CampusLife : MonoBehaviour
     {
         CampusVenue venue=visitor.venue.Value;
         if((visitor.pause-=dt)>0 && CanVisit(venue)){
+            CampusPedestrians.Stop(visitor.actor);
             visitor.actor.SetRide(CampusRide.OnFoot);
             Move(visitor,visitor.position,VisitActivity(venue),camera,false);
             return;
@@ -225,10 +228,6 @@ public sealed class CampusLife : MonoBehaviour
             visitor.path==stroll?"Гуляет во дворе кампуса":"Гуляет по набережной";
         if(!Advance(visitor,distance,lane,gap,pace*dt,rolling,out var target)){
             Move(visitor,visitor.position,activity,camera,false);
-            if((visitor.blocked+=dt)>2.10f+visitor.number%5*.21f){
-                visitor.blocked=0;
-                visitor.direction=-visitor.direction;
-            }
             return;
         }
         visitor.blocked=0;
@@ -254,14 +253,16 @@ public sealed class CampusLife : MonoBehaviour
         float nextLane=Mathf.MoveTowards(visitor.lateral,lane,step*.87f);
         var direct=visitor.path.At(distance,nextLane);
         if(!rolling)direct=CampusPathTraffic.Spread(direct,visitor.actor.Profile);
-        target=Vector3.MoveTowards(visitor.position,direct,step);
-        if(CanAdvance(visitor,target,gap)){
+        var lookAhead=visitor.path.At(distance+visitor.direction*1.52f,nextLane);
+        target=CampusPedestrians.Advance(visitor.actor,visitor.position,direct,step,gap,lookAhead);
+        if((target-visitor.position).sqrMagnitude>step*step*.16f){
             if((target-direct).sqrMagnitude<.0004f){visitor.distance=distance;visitor.lateral=nextLane;}
             else TrackProgress(visitor,target,distance);
             return true;
         }
         bool Clear(Vector3 spot)=>CanAdvance(visitor,spot,gap);
-        if(CampusPathTraffic.TryPass(visitor.position,target,Ground(target)-Ground(visitor.position),rolling,visitor.actor.Profile,Clear,out target)){
+        var desired=Vector3.MoveTowards(visitor.position,direct,step);
+        if(CampusPathTraffic.TryPass(visitor.position,desired,Ground(desired)-Ground(visitor.position),rolling,visitor.actor.Profile,Clear,out target)){
             TrackProgress(visitor,target,distance);
             return true;
         }

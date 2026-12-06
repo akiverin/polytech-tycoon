@@ -10,7 +10,6 @@ internal sealed partial class CohortJourney
         public readonly List<Vector3> path = new List<Vector3>(10);
         public int next, finalPose, arrivalIndex, galleryStart;
         public float delay,mealWait;
-        float blockedFor;
         Vector3 routeOrigin;
         public bool visible, carrying, commuting;
         public FloorTraffic traffic;
@@ -26,7 +25,7 @@ internal sealed partial class CohortJourney
                 (Position-origin).sqrMagnitude<.0005f;
             waitingFacing=seatFacing;
             bool stationary=actor.gameObject.activeSelf && (Position-origin).sqrMagnitude<.0005f;
-            routeOrigin=origin;blockedFor=0;
+            routeOrigin=origin;CampusPedestrians.Stop(actor);
             aheadAtDoor=null;clearByWaypoint=0;galleryStart=-1;
             actor.transform.position=origin; visible=show;
             actor.gameObject.SetActive(show && (stationary || wait<=0 && CampusPedestrians.Admit(actor,origin,Gap))); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
@@ -38,6 +37,7 @@ internal sealed partial class CohortJourney
             if(!visible)return true;
             delay=Mathf.Max(0,delay-dt);
             if(delay>0 || aheadAtDoor!=null && aheadAtDoor.visible && aheadAtDoor.next<aheadAtDoor.clearByWaypoint){
+                CampusPedestrians.Stop(actor);
                 if(seatedWhileWaiting)actor.SetSeated(false,(int)(animation*1.4f),waitingFacing);
                 else actor.SetPose(4,(int)(animation*1.6f));
                 return false;
@@ -57,23 +57,22 @@ internal sealed partial class CohortJourney
                 float pace=actor.gameObject.layer==8?CampusCommute.EntranceSpeed(old):
                     Mathf.Abs(target.y-segmentStart.y)>.07f?1.12f:3.1f;
                 float travel=remainingTime*pace;
-                float allowed=distance<.0001f?travel:CampusPedestrians.Clearance(actor,old,remaining/distance,Mathf.Min(travel,distance),Gap);
-                if(distance>allowed+.0001f)
-                {
-                    if(allowed>.008f){
-                        blockedFor=0;
-                        actor.transform.position=Vector3.MoveTowards(old,target,allowed);
-                    }else if((blockedFor+=dt)>.28f){
-                        if(CampusPedestrians.Sidestep(actor,old,segmentStart,target,travel,out var sidestep)){
-                            actor.transform.position=sidestep;
-                        }
-                    }
+                var lookAhead=target;
+                if(next+1<path.Count && Vector3.Dot((path[next+1]-target).normalized,remaining.normalized)>.65f)
+                    lookAhead=path[next+1];
+                var reached=CampusPedestrians.Advance(actor,old,target,travel,Gap,lookAhead);
+                if((reached-target).sqrMagnitude>.00000001f){
+                    if((reached-old).sqrMagnitude<.00003f && actor.gameObject.layer!=8 &&
+                        CampusPedestrians.BlockedFor(actor)>.23f &&
+                        CampusPedestrians.Sidestep(actor,old,segmentStart,target,travel,out var sidestep))reached=sidestep;
+                    actor.transform.position=reached;
                     break;
                 }
-                actor.transform.position=target; remainingTime=Mathf.Max(0,remainingTime-distance/pace); next++;blockedFor=0;
+                actor.transform.position=target; remainingTime=Mathf.Max(0,remainingTime-distance/pace); next++;
             }
             if(next>=path.Count)
             {
+                CampusPedestrians.Stop(actor);
                 if(finalPose<0){visible=false;actor.gameObject.SetActive(false);}
                 else if(finalPose==5 || finalPose==6)actor.SetSeated(finalPose==6,(int)(animation*1.4f),seatFacing);
                 else actor.SetPose(finalPose,(int)(animation*2f));

@@ -150,18 +150,22 @@ internal sealed class CampusCommute : MonoBehaviour
         bool joining=!rider.gameObject.activeSelf;
         bool walkingOnCampus=walking && activity!="Переходит улицу" && SharedPath(Ground(position));
         if(walkingOnCampus && !rolling)position=CampusPathTraffic.Spread(position,rider.Profile);
-        if(!joining){
-            // The timetable selects a target. A visible passenger still walks the distance to it.
-            float pace=rolling?5.2f:Mathf.Min(EntranceSpeed(current,flatPace),EntranceSpeed(position,flatPace));
-            position=Vector3.MoveTowards(current,position,Mathf.Min(.12f,Time.deltaTime)*pace);
-        }
         float gap=rolling?.67f:ForecourtGap;
-        bool Clear(Vector3 spot)=>CampusPedestrians.Clear(rider,current,spot,gap,joining);
-        if(!Clear(position)){
-            var direction=Ground(position)-Ground(current);
-            if(!joining && walkingOnCampus && CampusPathTraffic.TryPass(current,position,direction,rolling,rider.Profile,Clear,out var bypass))position=bypass;
-            else if(joining)return false;
-            else {position=CampusPedestrians.Move(rider,current,position,(position-current).magnitude,gap);walking=true;}
+        if(joining){
+            CampusPedestrians.Stop(rider);
+            if(!CampusPedestrians.Admit(rider,position,gap))return false;
+        }else{
+            var goal=position;
+            float pace=rolling?5.2f:Mathf.Min(EntranceSpeed(current,flatPace),EntranceSpeed(goal,flatPace));
+            float step=Mathf.Min(.12f,Time.deltaTime)*pace;
+            bool recover=walking && activity!="Переходит улицу" && !activity.StartsWith("Садится") && !activity.StartsWith("Выходит");
+            position=CampusPedestrians.Advance(rider,current,goal,step,gap,goal,recover);
+            if(walkingOnCampus && (position-current).sqrMagnitude<step*step*.16f){
+                var bounded=Vector3.MoveTowards(current,goal,step);
+                var direction=Ground(bounded)-Ground(current);
+                if(CampusPathTraffic.TryPass(current,bounded,direction,rolling,rider.Profile,
+                    spot=>CampusPedestrians.Clear(rider,current,spot,gap),out var bypass))position=bypass;
+            }
         }
         Step(rider,position,activity,world.Cam,walking);
         FitDoorway(rider,position.y);
@@ -265,11 +269,13 @@ internal sealed class CampusCommute : MonoBehaviour
             if(walkingOutside){
                 var current=actor.transform.position;
                 var limit=Mathf.Min(.12f,Time.deltaTime)*EntranceSpeed(current,route?BriskPace:CampusPace);
-                var step=Vector3.MoveTowards(current,spot,limit);
-                bool Clear(Vector3 next)=>CampusPedestrians.Clear(actor,current,next,ForecourtGap);
-                if(!Clear(step) && CampusPathTraffic.TryPass(current,step,Ground(step)-Ground(current),false,
-                        actor.EmployeeId,Clear,out var bypass))spot=bypass;
-                else spot=CampusPedestrians.Move(actor,current,spot,limit,ForecourtGap);
+                var desired=spot;
+                bool recover=!waiting && detail!="Переходит улицу" && !detail.StartsWith("Садится") && !detail.StartsWith("Выходит");
+                spot=CampusPedestrians.Advance(actor,current,desired,limit,ForecourtGap,desired,recover);
+                var step=Vector3.MoveTowards(current,desired,limit);
+                if((spot-current).sqrMagnitude<limit*limit*.16f && recover &&
+                    CampusPathTraffic.TryPass(current,step,Ground(step)-Ground(current),false,actor.EmployeeId,
+                        next=>CampusPedestrians.Clear(actor,current,next,ForecourtGap),out var bypass))spot=bypass;
             }else if(!CampusPedestrians.Admit(actor,spot,ForecourtGap))aboard=true;
         }
         if(aboard && route)spot=CampusTraffic.StopPoint(Minute<EveningWalk,cohort);

@@ -104,11 +104,14 @@ internal sealed class CampusProjectVisit
             if(!Clear(feet)){
                 passedAt=distance;
                 feet=campusPath.At(nextDistance,outer*taper);
-                if(!Clear(feet)){actor.TravelPose(Vector3.zero,camera);return;}
             }
         }else feet=entrancePath.At(nextDistance-campusPath.Length);
         // When weather turns, merge onto the opposite lane gradually.
-        Move(feet,camera,arriving?OnTheWay():"Возвращается в корпус",dt);
+        float ahead,nextSection=nextDistance<=campusPath.Length?campusPath.Length:distanceToActivity;
+        if(arriving)ahead=Mathf.Min(nextSection,nextDistance+1.5f);
+        else ahead=Mathf.Max(nextSection==campusPath.Length?0:campusPath.Length,nextDistance-1.5f);
+        Vector3 look=ahead<=campusPath.Length?campusPath.At(ahead):entrancePath.At(ahead-campusPath.Length);
+        Move(feet,camera,arriving?OnTheWay():"Возвращается в корпус",dt,look);
         if((actor.transform.position-feet).sqrMagnitude>.0001f)return;
         distance=nextDistance;
         if(arriving && distance>=distanceToActivity)phase=Phase.Activity;
@@ -152,9 +155,11 @@ internal sealed class CampusProjectVisit
         }
     }
 
-    void Move(Vector3 target,Camera camera,string caption,float dt)
+    void Move(Vector3 target,Camera camera,string caption,float dt,Vector3? lookAhead=null)
     {
-        Vector3 foot=CampusPedestrians.Move(actor,actor.transform.position,target,pace*Mathf.Min(dt,.18f)*1.18f,CampusPedestrians.OutdoorGap);
+        float step=pace*Mathf.Min(dt,.18f)*1.18f;
+        Vector3 foot=CampusPedestrians.Advance(actor,actor.transform.position,target,step,CampusPedestrians.OutdoorGap,lookAhead??target,
+            lookAhead.HasValue);
         CampusCommute.Step(actor,foot,caption,camera,true);
     }
 

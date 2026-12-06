@@ -93,7 +93,7 @@ internal sealed class CampusFloorLife : MonoBehaviour
                 if(!CampusPedestrians.Admit(actor,current,CampusPedestrians.IndoorGap))continue;
                 actor.gameObject.SetActive(true);
             }
-            var next=CampusPedestrians.Move(actor,current,wanted,step,CampusPedestrians.IndoorGap);
+            var next=CampusPedestrians.Advance(actor,current,wanted,step,CampusPedestrians.IndoorGap,end);
             if((next-wanted).sqrMagnitude<.000004f)w.progress=nextProgress;
             else if((next-current).sqrMagnitude<.000002f && CampusPedestrians.Sidestep(actor,current,origin,end,step,out var side))next=side;
             actor.transform.position=next;

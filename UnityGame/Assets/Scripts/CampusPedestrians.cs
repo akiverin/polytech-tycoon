@@ -5,10 +5,48 @@ using UnityEngine;
 internal static class CampusPedestrians
 {
     internal const float IndoorGap=.43f, OutdoorGap=.55f;
+    const float MeaningfulProgress=.18f, ReportAfter=1.1f, RecoverAfter=1.65f, PassSeconds=1f;
+    static int sequence;
+    internal static int Stalls { get; private set; }
+    internal static int Passes { get; private set; }
+    internal static float LongestStall { get; private set; }
+    internal static System.Action<CampusActor,CampusActor,float,bool> RecoveryObserved;
+
+    internal struct Passage
+    {
+        internal int order, frame;
+        internal CampusActor blocker, passing;
+        internal Vector3 anchor,heading,lookAhead;
+        internal float since,until,opacityUntil,cooldown;
+        internal bool stalled, reported;
+    }
+
     static readonly HashSet<CampusActor> active=new();
 
-    internal static void Add(CampusActor actor)=>active.Add(actor);
-    internal static void Remove(CampusActor actor)=>active.Remove(actor);
+    internal static void Add(CampusActor actor)
+    {
+        if(actor.Passage.order==0)actor.Passage.order=++sequence;
+        active.Add(actor);
+    }
+    internal static void Remove(CampusActor actor)
+    {
+        active.Remove(actor);
+        actor.Passage=new Passage{order=actor.Passage.order};
+    }
+
+    internal static void Stop(CampusActor actor)=>actor.Passage=new Passage{
+        order=actor.Passage.order,opacityUntil=actor.Passage.opacityUntil,cooldown=actor.Passage.cooldown
+    };
+
+    internal static bool IsPassing(CampusActor actor)=>actor.Passage.passing && Time.unscaledTime<actor.Passage.until;
+    internal static bool IsFaded(CampusActor actor)=>Time.unscaledTime<actor.Passage.opacityUntil;
+
+    static bool PassingPair(CampusActor actor,CampusActor other,float now)
+        =>actor.Passage.passing==other && now<actor.Passage.until ||
+            other.Passage.passing==actor && now<other.Passage.until;
+
+    internal static float BlockedFor(CampusActor actor)=>actor.Passage.stalled && Time.frameCount-actor.Passage.frame<=1?
+        Time.unscaledTime-actor.Passage.since:0;
 
     static bool Neighbors(CampusActor actor,CampusActor other)
         =>other!=actor && other && other.gameObject.layer==actor.gameObject.layer &&
@@ -32,11 +70,18 @@ internal static class CampusPedestrians
     }
 
     internal static float Clearance(CampusActor actor,Vector3 start,Vector3 direction,float distance,float gap,bool visual=false)
+        =>Clearance(actor,start,direction,distance,gap,visual,out _);
+
+    static float Clearance(CampusActor actor,Vector3 start,Vector3 direction,float distance,float gap,bool visual,out CampusActor blocker)
     {
+        blocker=null;
         if(!actor.gameObject.activeInHierarchy)return distance;
+        float now=Time.unscaledTime;
         foreach(var other in active){
-            if(!Neighbors(actor,other))continue;
-            distance=Clearance(start,direction,distance,visual?other.RoadFeet:other.transform.position,Gap(other,gap));
+            if(!Neighbors(actor,other) || !visual && PassingPair(actor,other,now))continue;
+            float limit=Clearance(start,direction,distance,visual?other.RoadFeet:other.transform.position,Gap(other,gap));
+            if(limit>=distance)continue;
+            distance=limit;blocker=other;
             if(distance<.0001f)break;
         }
         return distance;
@@ -74,6 +119,83 @@ internal static class CampusPedestrians
         if(distance<.0001f)return target;
         float allowed=Clearance(actor,start,movement/distance,Mathf.Min(travel,distance),gap,visual);
         return start+movement*(allowed/distance);
+    }
+
+    internal static Vector3 Advance(CampusActor actor,Vector3 start,Vector3 target,float travel,float gap,
+        Vector3 lookAhead,bool recover=true)
+    {
+        var motion=target-start;
+        float distance=motion.magnitude,step=Mathf.Min(travel,distance);
+        if(distance<.0001f || step<=0)return start;
+        Vector3 heading=motion/distance;
+        float allowed=Clearance(actor,start,heading,step,gap,false,out var blocker);
+        ref Passage passage=ref actor.Passage;
+        if(!recover){Stop(actor);return start+heading*allowed;}
+        if(!actor.gameObject.activeInHierarchy)return start+heading*allowed;
+        float now=Time.unscaledTime;
+        if(passage.stalled && (Time.frameCount-passage.frame>1 ||
+            (start-passage.anchor).sqrMagnitude>=MeaningfulProgress*MeaningfulProgress)){
+            passage.stalled=false;passage.reported=false;passage.blocker=null;
+        }
+        passage.frame=Time.frameCount;passage.heading=heading;passage.lookAhead=lookAhead;
+        if(!blocker || allowed>=step*.45f)return start+heading*allowed;
+        if(Time.frameCount-blocker.Passage.frame<=1 && Vector3.Dot(blocker.Passage.heading,heading)>.58f){
+            // Wait behind someone headed the same way. Their own route resolves the obstruction ahead.
+            passage.stalled=false;passage.reported=false;passage.blocker=null;
+            return start+heading*allowed;
+        }
+        if(!passage.stalled){
+            passage.stalled=true;passage.since=now;passage.anchor=start;
+        }
+        passage.blocker=blocker;
+        float seconds=now-passage.since;
+        LongestStall=Mathf.Max(LongestStall,seconds);
+        if(!passage.reported && seconds>=ReportAfter){
+            passage.reported=true;
+            Stalls++;
+            RecoveryObserved?.Invoke(actor,blocker,seconds,false);
+        }
+        if(seconds<RecoverAfter || now<passage.cooldown || !CanPass(actor,blocker,start,heading,lookAhead,gap,now))
+            return start+heading*allowed;
+        passage.passing=blocker;passage.until=passage.opacityUntil=now+PassSeconds;passage.cooldown=now+PassSeconds*2;
+        passage.stalled=false;passage.reported=false;
+        Passes++;
+        RecoveryObserved?.Invoke(actor,blocker,seconds,true);
+        return start+heading*Clearance(actor,start,heading,step,gap);
+    }
+
+    static bool CanPass(CampusActor actor,CampusActor blocker,Vector3 start,Vector3 motion,Vector3 lookAhead,float gap,float now)
+    {
+        if(actor.IsSitting || !actor.OnFooting || IsPassing(blocker))return false;
+        if(!ClearBeyond(actor,blocker,start,motion,lookAhead,gap))return false;
+        ref Passage other=ref blocker.Passage;
+        bool reciprocal=other.blocker==actor && other.stalled && Time.frameCount-other.frame<=1 && now-other.since>.7f;
+        // Only yield priority if the person on the other side can actually go first.
+        return !reciprocal || other.order>=actor.Passage.order ||
+            !ClearBeyond(blocker,actor,blocker.transform.position,other.heading,other.lookAhead,gap);
+    }
+
+    static bool ClearBeyond(CampusActor actor,CampusActor blocker,Vector3 start,Vector3 motion,Vector3 lookAhead,float gap)
+    {
+        Vector3 heading=Vector3.ProjectOnPlane(motion,Vector3.up).normalized;
+        var other=blocker.transform.position;
+        float required=Gap(blocker,gap);
+        // No recovery onto a shared endpoint. Both people need space to separate afterwards.
+        if(Vector3.Dot(lookAhead-other,heading)<required+.07f || Mathf.Abs(motion.y)>.48f)return false;
+        float advance=Vector3.Dot(other-start,heading)+required+.12f;
+        var landing=start+motion*(advance/Mathf.Max(.08f,Vector3.Dot(motion,heading)));
+        foreach(var neighbor in active){
+            if(neighbor==blocker || !Neighbors(actor,neighbor))continue;
+            var delta=neighbor.transform.position-landing;
+            if(Mathf.Abs(delta.y)>.23f)continue;
+            delta.y=0;
+            float needed=Gap(neighbor,gap);
+            if(delta.sqrMagnitude>=needed*needed)continue;
+            // Opposing movers can pass one pair at a time. Other people still block every step.
+            if(Time.frameCount-neighbor.Passage.frame<=1 && Vector3.Dot(neighbor.Passage.heading,heading)<-.5f)continue;
+            return false;
+        }
+        return true;
     }
 
     internal static bool Sidestep(CampusActor actor,Vector3 start,Vector3 origin,Vector3 end,float travel,out Vector3 next)

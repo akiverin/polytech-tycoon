@@ -166,6 +166,9 @@ public sealed class CampusOptions : MonoBehaviour
                 floors.GameState.SetUnlimitedBudget(false);
                 consoleMessage="Обычный бюджет восстановлен.";
                 break;
+            case "crowd":
+                consoleMessage=$"Заторы {CampusPedestrians.Stalls} · обходы {CampusPedestrians.Passes} · макс. {CampusPedestrians.LongestStall:0.0} с";
+                break;
             default: consoleMessage="Команда не найдена.";break;
         }
         CampusSound.Play("tap");
@@ -202,9 +205,10 @@ public sealed class CampusOptions : MonoBehaviour
                 autocorrection:false,multiline:false,secure:false,alert:false,textPlaceholder:"",characterLimit:64);
         if(CampusUI.Button(new Rect(field.xMax+6,77,105,36),"Выполнить",CampusUI.Gold,CampusUI.Ink,14) || enter)
             RunCommand();
-        float half=(content-6)*.5f;
-        if(CampusUI.Button(new Rect(margin,124,half,29),"money infinite",CampusUI.Soft,CampusUI.Ink,13))command="money infinite";
-        if(CampusUI.Button(new Rect(margin+half+6,124,half,29),"money normal",CampusUI.Soft,CampusUI.Ink,13))command="money normal";
+        float third=(content-12)/3;
+        if(CampusUI.Button(new Rect(margin,124,third,29),"money infinite",CampusUI.Soft,CampusUI.Ink,13))command="money infinite";
+        if(CampusUI.Button(new Rect(margin+third+6,124,third,29),"money normal",CampusUI.Soft,CampusUI.Ink,13))command="money normal";
+        if(CampusUI.Button(new Rect(margin+2*(third+6),124,third,29),"crowd",CampusUI.Soft,CampusUI.Ink,13))command="crowd";
         CampusUI.Label(new Rect(margin,165,content,26),consoleMessage,14,CampusUI.Cream);
         GUI.EndGroup();
         if(close)CloseConsole();

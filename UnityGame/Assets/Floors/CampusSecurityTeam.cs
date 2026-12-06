@@ -35,7 +35,7 @@ internal sealed class CampusSecurityTeam
 
             // One employee keeps the desk. Other shifts alternate between the lobby and the right wing.
             bool seated=i==0;
-            Vector3 at,heading=Vector3.zero,patrolDirection=Vector3.zero;
+            Vector3 at,patrolEnd=Vector3.zero,heading=Vector3.zero,patrolDirection=Vector3.zero;
             if(seated){
                 at=post.Local(-.88f,.18f,-.41f);
                 actor.Activity="Дежурит у поста охраны";
@@ -46,11 +46,12 @@ internal sealed class CampusSecurityTeam
                 float x=left+(phase<length?phase:2*length-phase);
                 at=new Vector3(x,.174f,i==1?.33f:-.30f);
                 patrolDirection=phase<length?Vector3.right:Vector3.left;
+                patrolEnd=new Vector3(phase<length?left+length:left,at.y,at.z);
                 actor.Activity=i==1?"Наблюдает за входом":"Проверяет правое крыло";
             }
             if(actor.gameObject.activeSelf && !seated){
                 var before=actor.transform.position;
-                at=CampusPedestrians.Move(actor,before,at,Mathf.Min(.12f,Time.deltaTime)*.99f,CampusPedestrians.IndoorGap);
+                at=CampusPedestrians.Advance(actor,before,at,Mathf.Min(.12f,Time.deltaTime)*.99f,CampusPedestrians.IndoorGap,patrolEnd);
                 heading=at-before;
             }else if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,at,CampusPedestrians.IndoorGap))continue;
             actor.transform.position=at;

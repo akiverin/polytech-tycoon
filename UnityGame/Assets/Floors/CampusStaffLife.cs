@@ -227,8 +227,8 @@ public sealed partial class CampusFloors
                 bool visible=parkedWalker && !IsInside;
                 if(visible){
                     var destination=walk.actor.transform.position;
-                    if(strolling)walk.actor.transform.position=CampusPedestrians.Move(walk.actor,prior,destination,
-                        CampusCommute.EntranceSpeed(prior)*Mathf.Min(.12f,Time.deltaTime),CampusPedestrians.OutdoorGap);
+                    if(strolling)walk.actor.transform.position=CampusPedestrians.Advance(walk.actor,prior,destination,
+                        CampusCommute.EntranceSpeed(prior)*Mathf.Min(.12f,Time.deltaTime),CampusPedestrians.OutdoorGap,destination);
                     else visible=CampusPedestrians.Admit(walk.actor,destination,CampusPedestrians.OutdoorGap);
                 }
                 if(walk.actor.gameObject.activeSelf!=visible)walk.actor.gameObject.SetActive(visible);
@@ -289,7 +289,7 @@ public sealed partial class CampusFloors
             }
             float pace=current.building==0?CampusCommute.EntranceSpeed(prior):Mathf.Abs(direction.y)>.07f?1.12f:2.9f;
             float step=pace*Mathf.Min(.12f,Time.deltaTime);
-            Vector3 next=CampusPedestrians.Move(actor,prior,desired,step,gap);
+            Vector3 next=CampusPedestrians.Advance(actor,prior,desired,step,gap,segmentEnd);
             if((next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f){
                 if(current.building!=0 && CampusPedestrians.Sidestep(actor,prior,segmentStart,segmentEnd,step,out var side))next=side;
                 else if(current.building==0){
