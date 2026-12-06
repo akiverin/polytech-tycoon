@@ -40,46 +40,44 @@ internal sealed partial class CampusFloorMesh
             Box(x+side*.155f,.29f,z,.048f,.25f,.31f,"3B5351");
     }
 
-    void Checkpoint(AcademicState state)
+    void Checkpoint(CampusRoom lobby,AcademicState state)
     {
-        section=new FloorFootprint();
-        const float z=1.48f;
-        const float center=2.02f;
-        bool turnstiles=state.HasSecurity(SecurityUpgrade.Turnstiles);
-        bool frame=state.HasSecurity(SecurityUpgrade.DetectorGate);
-        if(turnstiles){
-            // Two posts guide arrivals at the entrance. The east-west corridor stays unobstructed.
-            for(int i=0;i<2;i++){
-                float x=center-.81f+i*1.62f;
+        section=lobby;
+        if(state.HasSecurity(SecurityUpgrade.Turnstiles)){
+            // Two readers flank the central accessible lane and leave the corridor junction open.
+            const float z=-.82f;
+            foreach(float side in new[]{-1f,1f}){
+                float x=side*1.04f;
                 Box(x,.22f,z,.36f,.11f,.50f,"485F60");
                 Box(x,.56f,z,.30f,.68f,.39f,"8FA8A5");
                 Box(x,.88f,z,.327f,.075f,.414f,"3B5A63");
-                Box(x,.923f,z-.075f,.13f,.013f,.103f,"86CFAC");
-                float side=i==0?1:-1;
-                Box(x+side*.29f,.765f,z,.41f,.047f,.045f,"B6CBC3");
+                Box(x,.923f,z+.075f,.13f,.013f,.103f,"86CFAC");
+                Box(x-side*.20f,.765f,z,.24f,.047f,.045f,"B6CBC3");
             }
         }
-        if(frame){
-            for(int side=-1;side<=1;side+=2){
-                float x=center+side*.65f;
-                Box(x,.21f,z+.73f,.23f,.096f,.39f,"3F5555");
-                Box(x,1.05f,z+.73f,.11f,1.75f,.15f,"728B8B");
-                Box(x,.95f,z+.814f,.031f,.93f,.025f,"9BC7B6");
+        if(state.HasSecurity(SecurityUpgrade.DetectorGate)){
+            const float z=.18f;
+            foreach(float side in new[]{-1f,1f}){
+                float x=side*.79f;
+                Box(x,.21f,z,.23f,.096f,.39f,"3F5555");
+                Box(x,1.05f,z,.11f,1.75f,.15f,"728B8B");
+                Box(x,1.07f,z+.084f,.032f,1.14f,.025f,"9BC7B6");
             }
-            Box(center,1.931f,z+.73f,1.41f,.15f,.19f,"526C71");
-            Box(center,1.938f,z+.834f,.57f,.064f,.028f,"294A52");
-            Box(center+.21f,1.94f,z+.851f,.053f,.023f,.012f,"B0EAAB");
-        }
-        if(state.HasSecurity(SecurityUpgrade.Sirens))
-            WarningBeacon(3.43f,.71f,-.56f);
-        if(state.HasSecurity(SecurityUpgrade.FireSafety)){
-            FireMarker(4.01f,-.56f);
-            FireMarker(8.43f,-.56f);
+            Box(0,1.931f,z,1.70f,.15f,.19f,"526C71");
+            Box(0,1.938f,z+.11f,.57f,.064f,.028f,"294A52");
+            Box(.21f,1.94f,z+.127f,.053f,.023f,.012f,"B0EAAB");
         }
         if(state.HasSecurity(SecurityUpgrade.Cameras)){
-            Box(3.14f,1.36f,-.56f,.072f,.096f,.29f,"607274");
-            Box(3.14f,1.34f,-.397f,.156f,.091f,.152f,"CED6C4");
-            Box(3.14f,1.34f,-.318f,.095f,.049f,.024f,"30585F");
+            Box(-1.45f,1.36f,-1.23f,.072f,.096f,.29f,"607274");
+            Box(-1.45f,1.34f,-1.067f,.156f,.091f,.152f,"CED6C4");
+            Box(-1.45f,1.34f,-.988f,.095f,.049f,.024f,"30585F");
+        }
+        section=new FloorFootprint();
+        if(state.HasSecurity(SecurityUpgrade.Sirens))
+            WarningBeacon(9.56f,.71f,-.60f);
+        if(state.HasSecurity(SecurityUpgrade.FireSafety)){
+            FireMarker(5.36f,.59f);
+            FireMarker(11.57f,.59f);
         }
     }
 
