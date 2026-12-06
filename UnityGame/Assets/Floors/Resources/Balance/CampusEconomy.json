@@ -9,6 +9,7 @@
   "expansionPremium": 50000,
   "perimeterPrice": 7200000,
   "checkpointPrice": 460000,
+  "extraParkingPrice": 560000,
   "firstWingFloorPrice": 720000,
   "firstWingFloorStep": 220000,
   "secondWingFloorPrice": 1250000,

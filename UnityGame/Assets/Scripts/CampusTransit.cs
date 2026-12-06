@@ -12,6 +12,22 @@ internal sealed partial class AcademicState
     };
     public int transitLevel, transitScheduleDay, transitScheduleLevel;
 
+    public bool extraParkingOwned;
+    public int extraParkingOpeningDay;
+
+    internal int ExtraParkingPrice=>CampusEconomy.Data.extraParkingPrice;
+    internal bool ExtraParkingToday=>extraParkingOwned && CampusClock.DayIndex>=extraParkingOpeningDay;
+    internal bool ExtraParkingEligible=>CampusPurchasesReady && FacultyParking.ExpansionNeeded(this);
+
+    internal bool BuyExtraParking()
+    {
+        if(extraParkingOwned || !ExtraParkingEligible || !Spend(CashLine.Construction,ExtraParkingPrice))return false;
+        extraParkingOwned=true;
+        extraParkingOpeningDay=CampusClock.DayIndex+1;
+        Save();
+        return true;
+    }
+
     internal int TransitStage=>Mathf.Clamp(transitLevel,0,TransitPrices.Length);
     internal int TransitPrice=>TransitStage<TransitPrices.Length?TransitPrices[TransitStage]:0;
     internal int TransitToday
@@ -81,7 +97,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         if(!instance)return;
         instance.open=true;
         var view=instance.world;
-        view.Frame(new Vector3(-17f,.8f,-3f),Mathf.Max(8.7f,9f/view.Cam.aspect),21,47);
+        view.Frame(new Vector3(-7f,1.2f,4f),Mathf.Max(13f,24f/view.Cam.aspect),18,48);
         CampusSound.Play("tap");
     }
 
@@ -93,7 +109,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
     {
         if(!open || CampusOptions.Blocked)return;
         float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        float width=Mathf.Min(414,w-14),height=244;
+        float width=Mathf.Min(414,w-14),height=Mathf.Min(326,h-12);
         var panel=new Rect((w-width)*.5f,h-height-8,width,height);
         var before=GUI.matrix;int depth=GUI.depth;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
@@ -126,6 +142,26 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         string action=price==0?"Транспортная сеть открыта":"Открыть · "+CampusProjects.Cash(price);
         if(CampusUI.Button(new Rect(9,196,width-18,37),action,canBuy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
             canBuy && state.BuyTransit())CampusSound.Play("upgrade");
+        DrawParking(width);
         GUI.EndGroup();GUI.matrix=before;GUI.depth=depth;
+    }
+
+    void DrawParking(float width)
+    {
+        CampusUI.Fill(new Rect(9,241,width-18,76),CampusUI.Soft,5);
+        CampusPalette.Icon(new Rect(14,249,28,28),CampusIcon.RaceCar);
+        CampusUI.Label(new Rect(46,247,width-61,20),"Парковка у корпуса I",14,CampusPalette.Navy,true);
+        string info=state.extraParkingOwned?
+            (state.ExtraParkingToday?"Три дополнительных места":"Машины начнут приезжать утром"):
+            state.ExtraParkingEligible?"Три места для сотрудников":"Понадобится, когда трёх мест не хватит";
+        CampusUI.Label(new Rect(46,270,width-58,16),info,width<330?10:12,CampusPalette.Quiet);
+        bool canBuy=!state.extraParkingOwned && state.ExtraParkingEligible && state.CanAfford(state.ExtraParkingPrice);
+        if(!state.extraParkingOwned &&
+            CampusUI.Button(new Rect(47,289,width-61,24),"Купить · "+CampusProjects.Cash(state.ExtraParkingPrice),
+                canBuy?CampusPalette.Sun:CampusPalette.Line,CampusPalette.Navy,12) &&
+            canBuy && state.BuyExtraParking()){
+            world.FacultyParking.RefreshParking();
+            CampusSound.Play("upgrade");
+        }
     }
 }

@@ -17,12 +17,12 @@ internal static class CampusLakeside
 
     internal static readonly Vector3[] SouthGate=Curve(TerraceJoin,P(-.72f,-6.04f),P(-.72f,-7.26f));
     static readonly Vector3[] NearBank=Curve(SouthGate[^1],P(2.07f,-7.33f),P(5.75f,-7.01f));
-    internal static readonly Vector3[] FromTerrace=Join(Part(ShoreEast,CampusSite.Approach[0]),CampusSite.Approach,CampusSite.EntrySteps);
+    internal static readonly Vector3[] FromTerrace=Join(CampusSite.Follow(CampusSite.WaterfrontDrive,TerraceJoin,CampusSite.Approach[0]),CampusSite.Approach,CampusSite.EntrySteps);
     static readonly Vector3[] DockWalk=Curve(CampusSite.CheckpointWalk);
     static readonly Vector3[] FishFork=Curve(P(21,-2.62f),P(22.46f,-4.31f),P(23.04f,-5.55f));
 
     const float ParkRadiusX=4.17f, ParkRadiusZ=3.87f, ParkMouthZ=-4.8f;
-    static readonly Vector3[] EastPark=AlongEastDrive(P(31,63),P(CampusProjects.Park.x,CampusProjects.Park.z+ParkMouthZ));
+    static readonly Vector3[] EastPark=AlongEastDrive(CampusSite.ParkWalk[0],CampusSite.ParkWalk);
     static readonly Vector3[] Engineering=AlongEastDrive(CampusSite.CircuitWalk[0],CampusSite.CircuitWalk);
     static readonly Vector3[] Court=AlongEastDrive(CampusSite.CourtWalk[0],CampusSite.CourtWalk);
     const float RearEntryZ=70f;
@@ -99,6 +99,7 @@ internal static class CampusLakeside
         }
         for(int route=0;route<WalkRoutes.Length;route++)Allow(WalkRoutes[route],HalfWidth(route));
         foreach(var drive in CampusSite.Drives)Allow(drive,CampusSite.DriveHalfWidth);
+        foreach(var link in CampusSite.AccessRoads)Allow(link,CampusSite.AccessHalfWidth);
         foreach(var verge in CampusSite.Verges)Allow(verge,.82f);
         gaps.Sort((left,right)=>left.x.CompareTo(right.x));
         for(int i=1;i<gaps.Count;){
@@ -132,7 +133,7 @@ internal static class CampusLakeside
                 if(at.x<Mathf.Min(a.x,b.x)-span || at.x>Mathf.Max(a.x,b.x)+span ||
                     at.y<Mathf.Min(a.y,b.y)-span || at.y>Mathf.Max(a.y,b.y)+span)continue;
                 var travel=b-a;
-                float t=Mathf.Clamp01(Vector2.Dot(at-a,travel)/travel.sqrMagnitude);
+                float t=Mathf.Clamp01(Vector2.Dot(at-a,travel)/Mathf.Max(.0001f,travel.sqrMagnitude));
                 if((at-(a+travel*t)).sqrMagnitude<span*span)return false;
             }
         }

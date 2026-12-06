@@ -6,14 +6,15 @@ internal sealed class CampusGroundPaths
     enum Layer { Drive, Parking }
 
     const int Size=1024;
-    const float MinX=-65, MinZ=-49, Extent=144, Cell=Extent/Size;
+    const float MinX=-65, MinZ=-60, Extent=160, Cell=Extent/Size;
     static Texture2D texture;
-    const float PondNorth=-10.85f, PondSouth=-41f, PondJoinOverlap=3.2f;
+    const float PondNorth=-10.85f, PondSouth=-56.8f;
     static readonly Vector3[] WestBank=CampusSite.Curve(
         CampusSite.Point(-25,PondNorth),CampusSite.Point(-31,-11.2f),CampusSite.Point(-36.7f,-11.95f),
-        CampusSite.Point(-41.20f,-13.7f),CampusSite.Point(-43.55f,-17.2f),CampusSite.Point(-45.15f,-24),
-        CampusSite.Point(-44.8f,-28),CampusSite.Point(-41.4f,-33),CampusSite.Point(-34,-37.6f),
-        CampusSite.Point(-29.65f,-39.65f),CampusSite.Point(-27.14f,PondSouth));
+        BankPoint(-13.7f,3.8f),BankPoint(-17.2f,2.1f),BankPoint(-24,1.52f),BankPoint(-32.8f,1.6f),
+        BankPoint(-41.5f,1.70f),BankPoint(-48,2.1f),BankPoint(-53.9f,3.55f),CampusSite.Point(-40.4f,PondSouth));
+
+    static Vector3 BankPoint(float z,float bank)=>CampusSite.Point(CampusStreet.SidewalkEdgeX(z)+bank,z);
     readonly Color32[] pixels=new Color32[Size*Size];
 
     internal static void Apply(Material ink)
@@ -22,12 +23,12 @@ internal sealed class CampusGroundPaths
             var mask=new CampusGroundPaths();
             mask.CutWestPond();
             foreach(var road in CampusSite.Drives)mask.Stroke(road,CampusSite.DriveHalfWidth,Layer.Drive);
-            var parking=CampusSite.Parking;
-            var center=CampusSite.Point(parking.center.x,parking.center.y);
-            // Close-set stamps fill the irregular edge of the gravel lot.
-            for(float z=parking.yMin+.70f;z<=parking.yMax-.55f;z+=.42f)
-                mask.Stamp(new Vector3(parking.xMin+.73f,0,z),new Vector3(parking.xMax-.73f,0,z),.80f,Layer.Parking);
-            mask.Stroke(new[]{center+Vector3.left*9.1f,center+Vector3.right*9.1f},1.95f,Layer.Parking);
+            foreach(var road in CampusSite.AccessRoads)mask.Stroke(road,CampusSite.AccessHalfWidth,Layer.Drive);
+            mask.CurveJunction(CampusSite.DriveFork,2.77f);
+            mask.CurveJunction(CampusSite.EastJunction,2.71f);
+            mask.CurveJunction(CampusSite.OuterDrive[0],2.65f);
+            mask.PaintParking(CampusSite.Parking);
+            mask.PaintParking(CampusSite.ExtraParking);
             texture=new Texture2D(Size,Size,TextureFormat.RGBA32,false,true){
                 name="Покрытия земли кампуса",filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp
             };
@@ -37,9 +38,24 @@ internal sealed class CampusGroundPaths
         ink.EnableKeyword("CAMPUS_TERRAIN_PATHS");
         ink.SetTexture("_CampusGroundPaths",texture);
         ink.SetVector("_CampusPathMap",new Vector4(MinX,MinZ,1/Extent,0));
+        Rect lot=CampusSite.ExtraParking;
+        ink.SetVector("_CampusExtraParkingBounds",new Vector4(lot.center.x,lot.center.y,lot.width*.5f+.31f,lot.height*.5f+.31f));
     }
 
-    static float OldWestEdge(float z)=>Mathf.Lerp(-25,-29.25f,Mathf.InverseLerp(PondNorth,PondSouth,z));
+    void CurveJunction(Vector3 center,float width)=>Stamp(center,center,width,Layer.Drive);
+
+    void PaintParking(Rect parking)
+    {
+        for(float z=parking.yMin+.70f;z<=parking.yMax-.55f;z+=.42f)
+            Stamp(new Vector3(parking.xMin+.73f,0,z),new Vector3(parking.xMax-.73f,0,z),.80f,Layer.Parking);
+    }
+
+    static float EastEdge(float z)
+    {
+        if(z>=-41)return Mathf.Lerp(-21.8f,-26.05f,Mathf.InverseLerp(PondNorth,-41,z));
+        if(z>=-45.5f)return Mathf.Lerp(-26.05f,-23.9f,Mathf.InverseLerp(-41,-45.5f,z));
+        return Mathf.Lerp(-23.9f,-40.4f,Mathf.SmoothStep(0,1,Mathf.InverseLerp(-45.5f,PondSouth,z)));
+    }
 
     static float WestEdge(float z)
     {
@@ -54,24 +70,26 @@ internal sealed class CampusGroundPaths
 
     internal static bool NearWestPond(Vector3 point,float margin)
         =>point.z<=PondNorth+margin && point.z>=PondSouth-margin &&
-          point.x>=WestEdge(point.z)-margin && point.x<=OldWestEdge(point.z)+margin;
+          point.x>=WestEdge(point.z)-margin && point.x<=EastEdge(point.z)+margin;
 
     void CutWestPond()
     {
         for(int row=0;row<Size;row++){
             float z=MinZ+(row+.5f)*Cell;
             if(z>PondNorth || z<PondSouth)continue;
-            float edge=WestEdge(z),original=OldWestEdge(z);
-            float widthFade=Mathf.Clamp01((original-edge)*.52f);
+            float edge=WestEdge(z),east=EastEdge(z);
+            float widthFade=Mathf.Clamp01((east-edge)*.46f);
             int first=Mathf.Max(0,Mathf.FloorToInt((edge-1.6f-MinX)/Cell));
-            int last=Mathf.Min(Size-1,Mathf.CeilToInt((original+PondJoinOverlap-MinX)/Cell));
+            int last=Mathf.Min(Size-1,Mathf.CeilToInt((east+1.6f-MinX)/Cell));
             for(int col=first;col<=last;col++){
                 float x=MinX+(col+.5f)*Cell;
-                float signed=x-edge;
+                float signed=Mathf.Min(x-edge,east-x);
                 int index=row*Size+col;
                 Color32 pixel=pixels[index];
                 pixel.r=(byte)Mathf.RoundToInt(255*Mathf.Clamp01(.5f+signed/Cell));
-                float shoulder=(1-Mathf.SmoothStep(0,1,Mathf.Clamp01(-signed/1.35f)))*widthFade;
+                float westShoulder=1-Mathf.SmoothStep(0,1,Mathf.Clamp01((edge-x)/1.35f));
+                float eastShoulder=(1-Mathf.SmoothStep(0,1,Mathf.Clamp01((x-east)/1.35f)))*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-43.8f,-48,z));
+                float shoulder=(x<edge?westShoulder:eastShoulder)*widthFade;
                 pixel.a=(byte)Mathf.RoundToInt(255*shoulder);
                 pixels[index]=pixel;
             }
@@ -87,10 +105,10 @@ internal sealed class CampusGroundPaths
         Vector3 Lip(Vector3 p,float x,float y)=>new(p.x+x,y,p.z);
         for(int i=0;i<WestBank.Length;i++){
             var bank=WestBank[i];
-            float width=Mathf.Clamp01((OldWestEdge(bank.z)-bank.x)*.58f);
+            float width=Mathf.Clamp01((EastEdge(bank.z)-bank.x)*.58f);
             int index=i*2;
             water[index]=Lip(bank,-.37f*width,-.404f);
-            water[index+1]=new Vector3(OldWestEdge(bank.z)+PondJoinOverlap+.35f,-.404f,bank.z);
+            water[index+1]=new Vector3(EastEdge(bank.z)+.37f*width,-.404f,bank.z);
             uv[index]=new Vector2(water[index].x,bank.z)/12;
             uv[index+1]=new Vector2(water[index+1].x,bank.z)/12;
             if(i==0)continue;
@@ -98,13 +116,23 @@ internal sealed class CampusGroundPaths
             triangles[face]=index-2;triangles[face+1]=index;triangles[face+2]=index+1;
             triangles[face+3]=index-2;triangles[face+4]=index+1;triangles[face+5]=index-1;
             var back=WestBank[i-1];
-            float prevWidth=Mathf.Clamp01((OldWestEdge(back.z)-back.x)*.58f);
+            float prevWidth=Mathf.Clamp01((EastEdge(back.z)-back.x)*.58f);
             var dry=i%5==1?new Color32(167,152,112,255):new Color32(170,155,113,255);
             var wet=i%5==2?new Color32(134,127,99,255):new Color32(143,135,105,255);
             shallows.Face(dry,Lip(back,-.26f*prevWidth,-.147f),Lip(bank,-.26f*width,-.147f),
                 Lip(bank,.56f*width,-.204f),Lip(back,.56f*prevWidth,-.204f));
             shallows.Face(wet,Lip(back,.56f*prevWidth,-.204f),Lip(bank,.56f*width,-.204f),
                 Lip(bank,1.30f*width,-.410f),Lip(back,1.30f*prevWidth,-.410f));
+            float eastWidth=width*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-43.8f,-48,bank.z));
+            float eastPrev=prevWidth*Mathf.SmoothStep(0,1,Mathf.InverseLerp(-43.8f,-48,back.z));
+            if(eastWidth>.001f){
+                var east=new Vector3(EastEdge(bank.z),0,bank.z);
+                var prev=new Vector3(EastEdge(back.z),0,back.z);
+                shallows.Face(dry,Lip(east,.26f*eastWidth,-.147f),Lip(prev,.26f*eastPrev,-.147f),
+                    Lip(prev,-.56f*eastPrev,-.204f),Lip(east,-.56f*eastWidth,-.204f));
+                shallows.Face(wet,Lip(east,-.56f*eastWidth,-.204f),Lip(prev,-.56f*eastPrev,-.204f),
+                    Lip(prev,-1.30f*eastPrev,-.410f),Lip(east,-1.30f*eastWidth,-.410f));
+            }
         }
 
         var mesh=new Mesh{name="Западный плёс пруда",vertices=water,uv=uv,triangles=triangles};
@@ -156,14 +184,25 @@ internal sealed class CampusGroundPaths
         var colors=new Color32[vertices.Length];
         var triangles=new int[steps*6];
         var curb=CampusSite.StreetMouth;
-        var across=new Vector3(CampusTraffic.Slope,0,1).normalized;
+        var streetAcross=new Vector3(CampusTraffic.Slope,0,1).normalized;
+        var end=CampusSite.RampEnd;
+        var endHeading=(CampusSite.WaterfrontDrive[1]-end).normalized;
+        var leave=curb+CampusSite.RoadRight*1.52f;
+        var meet=end-endHeading*1.15f;
         for(int i=0;i<=steps;i++){
             float t=i/(float)steps;
             float distance=4.7f*t;
-            var center=curb+CampusSite.RoadRight*distance;
+            var near=Vector3.Lerp(curb,leave,t);
+            var middle=Vector3.Lerp(leave,meet,t);
+            var far=Vector3.Lerp(meet,end,t);
+            var from=Vector3.Lerp(near,middle,t);
+            var to=Vector3.Lerp(middle,far,t);
+            var center=Vector3.Lerp(from,to,t);
             center.y=CampusSite.RampHeight(distance);
-            float lip=1-Mathf.Sqrt(1-Mathf.Pow(1-Mathf.Clamp01(distance/2.5f),2));
-            float width=Mathf.Lerp(CampusSite.DriveHalfWidth,CampusSite.DriveMouth/across.z,lip);
+            Vector3 tangent=to-from;
+            tangent.y=0;
+            var across=Vector3.Cross(tangent.normalized,Vector3.up);
+            float width=Mathf.SmoothStep(CampusSite.DriveMouth/streetAcross.z,CampusSite.DriveHalfWidth,Mathf.Clamp01(t/.89f));
             for(int side=0;side<2;side++){
                 int index=i*2+side;
                 Vector3 p=center+across*(side==0?-width:width);
@@ -171,9 +210,9 @@ internal sealed class CampusGroundPaths
                 colors[index]=new Color32(255,255,255,(byte)Mathf.RoundToInt(255*Mathf.SmoothStep(0,1,t)));
             }
             if(i==0)continue;
-            int face=(i-1)*6,end=i*2;
-            triangles[face]=end-2;triangles[face+1]=end;triangles[face+2]=end+1;
-            triangles[face+3]=end-2;triangles[face+4]=end+1;triangles[face+5]=end-1;
+            int face=(i-1)*6,edge=i*2;
+            triangles[face]=edge-2;triangles[face+1]=edge;triangles[face+2]=edge+1;
+            triangles[face+3]=edge-2;triangles[face+4]=edge+1;triangles[face+5]=edge-1;
         }
         var mesh=new Mesh{name="Плавное примыкание к улице",vertices=vertices,uv=uv,colors32=colors,triangles=triangles};
         mesh.UploadMeshData(true);

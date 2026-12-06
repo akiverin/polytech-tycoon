@@ -51,16 +51,21 @@ internal static class CampusSite
     internal static readonly Vector3 ForecourtTurn=Point(17,9.40f);
     internal static readonly Vector3 EastJunction=Point(29,-1.94f);
     internal static readonly Vector3 OuterJunction=OuterDrive[^1];
-    internal static readonly Vector3[] Approach=Follow(WaterfrontDrive,Point(8,-3.59f),EastJunction)
-        .Concat(Follow(ForecourtDrive,EastJunction,ForecourtTurn).Skip(1))
-        .Append(EntryFoot).ToArray();
+    internal static readonly Vector3[] EntranceDrive=Curve(ForecourtTurn,Point(17.1f,13.2f),
+        Entry(2.6f,7.7f,WalkY),Entry(.4f,6.3f,WalkY),EntryFoot);
+    internal static readonly Vector3[] Approach=Follow(ParkingEntry,DriveFork,ForecourtDrive[0])
+        .Concat(Follow(ForecourtDrive,ForecourtDrive[0],ForecourtTurn).Skip(1))
+        .Concat(EntranceDrive.Skip(1)).ToArray();
     internal static readonly Vector3[] AdmissionWalk=Follow(WaterfrontDrive,RampEnd,Approach[0])
         .Concat(Approach.Skip(1)).Concat(EntrySteps).ToArray();
 
     internal static readonly Vector3[] WestWalk=Follow(ParkingEntry,DriveFork,OuterDrive[0]);
     internal static readonly Vector3[] CheckpointWalk={RampEnd,Point(-40.55f,-6.85f),Point(-39.5f,-5.7f)};
-    internal static readonly Vector3[] CourtWalk={Point(35,25),Point(38,25),Point(40,25.3f)};
-    internal static readonly Vector3[] CircuitWalk={Point(33,50),Point(42,46),Point(47,44),Point(49,45.4f)};
+    internal static readonly Vector3[] CourtWalk=Curve(Point(35,25),Point(38,25),Point(40,25.3f));
+    internal static readonly Vector3[] CircuitWalk=Curve(Point(33,50),Point(41,47.5f),Point(46.4f,45.8f),Point(49,45.4f));
+    internal static readonly Vector3[] ParkWalk=Curve(Point(31,63),Point(33.1f,65.8f),Point(36.7f,68f),Point(37,68.2f));
+    internal static readonly Vector3[][] AccessRoads={EntranceDrive,CourtWalk,CircuitWalk,ParkWalk};
+    internal const float AccessHalfWidth=1.27f;
     internal static Vector3[] Follow(Vector3[] road,Vector3 from,Vector3 to)
         =>new CampusFootpath(road).Between(from,to);
 
@@ -104,15 +109,36 @@ internal static class CampusSite
         Vector3 delta=a-b;return delta.x*delta.x+delta.z*delta.z;
     }
 
-    internal static bool NearRoad(Vector3 point,float clearance)
+    static bool NearRoad(Vector3 point,Vector3[][] roads,float clearance)
     {
         float maximum=clearance*clearance;
-        foreach(var drive in Drives)
+        foreach(var drive in roads)
             for(int i=1;i<drive.Length;i++){
                 Project(point,drive[i-1],drive[i],out var at);
                 if(GroundDistanceSquared(point,at)<maximum)return true;
             }
         return false;
+    }
+
+    internal static bool NearRoad(Vector3 point,float clearance)=>NearRoad(point,Drives,clearance);
+
+    internal static bool DryLand(Vector3 point,float margin)
+        =>point.z>=-8.3f+.10f*point.x+margin && !CampusGroundPaths.NearWestPond(point,margin);
+
+    internal static bool FurnitureClear(Vector3 point,Quaternion heading,float halfWidth,float halfDepth)
+    {
+        var right=heading*Vector3.right*halfWidth;
+        var front=heading*Vector3.forward*halfDepth;
+        return Available(point) && Available(point+right+front) && Available(point+right-front) &&
+            Available(point-right+front) && Available(point-right-front);
+
+        bool Available(Vector3 position)
+        {
+            Vector2 map=new(position.x,position.z);
+            return DryLand(position,.45f) && !NearRoad(position,DriveHalfWidth+.33f) &&
+                !NearRoad(position,AccessRoads,AccessHalfWidth+.27f) && !Parking.Contains(map) &&
+                !ExtraParking.Contains(map);
+        }
     }
 
     internal static float RampHeight(float distance)
@@ -127,6 +153,10 @@ internal static class CampusSite
     internal static float BayX(int bay)=>-7.75f+bay*3.1f;
     internal const int BayCount=6;
     internal static readonly Rect Parking=new(-10.05f,5.45f,19.65f,5.55f);
+    internal static readonly Rect ExtraParking=new(-2.2f,12.30f,11.38f,5.1f);
+    internal const int ExtraBayCount=3;
+    internal const float ExtraParkingZ=15.0f;
+    internal static float ExtraBayX(int bay)=>.37f+bay*3.1f;
 
     internal static float Distance(Vector3[] route)
     {
@@ -166,11 +196,16 @@ internal static class CampusSite
         if(x>-30.9f && x<28f && z>fold-2.7f && z<fold+13.3f)return false;
         float localZ=z-(ModelNorth-14f);
         if(x>-11f && x<2.6f && localZ>28 && localZ<57 || x>-30 && x<23 && localZ>54 && localZ<67.5f)return false;
-        if(x>4 && x<25f && z>12 && z<23)return false;
+        var location=new Vector2(x,z);
         var extendedParking=Rect.MinMaxRect(Parking.xMin-1,Parking.yMin-1,Parking.xMax+1,Parking.yMax+1);
-        if(extendedParking.Contains(new Vector2(x,z)))return false;
+        var reservedParking=Rect.MinMaxRect(ExtraParking.xMin-.60f,ExtraParking.yMin-.70f,
+            ExtraParking.xMax+.60f,ExtraParking.yMax+.60f);
+        if(extendedParking.Contains(location) || reservedParking.Contains(location))return false;
+        if(Mathf.Abs(x-EntryFoot.x)<4.4f && Mathf.Abs(z-EntryFoot.z)<2.1f)return false;
         if(x>GateX-4.3f && x<GateX+2.1f && z>GateZ-1.6f && z<GateZ+6.3f)return false;
-        return !NearRoad(Point(x,z),DriveHalfWidth+1.12f);
+        Vector3 position=Point(x,z);
+        return !NearRoad(position,DriveHalfWidth+1.12f) && !NearRoad(position,AccessRoads,AccessHalfWidth+1.0f) &&
+            !CampusGroundPaths.NearWestPond(position,.55f);
     }
 
     internal static IEnumerable<(float x,float z,float height,int kind,bool flip)> Woodland()
@@ -182,6 +217,18 @@ internal static class CampusSite
             new Rect(-43,6,16,50),new Rect(-57,-4,9,71),
             new Rect(-43,1.3f,13,13),new Rect(-30,25,20,29),new Rect(-33,65,62,18),new Rect(25,1,22,19),new Rect(42,59,13,24)
         };
+        // The small forecourt and shore copses leave the front door and both lots in view.
+        (float x,float z,float h,int kind)[] copses={
+            (-19.6f,12.2f,5.25f,1),(-16.5f,14.4f,4.35f,4),(-13.1f,15.8f,5.5f,2),(-10.3f,16.3f,4.2f,0),
+            (-9.3f,3.8f,4.25f,3),(-4.15f,3.55f,3.75f,4),(.7f,3.35f,4.3f,1),(4.5f,3.6f,3.8f,3),
+            (9.5f,3.15f,4.45f,2),(14.6f,1.35f,3.8f,4),(20.8f,16.2f,4.4f,0),
+            (30.4f,20.1f,4.8f,2),(39.4f,32.8f,5.2f,0),(41.1f,36.4f,4.45f,1)
+        };
+        foreach(var tree in copses){
+            if(!KeepTree(tree.x,tree.z))continue;
+            planted.Add(new Vector2(tree.x,tree.z));
+            yield return (tree.x,tree.z,tree.h,tree.kind,tree.kind%2==0);
+        }
         foreach(var belt in belts)
             for(int i=0;i<Mathf.CeilToInt(belt.width*belt.height*(belt.xMin>20?.18f:.44f));i++){
                 float x=Pick(belt.xMin,belt.xMax),z=Pick(belt.yMin,belt.yMax);
@@ -197,16 +244,24 @@ internal static class CampusSite
     {
         CampusGroundPaths.BuildApron(parent,shader);
         var markings=new CampusPropMesh();
-        const float y=LawnY+.011f;
-        for(int i=0;i<=BayCount;i++)markings.Box(BayX(i)-1.55f,y,7.60f,.068f,.006f,4.12f,"C8BFA2");
-        markings.Box(.01f,y,5.57f,18.64f,.006f,.065f,"C8BFA2");
-        for(int i=0;i<BayCount;i++){
-            float x=BayX(i);
-            markings.Box(x,y+.017f,5.87f,1.15f,.034f,.17f,"929485");
-        }
-        // Keep the bicycle racks beside the crossing and the drive clear of street furniture.
+        PaintBays(markings,BayX(0),ParkingZ,BayCount,-1);
         markings.Box(-39.35f,LawnY-.024f,-4.82f,2.36f,.084f,2.56f,"858172");
         markings.Build(parent,"Разметка мест и велопарковка",new Material(shader),Vector3.zero);
+    }
+
+    internal static Transform BuildParkingExpansion(Transform parent,Material ink)
+    {
+        var markings=new CampusPropMesh();
+        PaintBays(markings,ExtraBayX(0),ExtraParkingZ,ExtraBayCount,1);
+        return markings.Build(parent,"Парковка у корпуса I",ink,Vector3.zero);
+    }
+
+    static void PaintBays(CampusPropMesh mesh,float first,float z,int count,int front)
+    {
+        const float y=LawnY+.011f;
+        for(int i=0;i<=count;i++)mesh.Box(first+(i-.5f)*3.1f,y,z,.068f,.006f,4.12f,"C8BFA2");
+        mesh.Box(first+(count-1)*1.55f,y,z+front*2.03f,3.1f*count,.006f,.065f,"C8BFA2");
+        for(int i=0;i<count;i++)mesh.Box(first+3.1f*i,y+.017f,z+front*1.72f,1.15f,.034f,.17f,"929485");
     }
 
     internal static void BuildCheckpoint(Transform parent,Material ink)

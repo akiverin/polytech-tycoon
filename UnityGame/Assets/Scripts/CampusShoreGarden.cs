@@ -6,7 +6,33 @@ internal sealed class CampusShoreGarden
 {
     const int Cells=8;
     static readonly float[] OldPlanters={-10.2f,-4.8f,7f,12.4f};
-    static readonly Vector2[] Beds={new(-10.2f,-3.03f),new(-6.48f,-3.02f),new(7f,-2.68f),new(12.16f,-2.33f)};
+    static readonly Vector3[] Beds=BuildBeds();
+
+    static Vector3[] BuildBeds()
+    {
+        var beds=new List<Vector3>();
+        var road=new CampusFootpath(CampusSite.WaterfrontDrive);
+        foreach(float x in new[]{-10.2f,-6.48f,7f,12.16f}){
+            float along=road.Nearest(CampusSite.Point(x,-3.1f));
+            var center=road.At(along);
+            var inland=Vector3.Cross(road.At(along+.30f)-road.At(along-.30f),Vector3.up).normalized;
+            foreach(float setback in new[]{3.22f,3.75f,4.0f}){
+                Vector3 bed=center+inland*setback;
+                bed.y=CampusBenches.Lawn;
+                if(!CampusSite.FurnitureClear(bed,Quaternion.identity,.92f,.45f))continue;
+                beds.Add(bed);
+                break;
+            }
+        }
+        return beds.ToArray();
+    }
+
+    internal static bool IsPlantClear(Vector3 point,float margin)
+    {
+        foreach(var bed in Beds)
+            if(Mathf.Abs(point.x-bed.x)<.91f+margin && Mathf.Abs(point.z-bed.z)<.43f+margin)return false;
+        return true;
+    }
     readonly List<Vector3> anchors=new();
     readonly List<Vector2> uv=new(),offsets=new();
     readonly List<Color32> colors=new();
@@ -53,7 +79,7 @@ internal sealed class CampusShoreGarden
     internal void Planters(CampusPropMesh pottery)
     {
         for(int i=0;i<Beds.Length;i++){
-            Vector3 foot=new(Beds[i].x,CampusBenches.Lawn,Beds[i].y);
+            Vector3 foot=Beds[i];
             pottery.Place(foot,Quaternion.identity);
             Vessel(pottery,i%2==0);
             for(int j=0;j<5;j++){
