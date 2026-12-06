@@ -2,7 +2,7 @@ using UnityEngine;
 
 internal sealed partial class AcademicState
 {
-    static readonly int[] TransitPrices={360000,2400000,4800000};
+    static readonly int[] TransitPrices={350000,2400000,4800000};
     static readonly CampusSkill[] TransitSkills={CampusSkill.Transit,CampusSkill.Bus,CampusSkill.Tram};
     static readonly int[] LatePerGroup={5,3,1,0};
     internal static readonly string[] TransitMilestones={"Остановки","Автобусы","Трамваи"};
