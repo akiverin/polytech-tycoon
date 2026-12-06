@@ -28,7 +28,7 @@ internal sealed partial class AcademicState
         if(AutomaticTrials && CanRunTrial && CampusClock.Hour>=9+TodayTrials*4)StartTrial();
     }
 
-    internal const int ParkUnlock=2, EngineeringUnlock=4;
+    internal const int RecreationUnlock=2, EngineeringUnlock=4;
     internal int ParkCost=>parkLevel switch {0=>260000,1=>480000,2=>850000,_=>-1};
     internal int CircuitCost=>engineeringLevel switch {0=>960000,1=>1480000,2=>2480000,_=>-1};
     internal int ParkComfort=>parkLevel*5;
@@ -50,11 +50,23 @@ internal sealed partial class AcademicState
         _=>ParkCost
     };
 
-    internal bool VenueReady(CampusVenue venue)
+    internal string VenueRequirement(CampusVenue venue)
     {
-        if(unlimitedBudget || VenueTier(venue)>0)return true;
-        return venue==CampusVenue.Circuit?EngineeringReady:Level>=ParkUnlock;
+        if(VenueTier(venue)>0)return null;
+        if(!CampusPurchasesReady)return "Сначала откройте 1301";
+        var skill=venue switch {
+            CampusVenue.Circuit=>CampusSkill.Engineering,CampusVenue.Court=>CampusSkill.Sport,
+            CampusVenue.Fishing=>CampusSkill.Fishing,CampusVenue.Marina=>CampusSkill.Marina,
+            _=>CampusSkill.Park
+        };
+        string locked=ActivitySkillRequirement(skill);
+        if(locked!=null || unlimitedBudget)return locked;
+        if(venue==CampusVenue.Circuit)return EngineeringReady?null:"Ур. 4, обученный педагог и оборудование 2/3";
+        if(venue==CampusVenue.Park)return null;
+        return Level>=RecreationUnlock?null:"Доступно с уровня "+RecreationUnlock;
     }
+
+    internal bool VenueReady(CampusVenue venue)=>VenueRequirement(venue)==null;
 
     internal bool BuildProject(CampusVenue venue)
     {

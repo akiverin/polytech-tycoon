@@ -12,9 +12,11 @@ internal sealed partial class AcademicState
     internal int ClinicEquipmentPrice=>clinicEquipment switch {0=>175000,1=>340000,_=>-1};
     internal string NextClinicEquipment=>clinicEquipment==0?"Шкаф первой помощи":"Диагностическая стойка";
 
+    internal string ClinicRequirement=>!CampusPurchasesReady?"Сначала откройте 1301":ActivitySkillRequirement(CampusSkill.Clinic);
+
     internal bool RaiseMedic()
     {
-        if(!CampusPurchasesReady || MedicPrice<0 || !Spend(CashLine.Personnel,MedicPrice))return false;
+        if(ClinicRequirement!=null || MedicPrice<0 || !Spend(CashLine.Personnel,MedicPrice))return false;
         clinicStaffLevel++;
         Save();
         return true;
@@ -22,7 +24,7 @@ internal sealed partial class AcademicState
 
     internal bool EquipClinic()
     {
-        if(!ClinicOnDuty || ClinicEquipmentPrice<0 || !Spend(CashLine.Construction,ClinicEquipmentPrice))return false;
+        if(!ClinicOnDuty || ClinicRequirement!=null || ClinicEquipmentPrice<0 || !Spend(CashLine.Construction,ClinicEquipmentPrice))return false;
         clinicEquipment++;
         Save();
         return true;

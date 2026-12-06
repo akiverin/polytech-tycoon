@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 
-internal enum CashLine { Tuition, Meals, Marina, Food, Construction, Personnel, Operations, Wages, Grant, Engineering }
+internal enum CashLine { Tuition, Meals, Marina, Food, Construction, Personnel, Operations, Wages, Grant, Engineering, LevelGrant }
 
 [Serializable] internal sealed class CampusDay
 {
     public int day;
     public long opening, tuition, meals, marina, engineering, food, construction, personnel, operations, teachingCosts, wages, grants;
-    public long scholarships, scholarshipReimbursements;
-    public long Income => tuition+meals+marina+engineering+grants+scholarshipReimbursements;
+    public long scholarships, scholarshipReimbursements, levelGrants;
+    public int levelSkillPoints;
+    public long Income => tuition+meals+marina+engineering+grants+levelGrants+scholarshipReimbursements;
     public long Expenses => food+construction+personnel+operations+teachingCosts+wages+scholarships;
     public long Closing => opening+Income-Expenses;
 }
@@ -114,13 +115,14 @@ internal sealed partial class AcademicState
         var book=CurrentDay;
         switch(line){
             case CashLine.Grant:book.grants+=accepted;break;
+            case CashLine.LevelGrant:book.levelGrants+=accepted;break;
             case CashLine.Tuition:book.tuition+=accepted;break;
             case CashLine.Meals:book.meals+=accepted;break;
             case CashLine.Marina:book.marina+=accepted;break;
             case CashLine.Engineering:book.engineering+=accepted;break;
             default:throw new ArgumentOutOfRangeException(nameof(line));
         }
-        if(line!=CashLine.Grant)earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
+        if(line is not (CashLine.Grant or CashLine.LevelGrant))earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
         long expense=Math.Min(accepted,teachingCost);
         book.teachingCosts+=expense;
         long net=accepted-expense;

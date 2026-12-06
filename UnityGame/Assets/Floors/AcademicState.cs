@@ -67,7 +67,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 [Serializable] internal sealed partial class AcademicState
 {
     public const string FirstRoom = "1-3-301";
-    public const int GroupSize = 8, HallSize = 16, StaffLevel = 2, YachtUnlockLevel = 2;
+    public const int GroupSize = 8, HallSize = 16, StaffLevel = 2;
     public static readonly string[] Faculty=ExpandFaculty(new[]{"Е. Волкова","И. Левин","М. Королёва","А. Орлов","В. Фомина","Д. Зорин","Л. Громова","К. Власов"},true);
     public static readonly string[] Disciplines=ExpandFaculty(new[]{"Гуманитарные науки","Информатика","Дизайн среды","Инженерия","Издательское дело","Медиатехнологии","Архитектура","Робототехника"},false);
     public static readonly string[] MealNames = {"Суп и хлеб","Комплексный обед","Обед с десертом"};
@@ -167,7 +167,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     public bool UpgradeYacht()
     {
         int cost=YachtUpgradePrice;
-        if(!PurchaseLevel(YachtUnlockLevel) || !CanAfford(cost) || AnyYachtAtSea())return false;
+        if(VenueRequirement(CampusVenue.Marina)!=null || !CanAfford(cost) || AnyYachtAtSea())return false;
         Spend(CashLine.Construction,cost);yachtLevel++;Save();return true;
     }
     public int CompleteSailing()
@@ -244,7 +244,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
     }
     public bool Restock(RoomProgress room,int recipe)
     {
-        if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16)return false;
+        if(room==null || room.kind!="canteen" || recipe<0 || recipe>room.menu || room.food>int.MaxValue-16 ||
+            ActivitySkillRequirement(recipe==0?CampusSkill.Canteen:CampusSkill.CanteenMenu)!=null)return false;
         int cost=RoomProgress.SupplyPrice(recipe);if(!CanAfford(cost))return false;
         Spend(CashLine.Food,cost);room.food+=16;
         if(recipe==1)room.mains+=16;
@@ -302,7 +303,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             case "wc": return 650 * RubleScale;
             case "class": return balance.classroomPrice+ClassroomExpansionPremium(plan,classroomCount);
             case "library": return 4200 * RubleScale;
-            case "canteen": return 420000;
+            case "canteen": return ActivitySkillRequirement(CampusSkill.Canteen)==null?320000:-1;
             default: return 1800 * RubleScale;
         }
     }
@@ -360,8 +361,19 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             default:return -1;
         }
     }
+    internal string RoomUpgradeSkillRequirement(RoomProgress room,RoomUpgrade upgrade)
+    {
+        if(room.kind!="canteen")return null;
+        return upgrade switch {
+            RoomUpgrade.Menu=>ActivitySkillRequirement(CampusSkill.CanteenMenu),
+            RoomUpgrade.Service or RoomUpgrade.Seats=>ActivitySkillRequirement(CampusSkill.CanteenService),
+            _=>null
+        };
+    }
+
     public bool Upgrade(RoomProgress r,RoomUpgrade upgrade)
     {
+        if(RoomUpgradeSkillRequirement(r,upgrade)!=null)return false;
         int cost=UpgradePrice(r,upgrade);
         if(!CanAfford(cost))return false;
         Spend(CashLine.Construction,cost);
@@ -549,6 +561,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
             revenueImported=true;
         }
         RestoreUniversityLevel();
+        RestoreSkills();
         // A legacy save can point at a removed classroom with no one left to teach it.
         if(!string.IsNullOrEmpty(manualRoom) && (Get(manualRoom)?.instructor??-1)<0)
             manualRoom="";

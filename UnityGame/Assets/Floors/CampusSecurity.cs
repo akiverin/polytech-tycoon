@@ -64,7 +64,11 @@ internal sealed partial class AcademicState
 
     internal string SecurityRequirement(SecurityUpgrade upgrade)
     {
-        if(upgrade==SecurityUpgrade.Checkpoint && !HasSecurity(SecurityUpgrade.Perimeter))return "Сначала нужна ограда";
+        if(upgrade is SecurityUpgrade.Perimeter or SecurityUpgrade.Checkpoint){
+            string locked=ActivitySkillRequirement(CampusSkill.Security);
+            if(locked!=null)return locked;
+            if(upgrade==SecurityUpgrade.Checkpoint && !HasSecurity(SecurityUpgrade.Perimeter))return "Сначала нужна ограда";
+        }
         if(unlimitedBudget)return null;
         if(Guards==0)return "Нужен охранник";
         return upgrade switch {

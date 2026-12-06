@@ -116,9 +116,9 @@ public sealed class CampusMarina : MonoBehaviour
             wait=System.Math.Min(wait,turnaround);
             if(next<0 && turnaround<=0)next=i;
         }
-        bool unlock=state.PurchaseLevel(AcademicState.YachtUnlockLevel);
-        string status=CampusClock.Raining?"Дождь · плавание закрыто":count==0?
-            (unlock?"Большой Садовый пруд":"Доступно с уровня 2"):
+        string requirement=state.VenueRequirement(CampusVenue.Marina);
+        bool unlock=requirement==null;
+        string status=count==0?(requirement ?? "Большой Садовый пруд"):CampusClock.Raining?"Дождь · плавание закрыто":
             "В рейсе  "+outAtSea+" / "+count+"    ·    "+Money(floors.YachtFare)+" за яхту";
         CampusUI.Label(new Rect(13,117,width-26,18),status,13,CampusPalette.Navy,true);
         string info=state.YachtAutomated?"Авто: бесплатно, 08:30–20:45, в сухую погоду":

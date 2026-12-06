@@ -489,9 +489,9 @@ internal sealed class CampusProjects : MonoBehaviour
         }
 
         CampusUI.Label(new Rect(13,titleY+34,width-26,19),selection==CampusVenue.Circuit && tier==3?"Автозаезды без взноса · 09:00, 13:00, 17:00":Upgrades[idx][Mathf.Clamp(tier,0,max)],13,CampusPalette.Quiet);
-        bool unlocked=state.VenueReady(selection);
-        string info=unlocked?ProjectEffect(tier):selection==CampusVenue.Circuit?
-            "Ур. 4, обученный педагог и оборудование 2/3":"Доступно с уровня 2";
+        string requirement=state.VenueRequirement(selection);
+        bool unlocked=requirement==null;
+        string info=requirement ?? ProjectEffect(tier);
         CampusUI.Label(new Rect(13,titleY+54,width-26,17),info,width<330?11:12,CampusPalette.Teal,true);
         if(selection==CampusVenue.Circuit && tier>0)DrawTrial(new Rect(9,height-66,width-18,27));
         else if((selection==CampusVenue.Fishing || selection==CampusVenue.Court) && tier>0){

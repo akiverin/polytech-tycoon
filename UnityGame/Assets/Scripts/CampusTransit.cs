@@ -2,7 +2,8 @@ using UnityEngine;
 
 internal sealed partial class AcademicState
 {
-    static readonly int[] TransitPrices={680000,2400000,4800000};
+    static readonly int[] TransitPrices={360000,2400000,4800000};
+    static readonly CampusSkill[] TransitSkills={CampusSkill.Transit,CampusSkill.Bus,CampusSkill.Tram};
     static readonly int[] LatePerGroup={5,3,1,0};
     internal static readonly string[] TransitMilestones={"Остановки","Автобусы","Трамваи"};
     internal static readonly string[] TransitBenefits={
@@ -17,7 +18,9 @@ internal sealed partial class AcademicState
 
     internal int ExtraParkingPrice=>CampusEconomy.Data.extraParkingPrice;
     internal bool ExtraParkingToday=>extraParkingOwned && CampusClock.DayIndex>=extraParkingOpeningDay;
-    internal bool ExtraParkingEligible=>CampusPurchasesReady && FacultyParking.ExpansionNeeded(this);
+    internal string ExtraParkingRequirement=>!CampusPurchasesReady?"Сначала откройте 1301":
+        ActivitySkillRequirement(CampusSkill.Parking) ?? (FacultyParking.ExpansionNeeded(this)?null:"Понадобится, когда трёх мест не хватит");
+    internal bool ExtraParkingEligible=>ExtraParkingRequirement==null;
 
     internal bool BuyExtraParking()
     {
@@ -42,10 +45,13 @@ internal sealed partial class AcademicState
         }
     }
 
+    internal string TransitRequirement=>TransitStage>=TransitSkills.Length?null:
+        !CampusPurchasesReady?"Сначала откройте 1301":ActivitySkillRequirement(TransitSkills[TransitStage]);
+
     internal bool BuyTransit()
     {
         int price=TransitPrice;
-        if(price<=0 || !CanAfford(price))return false;
+        if(price<=0 || TransitRequirement!=null || !CanAfford(price))return false;
         int schedule=TransitToday;
         if(!Spend(CashLine.Construction,price))return false;
         transitScheduleLevel=schedule;
@@ -145,9 +151,10 @@ internal sealed class CampusTransitPanel : MonoBehaviour
             price>0?future==0?"После открытия все успеют к первой паре":$"Со следующего дня опаздывают {future} из {AcademicState.GroupSize}":
             "Автобусы и трамваи ходят в обе стороны";
         CampusUI.Label(new Rect(12,148,width-24,18),details,width<320?11:12,CampusPalette.Quiet);
-        string benefit=price>0?AcademicState.TransitBenefits[stage]:"Без утренних опозданий из-за дороги.";
+        string requirement=state.TransitRequirement;
+        string benefit=requirement ?? (price>0?AcademicState.TransitBenefits[stage]:"Без утренних опозданий из-за дороги.");
         CampusUI.Label(new Rect(12,169,width-24,18),benefit,width<320?10:12,CampusPalette.Quiet);
-        bool canBuy=price>0 && state.CanAfford(price);
+        bool canBuy=price>0 && requirement==null && state.CanAfford(price);
         string action=price==0?"Транспортная сеть открыта":"Открыть · "+CampusProjects.Cash(price);
         if(CampusUI.Button(new Rect(9,196,width-18,37),action,canBuy?CampusPalette.Sun:CampusUI.Soft,CampusPalette.Navy,14) &&
             canBuy && state.BuyTransit())CampusSound.Play("upgrade");
@@ -163,7 +170,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         CampusUI.Label(new Rect(46,247,width-61,20),"Парковка у корпуса I",14,CampusPalette.Navy,true);
         string info=state.extraParkingOwned?
             (state.ExtraParkingToday?"Три дополнительных места":"Машины начнут приезжать утром"):
-            state.ExtraParkingEligible?"Три места для сотрудников":"Понадобится, когда трёх мест не хватит";
+            state.ExtraParkingRequirement ?? "Три места для сотрудников";
         CampusUI.Label(new Rect(46,270,width-58,16),info,width<330?10:12,CampusPalette.Quiet);
         bool canBuy=!state.extraParkingOwned && state.ExtraParkingEligible && state.CanAfford(state.ExtraParkingPrice);
         if(!state.extraParkingOwned &&

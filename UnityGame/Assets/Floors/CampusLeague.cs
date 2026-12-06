@@ -128,6 +128,7 @@ internal sealed partial class AcademicState
     internal void RecordUniversityProgress()
     {
         bestUniversityLevel=Level;
+        AwardLevelProgress(bestUniversityLevel);
         int day=CampusClock.DayIndex,score=LeagueScore;
         if(leagueScoreDay!=day){
             leaguePreviousScore=leagueScoreDay>0?leagueLastScore:score;

@@ -134,9 +134,10 @@ internal sealed class CampusServices : MonoBehaviour
         if(state.ClinicOnDuty && medic.Employee && CampusUI.Button(new Rect(w-83,61,65,28),"На карте",CampusPalette.Mint,CampusPalette.Navy,11)){
             Close();floors.FindEmployee(medic.Employee);
         }
-        bool canHire=state.CampusPurchasesReady && state.CanAfford(state.MedicPrice);
-        string staffAction=!state.CampusPurchasesReady?"Сначала откройте 1301":state.MedicPrice<0?"Высшая квалификация":
-            (state.ClinicOnDuty?"Обучить  ·  ":"Нанять  ·  ")+Cash(state.MedicPrice);
+        string requirement=state.ClinicRequirement;
+        bool canHire=requirement==null && state.CanAfford(state.MedicPrice);
+        string staffAction=requirement ?? (state.MedicPrice<0?"Высшая квалификация":
+            (state.ClinicOnDuty?"Обучить  ·  ":"Нанять  ·  ")+Cash(state.MedicPrice));
         if(ServiceAction(new Rect(10,141,w-20,34),staffAction,canHire) && state.RaiseMedic())
             CampusSound.Play("upgrade");
         string staffBenefit=state.clinicStaffLevel==3?"Все курсы пройдены":state.ClinicOnDuty?"Обучение · +2 к довольству":"Найм · +3 к довольству";
@@ -147,7 +148,7 @@ internal sealed class CampusServices : MonoBehaviour
         string gear=state.clinicEquipment==2?"Кабинет полностью оснащён":state.NextClinicEquipment+"  ·  +1 к довольству";
         CampusUI.Label(new Rect(11,248,w-22,20),gear,12,CampusPalette.Quiet);
         string fit=!state.ClinicOnDuty?"Сначала наймите фельдшера":state.clinicEquipment>=2?"Всё установлено":"Оснастить  ·  "+Cash(state.ClinicEquipmentPrice);
-        if(ServiceAction(new Rect(10,273,w-20,32),fit,state.ClinicOnDuty && state.CanAfford(state.ClinicEquipmentPrice)) && state.EquipClinic()){
+        if(ServiceAction(new Rect(10,273,w-20,32),fit,requirement==null && state.ClinicOnDuty && state.CanAfford(state.ClinicEquipmentPrice)) && state.EquipClinic()){
             CampusSound.Play("upgrade");floors.RefreshEntryService();
         }
         CampusUI.Label(new Rect(11,312,w-22,18),"Довольство кампуса от медпункта  +"+state.ClinicComfort,12,CampusPalette.Teal,true);

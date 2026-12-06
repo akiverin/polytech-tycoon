@@ -211,7 +211,25 @@ public sealed class CampusClock : MonoBehaviour
             CampusUI.Label(new Rect(r.x+13,r.y+28,bw-22,17),"08:00   Кампус открыт после ночи",12,CampusUI.Gold);
             GUI.depth=depth;
         }
+        DrawLevelReward(width);
         GUI.matrix=m;
+    }
+
+    void DrawLevelReward(float width)
+    {
+        var state=floors.GameState;
+        if(!CampusSession.Running || Event.current.type!=EventType.Repaint || Time.unscaledTime>=state.rewardLevelUntil)return;
+        float boxWidth=Mathf.Min(width-20,326);
+        var box=new Rect((width-boxWidth)*.5f,width<560?145:104,boxWidth,47);
+        string level=state.rewardFirstLevel==state.rewardLastLevel?"Уровень "+state.rewardLastLevel:
+            "Уровни "+state.rewardFirstLevel+"–"+state.rewardLastLevel;
+        int depth=GUI.depth;GUI.depth=-86;
+        CampusPalette.Tile(box,CampusPalette.Navy);
+        CampusPalette.Icon(new Rect(box.x+5,box.y+6,30,30),CampusIcon.Trophy);
+        CampusUI.Label(new Rect(box.x+38,box.y+2,box.width-44,22),level,15,CampusPalette.Sun,true);
+        string amount="+"+state.rewardLevelCash.ToString("N0",System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))+" ₽  ·  +"+state.rewardSkillPoints+" оч. навыков";
+        CampusUI.Label(new Rect(box.x+38,box.y+23,box.width-44,20),amount,12,CampusPalette.Paper,true);
+        GUI.depth=depth;
     }
 
     static Rect ClockRect(float width)=>new Rect(width-217,54,209,33);

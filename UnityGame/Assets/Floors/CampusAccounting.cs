@@ -80,24 +80,25 @@ public sealed partial class CampusFloors
         Amount(w,137,"Рейсы у пруда",book.marina);
         Amount(w,157,"Инженерные контракты",book.engineering);
         Amount(w,177,"Гранты за задачи",book.grants);
-        Amount(w,197,"Возмещение стипендий",book.scholarshipReimbursements);
-        Fill(new Rect(0,225,w,1),Trim,0);
-        Label(new Rect(8,230,w-16,16),"Расходы",11,true,false,AccountingIssue);
-        Amount(w,248,"Расходы на пары",-book.teachingCosts);
-        Amount(w,268,"Закупка еды",-book.food);
-        Amount(w,288,"Открытия и оснащение",-book.construction);
-        Amount(w,308,"Найм и курсы",-book.personnel);
-        Amount(w,328,"Кампус и заезды",-book.operations);
-        Amount(w,348,"Оклады",-book.wages);
-        Amount(w,368,"Стипендии",-book.scholarships);
-        Fill(new Rect(0,395,w,30),AccountingMuted,7);
-        Amount(w,400,"Остаток бюджета",book.Closing,true);
-        Label(new Rect(7,432,w-14,18),"Оклады в месяц · "+Price(State.MonthlyPayroll),11,true);
-        Label(new Rect(7,451,w-14,18),"Выплата в день "+State.NextPayrollDay+"   ·   Долг "+Rubles(State.unpaidPayroll),11,true);
+        Amount(w,197,book.levelSkillPoints>0?"За уровни · +"+book.levelSkillPoints+" оч.":"Премии за уровни",book.levelGrants);
+        Amount(w,217,"Возмещение стипендий",book.scholarshipReimbursements);
+        Fill(new Rect(0,245,w,1),Trim,0);
+        Label(new Rect(8,250,w-16,16),"Расходы",11,true,false,AccountingIssue);
+        Amount(w,268,"Расходы на пары",-book.teachingCosts);
+        Amount(w,288,"Закупка еды",-book.food);
+        Amount(w,308,"Открытия и оснащение",-book.construction);
+        Amount(w,328,"Найм и курсы",-book.personnel);
+        Amount(w,348,"Кампус и заезды",-book.operations);
+        Amount(w,368,"Оклады",-book.wages);
+        Amount(w,388,"Стипендии",-book.scholarships);
+        Fill(new Rect(0,415,w,30),AccountingMuted,7);
+        Amount(w,420,"Остаток бюджета",book.Closing,true);
+        Label(new Rect(7,452,w-14,18),"Оклады в месяц · "+Price(State.MonthlyPayroll),11,true);
+        Label(new Rect(7,471,w-14,18),"Выплата в день "+State.NextPayrollDay+"   ·   Долг "+Rubles(State.unpaidPayroll),11,true);
         string note=State.unpaidPayroll>0?"До "+CampusEconomy.Data.payrollRecoveryPercent+"% новых поступлений идёт на погашение долга.":
             "Чистота "+State.Cleanliness+" / 100 · Тариф за пару "+(100-State.TeachingPenalty)+"%";
-        Label(new Rect(7,470,w-14,31),note,11,false,false,Slate,true);
-        if(Button(new Rect(0,506,w,36),"Управление службой кампуса")){
+        Label(new Rect(7,490,w-14,31),note,11,false,false,Slate,true);
+        if(Button(new Rect(0,526,w,36),"Управление службой кампуса")){
             Desk(DeskTab.Closed);CampusServices.Show();
         }
     }
