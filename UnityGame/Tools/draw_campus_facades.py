@@ -1,5 +1,5 @@
 """Repaint the campus façades and tram concrete at the game's native pixel scale."""
-from math import cos
+from math import cos, sin
 from pathlib import Path
 from random import Random
 
@@ -101,26 +101,52 @@ def photo_facades():
             draw.line((x, 261, x, 277), fill="#c1bdb1")
 
         margin = 4 if width < 200 else 6
+        # The reflection spans a whole elevation, interrupted by separate sheets of glass.
+        # Across the corner the end wall sees the shaded courtyard instead of the open sky.
+        facing = -1 if texture in (21, 23) else 1
+        pixels = image.load()
         for floor in range(8):
             lower = floor == 7
             y = 247 if lower else 8 + 34 * floor
             height = 11 if lower else 22
             draw.rectangle((margin - 1, y - 1, width - margin, y + height),
-                           fill="#43505a")
+                           fill="#3c5059")
             draw.line((margin - 1, y + height + 1, width - margin, y + height + 1),
-                      fill="#9e9c92")
+                      fill="#bcb8a9")
+            draw.line((margin - 1, y + height + 2, width - margin, y + height + 2),
+                      fill=rgb(clay, -19))
             for bay in range(bay_count):
                 x0 = margin + round((width - 2*margin) * bay / bay_count)
                 x1 = margin + round((width - 2*margin) * (bay+1) / bay_count) - 2
-                tone = -18 if lower else 0
-                sky = 5 * cos(bay * .47 + texture * .51 + floor * .18)
-                for row in range(height):
-                    # Broad sky reflection across the ribbon, slightly darker at the sill.
-                    value = round(sky + tone + 10 * (1 - row / height))
-                    colour = tuple(c + value for c in (83, 109, 128))
-                    draw.line((x0, y + row, x1, y + row), fill=colour)
+                tint = (bay * 13 + floor * 3 + texture) % 7 - 3
+                for x in range(x0, x1+1):
+                    along = facing*x + texture*61
+                    crown = .97-.045*floor + .09*cos(along*.12) + .065*sin(along*.051)
+                    for row in range(height):
+                        down = (row+.5)/height
+                        # Long oblique wedges of sky, softened into three pixel-art tones.
+                        sky = (along + row*.68 + floor*7.5) % 119
+                        gleam = 13 if sky < 19 else 6 if sky < 32 else 0
+                        light = round(24*(1-down) + 10*cos(along*.023+floor*.16)) + gleam + tint
+                        if width < 200: light -= 9
+                        if lower: light -= 10
+                        pane = (85+light, 119+light, 137+light)
+                        if down >= crown:
+                            depth = min(1., (down-crown)*9)
+                            pane = tuple(round(v+(target-v)*(.28+.40*depth))
+                                         for v,target in zip(pane,(56,81,83)))
+                        if row == 0 or x == x0:
+                            pane = tuple(v-11 for v in pane)
+                        pixels[x,y+row] = pane
                 mask.rectangle((x0, y, x1, y+height-1), fill=255)
-                draw.line((x1+1, y, x1+1, y+height-1), fill="#99a2a3")
+                draw.line((x1+1, y, x1+1, y+height-1), fill="#a6b0ad")
+                # Opening lights sit in pairs within larger runs of fixed glazing.
+                if not lower and (bay + texture + floor//3) % 8 in (2, 3):
+                    transom = y + 6
+                    draw.line((x0, transom, x1, transom), fill="#819095")
+                    mask.line((x0, transom, x1, transom), fill=0)
+                    draw.line((x0+1, transom+1, x1, transom+1), fill="#506d7a")
+                draw.point((x1+1,y+height), fill="#bcc3bb")
             if not lower:
                 for x in range(margin+15, width-margin, 39):
                     draw.line((x, y+height+3, x, y+height+8), fill=rgb(clay, -5))

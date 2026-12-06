@@ -93,7 +93,11 @@ Shader "Campus/Pixel Surface" {
       if(_CampusFacade>4.5){
         float seed=i.color.a;
         half power=CampusCircuitPower(seed)*_CampusAtmosphere.y;
-        shaded=lerp(shaded,CampusLampFace(seed,1-i.uv.y,i.uv.x),power);
+        half sky=smoothstep(.12,.92,i.uv.y);
+        half streak=1-smoothstep(.04,.16,abs(frac(i.uv.x*.52+i.uv.y*.19+seed*3)-.48));
+        half3 outside=CampusGrade(c.rgb*lerp(.85,1.10,sky)
+                                    +half3(.065,.092,.10)*(sky*.55+streak),0);
+        shaded=lerp(outside,CampusLampFace(seed,1-i.uv.y,i.uv.x),power);
         c.a=1;
       }
       else if(_CampusFacade>3.5){
@@ -124,7 +128,11 @@ Shader "Campus/Pixel Surface" {
         float2 circuit=CampusRibbonCircuit(i.uv.x,_CampusCircuitTile,_MainTex_TexelSize.z,band);
         half power=CampusCircuitPower(circuit.x)*_CampusAtmosphere.y;
         half3 lamp=CampusLampFace(circuit.x,down,circuit.y);
-        half3 glass=lerp(shaded,lamp,power);
+        // Preserve the reflection in a lit pane. In an empty office only the sky is visible.
+        half reflection=saturate((c.g-.36)*3);
+        half3 sunset=half3(.20,.091,.032)*_CampusAtmosphere.x*(1-_CampusWeather.x*.7);
+        half3 outside=shaded+sunset*reflection;
+        half3 glass=lerp(outside,lamp+half3(.023,.037,.051)*(reflection-.45),power);
         // Amber catching the reveals, without flooding the opaque spandrel between floors.
         half falloff=1-smoothstep(0,.27,max(-down,down-1));
         half3 reveal=shaded+CampusCircuitHue(circuit.x)*power*falloff*.105;

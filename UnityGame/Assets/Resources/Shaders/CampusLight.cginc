@@ -79,14 +79,20 @@ half3 CampusCircuitHue(float seed)
     return lerp(half3(1,.72,.44),half3(1,.85,.66),frac(seed*9.73+.17));
 }
 
-// A soft ceiling lamp brightens the top of the room and falls away towards its jambs and sill.
+// Interior light is shared by the panes of a room. A ceiling wash and a low, warm
+// bounce at the sill give the glass depth even on the smallest pixel-art windows.
 half3 CampusLampFace(float seed,half down,half across)
 {
-    half shade=saturate(down);
-    half radius=(across-.49)*1.6;
-    half core=saturate(1-radius*radius)*(.32+.68*(1-shade));
+    down=saturate(down);
+    half center=lerp(.27,.73,frac(seed*17.53));
+    half spread=abs(across-center);
+    half pool=1-smoothstep(.04,.76,spread+.31*down);
+    half head=(1-smoothstep(.02,.25,down))*(.2+.8*pool);
+    half sill=smoothstep(.83,1,down)*(.16+.22*pool);
     half3 amber=CampusCircuitHue(seed);
-    return lerp(amber*half3(.73,.65,.64),amber+half3(.035,.045,.055),.16+.84*core);
+    half warmth=.37+.59*pool-.26*down;
+    half3 light=lerp(amber*half3(.66,.53,.49),amber,saturate(warmth));
+    return lerp(light,half3(1,.928,.768),.39*head)+sill*half3(.09,.048,.018);
 }
 
 half3 CampusWindowHue(float x,float floorIndex)
