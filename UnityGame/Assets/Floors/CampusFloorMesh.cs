@@ -574,6 +574,12 @@ internal sealed partial class CampusFloorMesh
         float x=(table%2==0?-.94f:.94f)+(i%2==0?-.29f:.29f);
         return new Vector2(x,table<2?2.32f:.85f);
     }
+    internal static Rect DiningTable(int firstChair)
+    {
+        var chair=LunchSeat(firstChair);
+        return new Rect(chair.x+.29f-.50f,chair.y+.38f-.25f,1,.50f);
+    }
+
     public static Vector3 DiningSeat(CampusRoom room,int seat)
     {
         var p=LunchSeat(seat);
@@ -682,8 +688,9 @@ internal sealed partial class CampusFloorMesh
         }
         for(int i=0;i<rec.DiningSeats;i+=2){
             var left=LunchSeat(i);var right=LunchSeat(i+1);
-            float x=(left.x+right.x)*.5f,z=left.y+.35f;
-            Table(x,z,.99f,.49f);
+            Rect table=DiningTable(i);
+            float x=table.center.x,z=table.center.y;
+            Table(x,z,table.width-.01f,table.height-.01f);
             Box(x,.687f,z,.17f,.020f,.44f,"A05742");
             for(int j=0;j<4;j++)Box(x,.702f,z-.15f+j*.095f,.164f,.012f,.018f,"DEC28E");
             Octagon(x-.34f,.731f,z+.14f,.065f,.106f,"B77852");

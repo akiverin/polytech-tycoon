@@ -139,7 +139,9 @@ internal static class CampusInteriorNavigation
         for(int index=0;index<record.DiningSeats;index++){
             var chair=CampusFloorMesh.LunchSeat(index);
             if(Crosses(a,b,chair.x,chair.y,.30f,.325f))return true;
-            if(index%2==0 && Crosses(a,b,chair.x+.29f,chair.y+.35f,1,.50f))return true;
+            if(index%2!=0)continue;
+            var table=CampusFloorMesh.DiningTable(index);
+            if(Crosses(a,b,table.center.x,table.center.y,table.width,table.height))return true;
         }
         return record.service>1 && Crosses(a,b,-1.73f,-3.29f,.59f,.43f);
     }
