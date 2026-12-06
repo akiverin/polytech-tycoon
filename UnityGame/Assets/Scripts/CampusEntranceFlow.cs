@@ -54,6 +54,27 @@ internal static class CampusEntranceFlow
             passages[actor].Queued=true;
             inlet.Add(actor);
         }
+        PreferOccupiedInlet(start);
+    }
+
+    static void PreferOccupiedInlet(Vector3 start)
+    {
+        if(inlet.Count<2)return;
+        // Let the walker already at the bottom step finish crossing before the reserved leader advances.
+        float nearest=Mathf.Min(.89f,
+            Mathf.Sqrt(CampusSite.GroundDistanceSquared(inlet[0].transform.position,start))-.18f);
+        int next=0;
+        for(int i=1;i<inlet.Count;i++){
+            var offset=inlet[i].transform.position-start;
+            if(Mathf.Abs(Vector3.Dot(offset,CampusSite.EntryAcross))>.36f)continue;
+            float distance=new Vector2(offset.x,offset.z).magnitude;
+            if(distance>=nearest)continue;
+            nearest=distance;next=i;
+        }
+        if(next==0)return;
+        var waiting=inlet[next];
+        inlet.RemoveAt(next);
+        inlet.Insert(0,waiting);
     }
 
     static Vector3 ForecourtPlace(float metres,Vector3 start)
