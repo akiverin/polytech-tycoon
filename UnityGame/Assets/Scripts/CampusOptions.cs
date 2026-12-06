@@ -46,12 +46,13 @@ public sealed class CampusOptions : MonoBehaviour
     static bool radioOpened;
     CampusFloors floors;
     Vector2 scroll;
-    bool consoleEnabled, focusCommand;
+    bool focusCommand;
     string command="", consoleMessage="";
     TouchScreenKeyboard commandKeyboard;
     const string CommandField="CampusConsoleCommand";
     static int closedFrame=-1;
     internal static bool SettingsOpen => opened || radioOpened || consoleOpened;
+    internal static bool ConsoleEnabled { get; private set; }
     public static bool Blocked => SettingsOpen || closedFrame==Time.frameCount || CampusSession.BlocksGame;
     public static bool ShowLabels => labels;
     public static bool Rotate => rotate;
@@ -77,7 +78,7 @@ public sealed class CampusOptions : MonoBehaviour
         shaders=PlayerPrefs.GetInt(Key+"shaders",1)!=0;
         rotate=PlayerPrefs.GetInt(Key+"rotate",1)!=0;
         fps=Mathf.Clamp(PlayerPrefs.GetInt(Key+"fps",1),0,2);
-        consoleEnabled=PlayerPrefs.GetInt(Key+"console",0)!=0;
+        ConsoleEnabled=PlayerPrefs.GetInt(Key+"console",0)!=0;
     }
     void Apply()
     {
@@ -92,7 +93,7 @@ public sealed class CampusOptions : MonoBehaviour
         PlayerPrefs.SetFloat(Key+"ui",magnify);PlayerPrefs.SetInt(Key+"mute",muted?1:0);
         PlayerPrefs.SetInt(Key+"labels",labels?1:0);PlayerPrefs.SetInt(Key+"wind",wind?1:0);
         PlayerPrefs.SetInt(Key+"rotate",rotate?1:0);PlayerPrefs.SetInt(Key+"shaders",shaders?1:0);
-        PlayerPrefs.SetInt(Key+"fps",fps);PlayerPrefs.SetInt(Key+"console",consoleEnabled?1:0);CampusPreferences.Save();
+        PlayerPrefs.SetInt(Key+"fps",fps);PlayerPrefs.SetInt(Key+"console",ConsoleEnabled?1:0);CampusPreferences.Save();
     }
     void Update()
     {
@@ -106,7 +107,7 @@ public sealed class CampusOptions : MonoBehaviour
             radio.PollKeyboard();
             if(Input.GetKeyDown(KeyCode.Escape))CloseRadio();
         }else if(opened && Input.GetKeyDown(KeyCode.Escape))Close();
-        else if(CampusSession.Running && consoleEnabled && Input.GetKeyDown(KeyCode.F2) && floors && !floors.ManagementVisible &&
+        else if(CampusSession.Running && ConsoleEnabled && Input.GetKeyDown(KeyCode.F2) && floors && !floors.ManagementVisible &&
             !CampusTasks.Blocked && !CampusStudentCards.Opened && !CampusServices.Blocked &&
             !CampusProjects.Blocked && !CampusTransitPanel.Blocked)
             OpenConsole();
@@ -122,11 +123,12 @@ public sealed class CampusOptions : MonoBehaviour
 
     void CloseRadio(){radio.Close();radioOpened=false;closedFrame=Time.frameCount;}
 
-    void OpenConsole()
+    internal void OpenConsole()
     {
+        if(!ConsoleEnabled || !CampusSession.HasGame || !floors) return;
         if(opened)Save();
         opened=false;consoleOpened=true;focusCommand=true;
-        command="";consoleMessage="";
+        command="";consoleMessage="Введите команду или выберите её выше.";
         CampusSound.Play("tap");
     }
 
@@ -153,12 +155,12 @@ public sealed class CampusOptions : MonoBehaviour
 
     void RunCommand()
     {
-        if(!consoleOpened || !consoleEnabled || !floors)return;
+        if(!consoleOpened || !ConsoleEnabled || !floors)return;
         var terms=command.Split((char[])null,System.StringSplitOptions.RemoveEmptyEntries);
         switch(string.Join(" ",terms).ToLowerInvariant()){
             case "money infinite":
                 floors.GameState.SetUnlimitedBudget(true);
-                consoleMessage="Покупки доступны без ограничений прогресса.";
+                consoleMessage="Бесконечный бюджет включён.";
                 break;
             case "money normal":
                 floors.GameState.SetUnlimitedBudget(false);
@@ -298,12 +300,13 @@ public sealed class CampusOptions : MonoBehaviour
                 if(CampusUI.Button(new Rect(0,174,157,31),"Авторы и лицензии",CampusUI.Soft,CampusUI.Ink,13)&&!string.IsNullOrEmpty(Application.absoluteURL))
                     Application.OpenURL(new System.Uri(new System.Uri(Application.absoluteURL),"ArtCredits.txt").ToString());
             }else{
-                bool enabled=Switch(cw,0,"Игровая консоль",consoleEnabled);
-                if(enabled!=consoleEnabled){consoleEnabled=enabled;Save();}
-                if(consoleEnabled && floors && CampusSession.Running){
-                    if(CampusUI.Button(new Rect(0,48,cw,34),"Открыть консоль",CampusUI.Green,CampusUI.Cream))
-                        OpenConsole();
-                    CampusUI.Label(new Rect(0,91,cw,23),"На клавиатуре — F2",13,CampusUI.Green);
+                bool enabled=Switch(cw,0,"Игровая консоль",ConsoleEnabled);
+                if(enabled!=ConsoleEnabled){ConsoleEnabled=enabled;Save();}
+                if(ConsoleEnabled && CampusSession.HasGame){
+                    if(CampusUI.Button(new Rect(0,48,cw,34),"Открыть консоль",CampusUI.Green,CampusUI.Cream))OpenConsole();
+                    CampusUI.Label(new Rect(0,91,cw,23),"В игре также можно нажать F2.",13,CampusUI.Green);
+                }else if(ConsoleEnabled){
+                    CampusUI.Label(new Rect(0,48,cw,23),"Консоль появится после запуска игры.",13,CampusUI.Green);
                 }
             }
             GUI.EndScrollView();GUI.EndGroup();

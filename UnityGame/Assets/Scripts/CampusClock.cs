@@ -215,10 +215,13 @@ public sealed class CampusClock : MonoBehaviour
     }
 
     static Rect ClockRect(float width)=>new Rect(width-217,54,209,33);
+    static Rect ConsoleRect(float width)=>new Rect(width-108,92,100,28);
     public static bool Over(Vector2 screen)
     {
         float s=CampusOptions.InterfaceScale;
-        return ClockRect(Screen.width/s).Contains(new Vector2(screen.x/s,(Screen.height-screen.y)/s));
+        float width=Screen.width/s;
+        var point=new Vector2(screen.x/s,(Screen.height-screen.y)/s);
+        return ClockRect(width).Contains(point) || CampusOptions.ConsoleEnabled && ConsoleRect(width).Contains(point);
     }
 
     void ChangeSpeed(int value)
@@ -247,5 +250,7 @@ public sealed class CampusClock : MonoBehaviour
         }
         if(CampusPalette.IconButton(new Rect(r.xMax-35,r.y+1,33,31),CampusIcon.Radio,"Радио кампуса",CampusPalette.Navy))
             options.OpenRadio();
+        if(CampusOptions.ConsoleEnabled && CampusUI.Button(ConsoleRect(width),">_  Консоль",CampusPalette.Navy,CampusPalette.Mint,13))
+            options.OpenConsole();
     }
 }
