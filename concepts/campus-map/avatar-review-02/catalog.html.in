@@ -41,6 +41,7 @@ button:disabled{opacity:.52;cursor:default}
 .filters{margin-right:auto}
 .filters button,.previews button,.previews select,.file-actions button{white-space:nowrap;font-size:13px;font-weight:680}
 .previews{padding-inline:6px}
+.preview-field{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .previews label{font-size:12px;font-weight:640;color:var(--soft)}
 .previews select{padding-inline:7px}
 .summary{display:flex;align-items:center;justify-content:space-between;min-height:25px;margin:0 0 13px;color:var(--soft);font-size:13px}
@@ -88,8 +89,8 @@ button:disabled{opacity:.52;cursor:default}
     </div>
     <div class="previews">
       <button type="button" id="walk" aria-pressed="false">Походка</button>
-      <label for="direction">Ракурс</label><select id="direction"><option value="0">Три четверти</option><option value="1">Слева</option><option value="2">Со спины</option><option value="3">Справа</option></select>
-      <label for="scale">Масштаб</label><select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option></select>
+      <div class="preview-field"><label for="direction">Ракурс</label><select id="direction"><option value="0">Три четверти</option><option value="1">Слева</option><option value="2">Со спины</option><option value="3">Справа</option></select></div>
+      <div class="preview-field"><label for="scale">Масштаб</label><select id="scale"><option value="1">1×</option><option value="2">2×</option><option value="3" selected>3×</option><option value="4">4×</option></select></div>
     </div>
     <div class="file-actions"><button type="button" id="restore">Открыть JSON</button><button type="button" id="download" class="action-primary" disabled>Скачать выбор</button></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
