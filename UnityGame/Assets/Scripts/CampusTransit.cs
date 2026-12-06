@@ -99,7 +99,7 @@ internal sealed class CampusTransitPanel : MonoBehaviour
         instance.open=true;
         instance.scrollPosition=Vector2.zero;
         var view=instance.world;
-        view.Frame(new Vector3(-7f,1.2f,4f),Mathf.Max(13f,24f/view.Cam.aspect),18,48);
+        view.Frame(new Vector3(CampusSite.ModelEast-7f,1.2f,4f),Mathf.Max(13f,24f/view.Cam.aspect),18,48);
         CampusSound.Play("tap");
     }
 

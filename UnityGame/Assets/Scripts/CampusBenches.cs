@@ -30,11 +30,11 @@ internal static class CampusBenches
         Add(CampusSite.WaterfrontDrive,-19.7f,-3.6f,-1,3.55f);
         Add(CampusSite.WaterfrontDrive,-.9f,-3.6f,-1,3.55f);
         Add(CampusSite.WaterfrontDrive,18.7f,-2.8f,-1,3.55f);
-        Add(CampusSite.WaterfrontDrive,34.6f,-1.2f,-1,3.55f);
-        Add(CampusSite.ParkingEntry,-25.5f,-2.7f,-1,3.60f);
-        Add(CampusSite.ParkingEntry,-20.1f,5.1f,1,3.60f);
-        Add(CampusSite.ForecourtDrive,10.1f,11.4f,1,3.65f);
-        Add(CampusSite.OuterDrive,34.8f,17.1f,1,3.65f);
+        Add(CampusSite.WaterfrontDrive,43.3f,-1.2f,-1,3.55f);
+        Add(CampusSite.ParkingEntry,-21.5f,-2.7f,-1,3.60f);
+        Add(CampusSite.ParkingEntry,-15.7f,5.1f,1,3.60f);
+        Add(CampusSite.ForecourtDrive,10.1f+CampusSite.ModelEast,11.4f,1,3.65f);
+        Add(CampusSite.OuterDrive,34.8f+CampusSite.ModelEast,17.1f,1,3.65f);
         return bays.ToArray();
 
         void Add(Vector3[] path,float x,float z,float side,float setback)
