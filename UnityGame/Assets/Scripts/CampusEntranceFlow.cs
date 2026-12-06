@@ -6,7 +6,7 @@ using UnityEngine;
 internal static class CampusEntranceFlow
 {
     internal const float Lane=.48f, Pace=.97f, Gap=.65f;
-    const float QueueRange=6.7f, FirstWaitingPlace=1.28f, QueueInterval=.79f;
+    const float QueueRange=6.7f, FirstWaitingPlace=1.28f, QueueInterval=.79f, AdmissionRadius=.115f;
     static readonly CampusFootpath stairs=new CampusFootpath(new[]{CampusSite.EntryFoot}
         .Concat(CampusSite.EntrySteps).Append(CampusSite.Entry(0,2.77f,.59f)).ToArray());
     static readonly CampusFootpath forecourt=new CampusFootpath(CampusSite.Approach.Reverse().ToArray());
@@ -22,6 +22,7 @@ internal static class CampusEntranceFlow
     {
         internal readonly bool Inbound;
         internal float Distance;
+        internal Vector3 StartOffset;
         internal bool Started,Queued,Aligning,Aligned;
         internal int Tick;
         internal Passage(bool inbound){Inbound=inbound;Tick=tick;}
@@ -138,12 +139,16 @@ internal static class CampusEntranceFlow
             if(inbound){
                 var current=actor.transform.position;
                 int rank=inlet.IndexOf(actor);
-                if(rank!=0 || (current-start).sqrMagnitude>.000004f){
+                if(rank!=0 || (current-start).sqrMagnitude>AdmissionRadius*AdmissionRadius){
                     var target=ApproachTarget(passage,current,start,rank);
                     bool atInlet=rank==0 && CampusSite.GroundDistanceSquared(current,start)<1.32f*1.32f;
                     float travel=CampusCommute.EntranceSpeed(current,2.65f)*Mathf.Clamp(delta,0,.12f);
                     float gap=atInlet?.39f:CampusPedestrians.OutdoorGap;
-                    var next=CampusPedestrians.Advance(actor,current,target,travel,gap,start,!atInlet && !StairTarget(current));
+                    bool clearStairs=atInlet && !passage.Aligning && EntryAvailable(actor,true);
+                    var next=clearStairs?
+                        CampusPedestrians.Advance(actor,current,target,travel,gap,Point(true,Gap+.17f),
+                            steer:false,recoveryWait:2.7f):
+                        CampusPedestrians.Advance(actor,current,target,travel,gap,start,!atInlet && !StairTarget(current));
                     if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,next,Gap))return false;
                     CampusCommute.Step(actor,next,rank==0?activity:"Ждёт перед ступенями",camera,
                         (next-current).sqrMagnitude>.000001f);
@@ -157,9 +162,11 @@ internal static class CampusEntranceFlow
                     CampusPedestrians.Admit(actor,actor.transform.position,Gap));
             }
             passage.Started=true;
-            if(inbound)inlet.Remove(actor);
+            if(inbound){
+                inlet.Remove(actor);
+                passage.StartOffset=actor.transform.position-start;
+            }else actor.transform.position=start;
             CampusPedestrians.Stop(actor);
-            actor.transform.position=start;
         }
         float nextDistance=Mathf.Min(Length,passage.Distance+step);
         foreach(var pair in passages){
@@ -167,7 +174,8 @@ internal static class CampusEntranceFlow
             nextDistance=Mathf.Min(nextDistance,pair.Value.Distance-Gap);
         }
         nextDistance=Mathf.Max(passage.Distance,nextDistance);
-        var position=Point(inbound,nextDistance);
+        var position=Point(inbound,nextDistance)+passage.StartOffset*
+            (1-Mathf.SmoothStep(0,1,Mathf.InverseLerp(0,.45f,nextDistance)));
         if(!inbound && nextDistance>Length-.64f && !CampusPedestrians.Clear(actor,actor.transform.position,position,
                 CampusPedestrians.OutdoorGap)){
             CampusCommute.Step(actor,actor.transform.position,"Ждёт на ступенях",camera,false);
@@ -182,8 +190,9 @@ internal static class CampusEntranceFlow
 
     static bool EntryAvailable(CampusActor actor,bool inbound)
     {
+        float headway=inbound?Gap+AdmissionRadius:Gap;
         foreach(var pair in passages)
-            if(pair.Key!=actor && pair.Value.Started && pair.Value.Inbound==inbound && pair.Value.Distance<Gap)return false;
+            if(pair.Key!=actor && pair.Value.Started && pair.Value.Inbound==inbound && pair.Value.Distance<headway)return false;
         return true;
     }
 

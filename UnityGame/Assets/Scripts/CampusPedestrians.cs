@@ -163,7 +163,7 @@ internal static class CampusPedestrians
             if(clearance>=amount*.72f)return start+move.normalized*clearance;
             passage.asideUntil=0;
         }
-        if(actor.gameObject.layer==8 && !actor.IsSitting && !actor.YieldingToVehicle && !IsPassing(actor) &&
+        if(steer && actor.gameObject.layer==8 && !actor.IsSitting && !actor.YieldingToVehicle && !IsPassing(actor) &&
             Anticipate(actor,start,target,lookAhead,step,travel,gap,out var steered))return steered;
         if(!blocker || allowed>=step*.45f)return start+heading*allowed;
         if(Time.frameCount-blocker.Passage.frame<=1 && Vector3.Dot(blocker.Passage.heading,heading)>.58f){
@@ -189,7 +189,7 @@ internal static class CampusPedestrians
             Stalls++;
             RecoveryObserved?.Invoke(actor,blocker,seconds,false);
         }
-        if(seconds<RecoverAfter || now<passage.cooldown || !CanPass(actor,blocker,start,heading,lookAhead,gap,now))
+        if(seconds<recoveryWait || now<passage.cooldown || !CanPass(actor,blocker,start,heading,lookAhead,gap,now))
             return start+heading*allowed;
         passage.passing=blocker;passage.until=passage.opacityUntil=now+PassSeconds;passage.cooldown=now+PassSeconds*2;
         passage.stalled=false;passage.reported=false;
