@@ -121,7 +121,7 @@ internal sealed partial class CampusSession
         {
             floors.Exit();
             if (branch==CampusSkill.Transit) CampusTransitPanel.Open();
-            else GetComponent<CampusProjects>().Open(CampusVenue.Park);
+            else CampusProjects.OpenVenue(CampusVenue.Park);
         }
     }
 

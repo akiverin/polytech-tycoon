@@ -64,7 +64,7 @@ public sealed class CampusMarina : MonoBehaviour
             PoseBoat(i);
         }
     }
-    public void Open()=>CampusProjects.OpenMarina();
+    public void Open()=>CampusProjects.OpenVenue(CampusVenue.Marina);
     void Update(){
         if(!pier || !CampusSession.Running)return;
         var state=floors.GameState;

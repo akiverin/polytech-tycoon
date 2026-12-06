@@ -355,9 +355,9 @@ internal sealed class CampusProjects : MonoBehaviour
         }
         if(running && due<=CampusClock.OpenSeconds)state.CompleteTrial();
     }
-    internal static void OpenMarina()
+    internal static void OpenVenue(CampusVenue venue)
     {
-        if(instance)instance.Open(CampusVenue.Marina);
+        if(instance)instance.Open(venue);
     }
     internal void Open()=>Open(selection);
 
@@ -381,7 +381,7 @@ internal sealed class CampusProjects : MonoBehaviour
         return true;
     }
 
-    internal void Open(CampusVenue venue)
+    void Open(CampusVenue venue)
     {
         open=true;Select(venue);CampusSound.Play("tap");
     }
