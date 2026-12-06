@@ -173,6 +173,10 @@ public sealed class CampusOptions : MonoBehaviour
 
     void DrawConsole(float w,float h)
     {
+        var ev=Event.current;
+        if(ev.type==EventType.KeyDown && (ev.keyCode==KeyCode.Escape || ev.keyCode==KeyCode.F2)){
+            ev.Use();CloseConsole();return;
+        }
         CampusUI.Fill(new Rect(0,0,w,h),new Color(.035f,.09f,.11f,.68f),0);
         float width=Mathf.Min(440,w-20);
         const float height=208,margin=15;
@@ -185,7 +189,6 @@ public sealed class CampusOptions : MonoBehaviour
         string budget=floors.GameState.unlimitedBudget?"Бюджет без лимита":"Обычный бюджет";
         CampusUI.Label(new Rect(margin,48,content,21),budget,14,CampusUI.Gold,true);
         var field=new Rect(margin,77,content-111,36);
-        var ev=Event.current;
         bool enter=ev.type==EventType.KeyDown && (ev.keyCode==KeyCode.Return || ev.keyCode==KeyCode.KeypadEnter);
         if(enter)ev.Use();
         GUI.SetNextControlName(CommandField);
