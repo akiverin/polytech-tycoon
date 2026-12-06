@@ -165,8 +165,8 @@ internal sealed class CampusCommute : MonoBehaviour
         Vector3 current=rider.transform.position;
         Vector2 start=Ground(current);
         bool joining=!rider.gameObject.activeSelf;
-        if(!joining && (NearEntrance(current) || NearEntrance(position) || SharedPath(start) && SharedPath(Ground(position)))){
-            // Allow extra time at the stair foot before the actor changes scene.
+        if(!joining){
+            // The timetable selects a target. A visible passenger still walks the distance to it.
             float pace=rolling?5.2f:Mathf.Min(EntranceSpeed(current,flatPace),EntranceSpeed(position,flatPace));
             position=Vector3.MoveTowards(current,position,Mathf.Min(.12f,Time.deltaTime)*pace);
         }
@@ -355,7 +355,7 @@ internal sealed class CampusCommute : MonoBehaviour
 
         var walk=new WalkToStop(morning,cohort,person,departure);
         if(!morning && now<walk.leave)return false;
-        CampusTraffic.TryRide(morning,cohort,out var door,out var openness,walk.pickup);
+        CampusTraffic.TryRide(morning,cohort,out var door,out _,walk.pickup);
         Vector3 inside=CampusTraffic.InteriorPoint(morning,cohort);
         Vector3 alongRoad=new Vector3(CampusTraffic.Slope,0,1).normalized;
         Vector3 lineOffset=alongRoad*(cohort%2==0?-.41f:.41f);
@@ -400,12 +400,8 @@ internal sealed class CampusCommute : MonoBehaviour
         }else if(now<walk.doorTime){
             sample=walk.curb+queueOffset;waiting=true;activity="Ждёт на остановке";
         }else if(now<walk.doorTime+BoardMinutes){
-            if(openness>.02f){
-                sample=ThroughDoor((now-walk.doorTime)/BoardMinutes,walk.curb+queueOffset,door,inside);
-                activity="Садится в "+vehicleName;
-            }else{
-                sample=walk.curb+queueOffset;waiting=true;activity="Ждёт на остановке";
-            }
+            sample=ThroughDoor((now-walk.doorTime)/BoardMinutes,walk.curb+queueOffset,door,inside);
+            activity="Садится в "+vehicleName;
         }else{
             aboard=true;sample=CampusTraffic.CarriedPoint(false,cohort,person,walk.pickup);activity="Уезжает из университета";
         }
