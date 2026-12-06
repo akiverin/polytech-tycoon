@@ -199,17 +199,12 @@ internal sealed class CampusCommute : MonoBehaviour
         }
     }
 
-    static Vector2 Ground(Vector3 point)=>new(point.x,point.z);
     internal static float ForecourtGap=>CampusClock.Raining?.66f:.53f;
-
-    static bool SharedPath(Vector2 point)=>point.x>CampusSite.RampEnd.x-1.6f && point.x<56f &&
-        point.y>CampusSite.GateZ-4f && point.y<79f;
 
     bool PlaceRider(CampusActor rider,Vector3 position,string activity,bool walking,bool rolling=false,float flatPace=CampusPace)
     {
         Vector3 current=rider.transform.position;
         bool joining=!rider.gameObject.activeSelf;
-        bool walkingOnCampus=walking && activity!="Переходит улицу" && SharedPath(Ground(position));
         float gap=rolling?.67f:ForecourtGap;
         if(joining){
             CampusPedestrians.Stop(rider);
