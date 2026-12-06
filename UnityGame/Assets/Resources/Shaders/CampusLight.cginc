@@ -42,11 +42,7 @@ float CampusRibbonSeed(float u,float tile,float pixels,float band)
 
 half CampusCircuitPower(float seed)
 {
-    // One circuit feeds a pair or triplet of panes. Neighboring circuits have staggered closing times.
-    float starts=.08+.77*seed;
-    half closing=1-smoothstep(starts,starts+.14,_CampusLights.y);
-    half occupancy=lerp(.095,1,smoothstep(.23,.48,frac(seed*5.31+.27)));
-    return step(.02,seed)*occupancy*closing;
+    return step(.02,seed);
 }
 
 float CampusWindowSeed(float x,float floorIndex)

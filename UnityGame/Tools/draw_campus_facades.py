@@ -1,4 +1,5 @@
 """Repaint the campus façades and tram concrete at the game's native pixel scale."""
+from math import cos
 from pathlib import Path
 from random import Random
 
@@ -82,6 +83,51 @@ def facade(index, width, clay, side, reverse, circuits, tile):
                 d.line((x, high + 3, x, high + 7), fill=rgb(clay, -13))
     image.save(ART / f"surface{index}.png", optimize=True)
 
+def photo_facades():
+    """Daylight colour in RGB, emissive glass coverage in alpha on the photo model."""
+    for texture, width, clay, bay_count in (
+        (20, 312, "bf9485", 26), (21, 136, "b78d80", 11),
+        (23, 312, "c49888", 26), (24, 136, "b38a7d", 11),
+    ):
+        wall = rgb(clay)
+        image = Image.new("RGB", (width, 284), wall)
+        glass = Image.new("L", image.size, 0)
+        draw, mask = ImageDraw.Draw(image), ImageDraw.Draw(glass)
+        ground_top = 240
+        draw.rectangle((0, ground_top, width - 1, 283), fill="#d0ccbf")
+        draw.line((0, ground_top, width - 1, ground_top), fill="#a3978a")
+        draw.rectangle((0, 278, width - 1, 283), fill="#aba89c")
+        for x in range(7, width, 15):
+            draw.line((x, 261, x, 277), fill="#c1bdb1")
+
+        margin = 4 if width < 200 else 6
+        for floor in range(8):
+            lower = floor == 7
+            y = 247 if lower else 8 + 34 * floor
+            height = 11 if lower else 22
+            draw.rectangle((margin - 1, y - 1, width - margin, y + height),
+                           fill="#43505a")
+            draw.line((margin - 1, y + height + 1, width - margin, y + height + 1),
+                      fill="#9e9c92")
+            for bay in range(bay_count):
+                x0 = margin + round((width - 2*margin) * bay / bay_count)
+                x1 = margin + round((width - 2*margin) * (bay+1) / bay_count) - 2
+                tone = -18 if lower else 0
+                sky = 5 * cos(bay * .47 + texture * .51 + floor * .18)
+                for row in range(height):
+                    # Broad sky reflection across the ribbon, slightly darker at the sill.
+                    value = round(sky + tone + 10 * (1 - row / height))
+                    colour = tuple(c + value for c in (83, 109, 128))
+                    draw.line((x0, y + row, x1, y + row), fill=colour)
+                mask.rectangle((x0, y, x1, y+height-1), fill=255)
+                draw.line((x1+1, y, x1+1, y+height-1), fill="#99a2a3")
+            if not lower:
+                for x in range(margin+15, width-margin, 39):
+                    draw.line((x, y+height+3, x, y+height+8), fill=rgb(clay, -5))
+        image.putalpha(glass)
+        image.save(ART / f"photo-{texture}.png", optimize=True)
+
+
 def brick():
     image = Image.new("RGB", (128, 128), "#8f6059")
     d = ImageDraw.Draw(image)
@@ -112,5 +158,6 @@ if __name__ == "__main__":
     )):
         facade(i, width, color, side, reverse, circuits, tile)
     circuits.save(ART / "window-circuits.png", optimize=True)
+    photo_facades()
     brick()
     street()

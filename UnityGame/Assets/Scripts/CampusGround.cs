@@ -77,6 +77,7 @@ public static class CampusGround
                     ink.SetFloat("_CampusCircuitTile",tex<22?tex-20:tex-21);
                 }
                 if(tex==10)ink.SetFloat("_CampusFacade",2);
+                if(tex==-2)ink.SetFloat("_CampusFacade",5);
                 if(tex==32 || tex==35)ink.SetFloat("_CampusRoofSign",1);
             }
             AddMesh(parent,building?"Фасады и кровля "+tex:m.name,m,ink);

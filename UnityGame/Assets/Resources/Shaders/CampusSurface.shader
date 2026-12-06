@@ -22,14 +22,14 @@ Shader "Campus/Pixel Surface" {
       return frac((h.x+h.y)*h.z);
     }
     half3 WornDrive(float2 position) {
-      half cobble=GroundGrain(floor(position*13));
-      half freckles=GroundGrain(floor(position*26)+13.8);
-      half oldTar=GroundGrain(floor(position*2.7)+37.0);
-      half3 asphalt=lerp(half3(.368,.381,.365),half3(.49,.488,.445),oldTar*.52+cobble*.39);
-      asphalt+=step(.958,freckles)*half3(.034,.028,.019)-step(freckles,.035)*.019;
-      return asphalt;
+      float2 p=floor(position*18)/18;
+      half grain=GroundGrain(p*18);
+      half weathering=.5+.5*sin(p.x*1.12+p.y*.83+sin(p.y*.51-p.x*.76)*1.8);
+      half3 tar=lerp(half3(.356,.366,.363),half3(.433,.434,.412),weathering*.60+grain*.36);
+      half aggregate=GroundGrain(floor(p*9)+7.3);
+      return tar+.035*step(.91,aggregate)*grain-.023*step(grain,.08);
     }
-    half3 GroundMaterials(half3 lawn,float2 position) {
+    half3 GroundMaterials(half3 lawn,float2 position,out half pavement) {
       float2 texel=(position-_CampusPathMap.xy)*_CampusPathMap.z;
       half4 mask=tex2D(_CampusGroundPaths,texel);
       clip(.5-mask.r);
@@ -39,20 +39,22 @@ Shader "Campus/Pixel Surface" {
       half field=GroundGrain(floor(position*3.4)+7);
       half clump=lerp(.24,-.26,grit);
       half4 cover=smoothstep(.15,.80,mask+clump*mask*(1-mask)*3.2);
-      half3 gravel=lerp(half3(.43,.424,.37),half3(.57,.542,.461),grit*.70+field*.19);
+      pavement=max(cover.g,.37*cover.b);
+      half3 gravel=lerp(half3(.48,.447,.383),half3(.61,.568,.491),grit*.44+field*.21);
+      gravel+=step(.94,grit)*.047-step(grit,.06)*.033;
       half3 sand=lerp(half3(.505,.444,.293),half3(.702,.619,.425),grit*.61+field*.25);
       half3 color=lerp(lawn,sand,cover.a*.86);
       color=lerp(color,gravel,cover.b*.98);
       half edge=smoothstep(.04,.44,mask.g)*(1-smoothstep(.55,.88,mask.g));
       half3 dust=lerp(half3(.43,.410,.345),half3(.53,.504,.422),grit*.55+field*.25);
-      color=lerp(color,dust,edge*.58);
+      color=lerp(color,dust,edge*(.55+.27*field));
       return lerp(color,WornDrive(position),cover.g);
     }
     V vert(A v){
       V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;
       o.world=mul(unity_ObjectToWorld,v.pos).xyz;return o;
     }
-    #ifdef CAMPUS_PAVING
+#if defined(CAMPUS_PAVING) || defined(CAMPUS_TERRAIN_PATHS)
     float BasinSeed(float2 cell){
       float3 h=frac(float3(cell.xyx)*float3(.1031,.1027,.1099));
       h+=dot(h,h.yzx+27.19);return frac((h.x+h.y)*h.z);
@@ -82,12 +84,18 @@ Shader "Campus/Pixel Surface" {
     #endif
     fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
       #ifdef CAMPUS_TERRAIN_PATHS
-      c.rgb=GroundMaterials(c.rgb,i.world.xz);
+      half paved;
+      c.rgb=GroundMaterials(c.rgb,i.world.xz,paved);
       #endif
       if(_CampusRoadApron>.5)c.rgb=lerp(c.rgb,WornDrive(i.world.xz),i.color.a);
       half3 shaded=CampusGrade(c.rgb,0);
       if(_CampusRoofSign>.5) return fixed4(lerp(shaded,half3(1,1,1),smoothstep(.57,.84,_CampusNight)),c.a);
-      if(_CampusFacade>3.5){
+      if(_CampusFacade>4.5){
+        // Solid panes of the vestibule, bridge and brick wing share the evening lighting.
+        half3 hot=lerp(half3(.98,.78,.55),half3(1,.90,.70),saturate(c.g));
+        shaded=lerp(shaded,hot,_CampusAtmosphere.y);
+      }
+      else if(_CampusFacade>3.5){
         float seed=i.color.a;
         half source=CampusCircuitPower(seed)*_CampusAtmosphere.y;
         half details=.58+dot(c.rgb,half3(.22,.62,.16))*.52;
@@ -108,22 +116,19 @@ Shader "Campus/Pixel Surface" {
         shaded=lerp(shaded,saturate(hot*details+half3(.08,.063,.034)),glass*source*.98);
       }
       else if(_CampusFacade>.5){
-        float y=floor((1-i.uv.y)*_MainTex_TexelSize.w);
-        float pane=fmod(y-24+330,33);
-        float band=clamp(floor((y-24)/33),0,7);
-        float seed=CampusRibbonSeed(i.uv.x,_CampusCircuitTile,_MainTex_TexelSize.z,band);
-        half source=CampusCircuitPower(seed)*_CampusAtmosphere.y;
-        half glass=saturate((c.b-c.r-.04)*9)*step(24,y)*step(1,pane)*step(pane,22);
-        half3 hot=CampusCircuitHue(seed);
-        half detail=.57+dot(c.rgb,half3(.24,.56,.20))*.46+(1-step(5,pane))*.11;
-        // Keep the drawn mullions and shutters inside a bright room readable.
-        shaded=lerp(shaded,saturate(hot*detail+half3(.09,.077,.05)),glass*source);
-        half bounced=step(23,pane)*step(pane,27)*(1-saturate((pane-23)*.2));
-        shaded+=hot*source*bounced*.17;
-        shaded+=_CampusSunColor.rgb*_CampusAtmosphere.x*glass*(1-step(5,pane))*.09;
+        // Glass coverage is painted per pixel; frames and the high ground-floor wall stay opaque.
+        half glass=c.a;
+        float band=min(7,floor((1-saturate(i.uv.y))*8));
+        float section=floor(saturate(i.uv.x)*8);
+        half warmth=frac(section*.37+band*.19+_CampusCircuitTile*.13);
+        half3 interior=lerp(half3(1,.85,.66),half3(.96,.91,.77),warmth);
+        shaded=lerp(shaded,interior,glass*_CampusAtmosphere.y);
+        c.a=1;
       }
       #ifdef CAMPUS_PAVING
       shaded=WetPavement(shaded,i.world.xz);
+      #elif defined(CAMPUS_TERRAIN_PATHS)
+      if(paved>.01)shaded=lerp(shaded,WetPavement(shaded,i.world.xz),paved);
       #endif
       return fixed4(CampusMorningVeil(shaded,i.world),c.a);}
     ENDCG
