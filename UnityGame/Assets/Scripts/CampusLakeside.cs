@@ -40,17 +40,52 @@ internal static class CampusLakeside
 
     internal static Vector3[] FromUniversity(CampusVenue venue)
     {
-        var toForecourt=Reverse(Join(CampusSite.EntranceDrive,CampusSite.EntrySteps));
-        if(venue==CampusVenue.Marina || venue==CampusVenue.Fishing){
-            var destination=venue==CampusVenue.Marina?ToMarina:FishFork;
-            return Join(toForecourt,
-                CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.ForecourtTurn,CampusSite.EastJunction),
-                CampusSite.Follow(CampusSite.WaterfrontDrive,CampusSite.EastJunction,destination[0]),destination);
-        }
+        if(venue==CampusVenue.Marina || venue==CampusVenue.Fishing)
+            return FromUniversityToBank(venue==CampusVenue.Marina?ToMarina:FishFork);
         var branch=venue==CampusVenue.Court?CampusSite.CourtWalk:venue==CampusVenue.Circuit?CampusSite.CircuitWalk:CampusSite.ParkWalk;
-        return Join(toForecourt,CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.ForecourtTurn,CampusSite.OuterJunction),
+        return Join(FromDoorToForecourt(),CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.ForecourtTurn,CampusSite.OuterJunction),
             CampusSite.Follow(CampusSite.OuterDrive,CampusSite.OuterJunction,branch[0]),branch);
     }
+
+    static Vector3[] FromDoorToForecourt()=>Reverse(Join(CampusSite.EntranceDrive,CampusSite.EntrySteps));
+    static Vector3[] FromUniversityToBank(Vector3[] destination)
+        =>Join(FromDoorToForecourt(),CampusSite.Follow(CampusSite.ForecourtDrive,CampusSite.ForecourtTurn,CampusSite.EastJunction),
+            CampusSite.Follow(CampusSite.WaterfrontDrive,CampusSite.EastJunction,destination[0]),destination);
+
+    // Keep resting faculty landward of both the walking lanes and the traffic refuge.
+    static Vector3[][] facultyBays;
+    internal static Vector3[][] FacultyBays=>facultyBays??=BuildFacultyBays();
+    static Vector3[][] BuildFacultyBays()
+    {
+        var road=CampusOutdoorRoutes.Shore;
+        var bays=new List<Vector3[]>();
+        for(float x=4;x<34;x+=1.3f){
+            float at=road.Nearest(P(x,-3));
+            var turnout=road.At(at);
+            var rest=road.At(at,-4.55f);
+            if(!CampusSite.FurnitureClear(rest,Quaternion.identity,.42f,.42f) ||
+               !CampusBenches.IsPlantClear(rest,.53f) || !CampusBenches.IsPlantClear(road.At(at,-3.1f),.48f))continue;
+            if(bays.Count>0 && CampusSite.GroundDistanceSquared(rest,bays[^1][1])<3.8f*3.8f)continue;
+            bays.Add(new[]{turnout,rest});
+        }
+        return bays.ToArray();
+    }
+
+    internal static Vector3[] FacultyWalkToBank(int slot,bool returning)
+    {
+        var route=FromUniversityToBank(FacultyBays[slot]);
+        var path=new CampusFootpath(route);
+        float lane=CampusPathTraffic.WalkerLane(!returning,slot);
+        var result=(Vector3[])route.Clone();
+        float metres=0;
+        for(int i=1;i<route.Length-1;i++){
+            metres+=Vector3.Distance(route[i-1],route[i]);
+            float fromStairs=Mathf.Clamp01((metres-3.1f)/2f);
+            result[i]=path.At(metres,lane*fromStairs*path.LaneTaper(metres));
+        }
+        return result;
+    }
+
     internal static readonly Vector3[] CampusStroll=Join(
         CampusSite.Follow(CampusSite.WaterfrontDrive,TerraceJoin,CampusSite.WestWalk[0]),
         CampusSite.WestWalk,CampusSite.OuterDrive,

@@ -24,20 +24,25 @@ public sealed partial class CampusFloors
         public RoomProgress assignment;
         public CampusRoom classroom;
         public bool hasCanteen, initialized;
-        public int waypoint=-1;
+        public int waypoint=-1,breakRank,breakGroups;
         public readonly List<StaffStop> stops=new();
         public string teaching, preparing;
         public void Stop(float minute,StaffPoint p,string activity)=>stops.Add(new StaffStop(minute,p,activity));
         public void Walk(float from,float until,List<StaffPoint> path,bool reverse,string activity)
         {
-            float total=0;
-            for(int i=1;i<path.Count;i++)total+=Distance(path[i-1],path[i]);
+            float total=Length(path);
             float at=0;
             for(int i=0;i<path.Count;i++){
                 int k=reverse?path.Count-1-i:i;
                 if(i>0)at+=Distance(path[k],path[k+(reverse?1:-1)]);
                 Stop(Mathf.Lerp(from,until,at/Mathf.Max(.001f,total)),path[k],activity);
             }
+        }
+        internal static float Length(List<StaffPoint> path)
+        {
+            float total=0;
+            for(int i=1;i<path.Count;i++)total+=Distance(path[i-1],path[i]);
+            return total;
         }
         // Walking to the lift and exiting it take place on different stages.
         static float Distance(StaffPoint a,StaffPoint b)
@@ -127,7 +132,7 @@ public sealed partial class CampusFloors
         route.Add(Access(front,id));
     }
 
-    void BuildFacultyDay(FacultyWalk walk,int id,RoomProgress assignment,bool canDine)
+    void BuildFacultyDay(FacultyWalk walk,int id,RoomProgress assignment,bool canDine,int breakRank,int breakGroups)
     {
         walk.stops.Clear();walk.waypoint=-1;walk.assignment=assignment;walk.hasCanteen=canDine;walk.initialized=true;
         FloorPlan floor=null;CampusRoom room=null;
@@ -145,13 +150,19 @@ public sealed partial class CampusFloors
         var corridor=ClassroomToAccess(floor,room,id);
         var buildingExit=new List<StaffPoint>(corridor);
         ToTeachingBuilding(buildingExit,floor,teachingFloor,id);
-        var desk=corridor[0];var promenade=new List<StaffPoint>(buildingExit);
-        for(int i=CampusSite.EntrySteps.Length-1;i>=0;i--)
-            promenade.Add(Exterior(CampusSite.EntrySteps[i]));
-        for(int i=CampusSite.Approach.Length-1;i>=0;i--)
-            promenade.Add(Exterior(CampusSite.Approach[i]));
-        var tree=Exterior(CampusSite.Point(8+(id%8)*.72f,-4.58f+(id%2)*.38f));
-        promenade.Add(tree);
+        var desk=corridor[0];
+        walk.breakRank=breakRank;walk.breakGroups=breakGroups;
+        int bays=CampusLakeside.FacultyBays.Length;
+        List<StaffPoint> outward=null,homeward=null;
+        float breakTravel=0;
+        if(breakRank>=0 && bays>0){
+            int slot=breakRank%bays;
+            outward=new List<StaffPoint>(buildingExit);
+            homeward=new List<StaffPoint>(buildingExit);
+            foreach(var p in CampusLakeside.FacultyWalkToBank(slot,false))outward.Add(Exterior(p));
+            foreach(var p in CampusLakeside.FacultyWalkToBank(slot,true))homeward.Add(Exterior(p));
+            breakTravel=Mathf.Max(FacultyWalk.Length(outward),FacultyWalk.Length(homeward))*CampusClock.MinutesPerSecond/2.7f;
+        }
         walk.Walk(525,537,buildingExit,true,"Идёт к аудитории");
 
         int doorway=room==null?1:corridor.FindIndex(p=>!CampusFloorMesh.Contains(room,p.feet));
@@ -176,10 +187,12 @@ public sealed partial class CampusFloors
         var starts=AcademicState.TimetableStarts;
         for(int i=0;i<starts.Length;i++){
             int start=starts[i],end=start+AcademicState.TimetableLessonMinutes;
-            if(room==null && i%2==0){
-                walk.Walk(start,start+18,promenade,false,"Идёт к пруду");
-                walk.Stop(start+18,tree,"Отдыхает на набережной");
-                walk.Walk(end-18,end,promenade,true,"Возвращается в корпус");
+            if(outward!=null && (i+breakRank/bays)%breakGroups==0 && end-start-2*breakTravel>5){
+                float stagger=Mathf.Min((breakRank%bays)*1.3f,end-start-2*breakTravel-5);
+                walk.Stop(start,desk,walk.preparing);
+                walk.Walk(start+stagger,start+stagger+breakTravel,outward,false,"Идёт к пруду");
+                walk.Stop(start+stagger+breakTravel,outward[^1],"Отдыхает на набережной");
+                walk.Walk(end-breakTravel,end,homeward,true,"Возвращается в корпус");
             }else walk.Stop(start,desk,walk.preparing);
             if(i==starts.Length-1){
                 walk.Walk(end,1182,buildingExit,false,"Идёт к выходу");
@@ -208,6 +221,10 @@ public sealed partial class CampusFloors
         System.Array.Clear(facultyRooms,0,facultyRooms.Length);
         foreach(var room in State.rooms)
             if(room.kind=="class" && room.instructor>=0 && room.instructor<facultyRooms.Length)facultyRooms[room.instructor]=room;
+        int offDuty=0;
+        foreach(var contract in State.staff)
+            if((uint)contract.faculty<(uint)facultyRooms.Length && facultyRooms[contract.faculty]==null)offDuty++;
+        int rank=0,groups=Mathf.Max(2,Mathf.CeilToInt((float)offDuty/Mathf.Max(1,CampusLakeside.FacultyBays.Length)));
         foreach(var contract in State.staff){
             int id=contract.faculty;
             if(id<0 || id>=facultyWalks.Length)continue;
@@ -219,8 +236,10 @@ public sealed partial class CampusFloors
             }
             RoomProgress owner=facultyRooms[id];
             bool usesKitchen=hasKitchen && id<AcademicState.BaseFacultyCount;
-            if(!walk.initialized || owner!=walk.assignment || usesKitchen!=walk.hasCanteen)
-                BuildFacultyDay(walk,id,owner,usesKitchen);
+            int breakRank=owner==null?rank++:-1;
+            if(!walk.initialized || owner!=walk.assignment || usesKitchen!=walk.hasCanteen ||
+                walk.breakRank!=breakRank || walk.breakGroups!=groups)
+                BuildFacultyDay(walk,id,owner,usesKitchen,breakRank,groups);
             var prior=walk.actor.transform.position;
             bool strolling=walk.actor.gameObject.activeSelf && walk.actor.gameObject.layer==8;
             if(world.FacultyParking.SampleFaculty(walk.actor,world.Cam,out bool parkedWalker)){

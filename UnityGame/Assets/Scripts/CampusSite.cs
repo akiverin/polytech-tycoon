@@ -217,6 +217,10 @@ internal static class CampusSite
         if(along>-4.7f && along<15.4f && outward>-2.4f && outward<7.0f)return false;
         if(x>GateX-4.3f && x<GateX+2.1f && z>GateZ-1.6f && z<GateZ+6.3f)return false;
         Vector3 position=Point(x,z);
+        foreach(var bay in CampusLakeside.FacultyBays){
+            Project(position,bay[0],bay[1],out var closest);
+            if(GroundDistanceSquared(position,closest)<1.12f*1.12f)return false;
+        }
         return !NearRoad(position,DriveHalfWidth+1.12f) && !NearRoad(position,AccessRoads,AccessHalfWidth+1.0f) &&
             !CampusGroundPaths.NearWestPond(position,.55f);
     }
