@@ -80,13 +80,15 @@ internal static class CampusEntranceFlow
                     var target=crossBeforeSteps?start+CampusSite.EntryOutward*.94f:start;
                     float pace=CampusCommute.EntranceSpeed(current,2.65f);
                     var next=CampusPedestrians.Move(actor,current,target,pace*Mathf.Clamp(delta,0,.12f),Gap);
+                    if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,next,Gap))return false;
                     CampusCommute.Step(actor,next,activity,camera,true);
                     return true;
                 }
             }
             if(!CampusPedestrians.Admit(actor,start,Gap) || !EntryAvailable(actor,inbound)){
                 if(inbound)CampusCommute.Step(actor,actor.transform.position,"Ждёт перед ступенями",camera,false);
-                return inbound;
+                return inbound && (actor.gameObject.activeSelf ||
+                    CampusPedestrians.Admit(actor,actor.transform.position,Gap));
             }
             passage.Started=true;
             CampusPedestrians.Stop(actor);

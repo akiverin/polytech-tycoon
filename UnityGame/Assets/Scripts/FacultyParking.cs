@@ -415,7 +415,12 @@ internal sealed class FacultyParking : MonoBehaviour
         actor.SetRide(CampusRide.OnFoot);
         if(morning && trip.stage==Stage.Parked){
             float arrival=Mathf.Max(FacultyArrival,trip.parked+walkMinutes+stairs);
-            if(trip.walkingIn && minute>=arrival-stairs){
+            if(minute>=arrival-stairs){
+                if(!trip.walkingIn){
+                    // Street traffic replays the morning on load, but these actors have already arrived.
+                    trip.arrived=true;
+                    return false;
+                }
                 visible=CampusEntranceFlow.Cross(actor,true,Time.deltaTime,camera,out trip.arrived);
                 return !trip.arrived;
             }
