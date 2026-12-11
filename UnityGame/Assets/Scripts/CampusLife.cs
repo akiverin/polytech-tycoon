@@ -243,7 +243,7 @@ public sealed class CampusLife : MonoBehaviour
         Vector3 end=visitor.path.At(visitor.distance,lane);
         var lookAhead=visitor.path.At(visitor.distance+visitor.direction*1.28f,lane);
         Vector3 next=CampusPedestrians.Advance(visitor.actor,visitor.position,end,dt*.95f,PedestrianGap,lookAhead,eastMerge:true);
-        if((next-visitor.position).sqrMagnitude>.000002f){
+        if((next-visitor.position).sqrMagnitude>Mathf.Min(.000002f,dt*dt*.01f)){
             Move(visitor,next,"Идёт по набережной",camera,true);
             visitor.blocked=0;
         }else if((visitor.blocked+=dt)>1.1f){
@@ -338,7 +338,7 @@ public sealed class CampusLife : MonoBehaviour
             visitor.distance=distance;visitor.lateral=nextLane;
             return true;
         }
-        if((target-visitor.position).sqrMagnitude<.00000016f)return false;
+        if((target-visitor.position).sqrMagnitude<=Mathf.Min(.00000016f,step*step*.01f))return false;
         TrackProgress(visitor,target,distance);
         return true;
     }
@@ -361,7 +361,7 @@ public sealed class CampusLife : MonoBehaviour
         var seat=CampusBenches.Seat(visitor.chair);
         visitor.actor.SetRide(CampusRide.OnFoot);
         var next=CampusPedestrians.Advance(visitor.actor,visitor.position,seat,dt*1.05f,PedestrianGap,seat,steer:false);
-        if((next-visitor.position).sqrMagnitude>.000002f){
+        if((next-visitor.position).sqrMagnitude>Mathf.Min(.000002f,dt*dt*.01f)){
             Move(visitor,next,"Подходит к скамейке",camera,true);
             visitor.blocked=0;
         }else if((visitor.blocked+=dt)>2){
