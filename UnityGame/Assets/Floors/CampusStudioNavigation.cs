@@ -69,7 +69,8 @@ public sealed partial class CampusFloors
         if(world.Cam.orthographicSize*world.Cam.aspect<4.2f)return;
         var center=CampusStudios.LoungeBounds(plan,Mathf.Min(4,State.LoungeSeats(plan))).center+Vector3.up*.84f;
         Vector3 p=world.Cam.WorldToScreenPoint(center);
-        float x=p.x/scale,y=(Screen.height-p.y)/scale;
+        var point=CampusViewport.FromScreen(p,scale);
+        float x=point.x,y=point.y;
         if(p.z<=0 || x<2 || x>Width-2 || y<74 || y>DockTop-17)return;
         Rect chip=new Rect(Mathf.Clamp(x-36,5,Width-76),y-7,71,14);
         for(int step=1;step<=5 && occupied.Exists(tag=>tag.Overlaps(chip));step++){
@@ -98,7 +99,7 @@ public sealed partial class CampusFloors
         CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),CampusPalette.Mint);
         CampusPalette.Icon(new Rect(panel.x+6,panel.y+5,26,26),CampusIcon.Lounge);
         Label(new Rect(panel.x+39,panel.y+4,panel.width-83,29),"Коворкинг · этаж "+plan.level,17,true,false,CampusPalette.Paper);
-        if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){CloseRoomCard();return;}
+        if(CampusPalette.CloseButton(new Rect(panel.x,panel.y,panel.width,38))){CloseRoomCard();return;}
         float x=panel.x+10,y=panel.y+42,w=panel.width-20;
         Label(new Rect(x,y,w,19),"Мест: "+seats+" / "+AcademicState.MaxLoungeSeats+"   ·   С ноутбуками: "+(seats-4),13,true);
         for(int i=0;i<4;i++)Fill(new Rect(x+i*(w+4)*.25f,y+23,(w-12)*.25f,5),i<=tier?Teal:Trim,2);

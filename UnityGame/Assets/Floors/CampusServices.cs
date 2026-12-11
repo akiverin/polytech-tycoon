@@ -48,7 +48,7 @@ internal sealed class CampusServices : MonoBehaviour
     void Close(){opened=false;closed=Time.frameCount;}
     void Update(){
         if(!floors || !CampusSession.Running)return;
-        if(opened && !CampusSession.BlocksGame && Input.GetKeyDown(KeyCode.Escape))Close();
+        if(opened && !CampusOptions.Blocked && Input.GetKeyDown(KeyCode.Escape))Close();
         if(CampusOptions.Blocked || !world.Cam)return;
         team.Tick(Time.deltaTime,floors.GameState,floors.ViewedFloor,world.Cam);
         guards.Tick(floors.GameState,floors.ViewedFloor,world.Cam);
@@ -57,21 +57,22 @@ internal sealed class CampusServices : MonoBehaviour
     static string Cash(int value)=>value.ToString("N0",CultureInfo.GetCultureInfo("ru-RU"))+" ₽";
     void OnGUI(){
         if(!opened || CampusOptions.Blocked)return;
-        float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
+        float scale=CampusOptions.InterfaceScale;
+        Vector2 canvas=CampusViewport.Size(scale);float w=canvas.x,h=canvas.y;
         float pw=Mathf.Min(456,w-18),content=servicePage switch {
             ServicePage.Security=>securityView==0?308:126+51*AcademicState.SecurityUpgrades.Length,
             ServicePage.Clinic=>335,_=>266
         };
         float ph=Mathf.Min(118+content,h-12);
         var m=GUI.matrix;int depth=GUI.depth;
-        GUI.depth=-72;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        GUI.depth=-72;GUI.matrix=CampusViewport.Matrix(scale);
         CampusPalette.ModalBackground(w,h);
         var panel=new Rect((w-pw)*.5f,(h-ph)*.5f,pw,ph);
         CampusPalette.Tile(panel,CampusPalette.Paper);
         GUI.BeginGroup(panel);
         var state=floors.GameState;
         CampusPalette.Header(pw,"Службы кампуса","Сотрудники и оснащение",CampusIcon.Staff,CampusPalette.Mint);
-        if(CampusUI.Button(new Rect(pw-40,13,29,30),"×",CampusUI.Green,CampusUI.Cream,19))Close();
+        if(CampusPalette.CloseButton(new Rect(0,0,pw,64)))Close();
         float tabWidth=(pw-28)/ServiceNames.Length;
         for(int i=0;i<ServiceNames.Length;i++){
             var tab=(ServicePage)i;

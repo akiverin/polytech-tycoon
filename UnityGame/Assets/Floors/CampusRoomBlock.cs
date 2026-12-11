@@ -85,7 +85,7 @@ public sealed partial class CampusFloors
         CampusPalette.Tile(new Rect(panel.x+7,panel.y+6,25,26),CampusPalette.Violet);
         CampusPalette.Icon(new Rect(panel.x+12,panel.y+10,15,15),CampusIcon.Floors);
         Label(new Rect(panel.x+39,panel.y+4,panel.width-83,29),"Соседние аудитории",16,true,false,CampusPalette.Paper);
-        if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){menu=Flyout.None;return;}
+        if(CampusPalette.CloseButton(new Rect(panel.x,panel.y,panel.width,38))){menu=Flyout.None;return;}
         float x=panel.x+8,y=panel.y+42,width=panel.width-16,tab=width/BlockActions.Length;
         for(int i=0;i<BlockActions.Length;i++)
             if(Button(new Rect(x+i*tab,y,tab-2,28),BlockActions[i],i==blockMode))blockMode=i;

@@ -262,8 +262,12 @@ internal sealed partial class CampusSession
         CampusPalette.Tile(new Rect(2, 2, w-4, 69), CampusPalette.Navy);
         CampusPalette.Tile(new Rect(13, 12, 47, 47), CampusPalette.Teal);
         CampusPalette.Icon(new Rect(18, 17, 37, 37), lesson.icon);
-        CampusUI.Label(new Rect(70, 7, w-82, 21), "Обучение   ·   "+(page+1)+" / "+Lessons.Length, 12, CampusPalette.Mint, true);
-        CampusUI.Label(new Rect(70, 28, w-83, 33), lesson.heading, w<345?18:21, CampusPalette.Paper, true);
+        CampusUI.Label(new Rect(70, 7, w-124, 21), "Обучение   ·   "+(page+1)+" / "+Lessons.Length, 12, CampusPalette.Mint, true);
+        CampusUI.Label(new Rect(70, 28, w-121, 33), lesson.heading, w<345?18:21, CampusPalette.Paper, true);
+        var pause = new Rect(w-48, 12, 39, 43);
+        if (GUI.Button(pause, GUIContent.none, GUIStyle.none)) SetPause(true);
+        CampusPalette.Tile(pause, CampusPalette.Teal);
+        PauseIcon(new Rect(pause.x+13, pause.y+12, 13, 17), CampusPalette.Paper);
         float tick = (w-8)/Lessons.Length;
         for (int i=0; i<Lessons.Length; i++)
             CampusUI.Fill(new Rect(4+i*tick, 69, tick-1, 3), i<=page?CampusPalette.Teal:CampusPalette.Line,0);

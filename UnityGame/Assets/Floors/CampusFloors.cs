@@ -48,9 +48,9 @@ public sealed partial class CampusFloors : MonoBehaviour
         saved?.Restore();
         CampusInteriorNavigation.Use(state);
     }
-    float Width => Screen.width / scale;
-    float Height => Screen.height / scale;
-    float DockTop => Height-CampusPalette.DockBottomSpace*CampusOptions.InterfaceScale/scale;
+    float Width => CampusViewport.Size(scale).x;
+    float Height => CampusViewport.Size(scale).y;
+    float DockTop => Height-CampusPalette.DockBottomSpace;
     static string Money(long n) => n.ToString("N0",Russian);
     string BudgetText => State.unlimitedBudget?"∞ ₽":Money(State.money)+" ₽";
 
@@ -308,7 +308,8 @@ public sealed partial class CampusFloors : MonoBehaviour
     public bool AboveControls(Vector2 pos)
     {
         if(CampusStudentCards.Opened || CampusTasks.Blocked || CampusServices.Blocked || CampusTransitPanel.Blocked || scale<=0 || menu!=Flyout.None || RankingVisible || CampusOptions.Blocked)return true;
-        float x=pos.x/scale,y=(Screen.height-pos.y)/scale;
+        var point=CampusViewport.FromScreen(pos,scale);
+        float x=point.x,y=point.y;
         if(CampusClock.Over(pos) || CampusTasks.Over(pos) || CampusStudentCards.OverReport(pos) || y<55 || y>DockTop || IsTeachingFloor && State.timetableEnabled && State.timetableStage==2 && y>DockTop-30 && Mathf.Abs(x-Width*.5f)<111)return true;
         if(ShowPassage && PassageControl().Contains(new Vector2(x,y)))return true;
         if(chosen?.kind=="class")return ClassroomCardRect().Contains(new Vector2(x,y));
@@ -408,30 +409,15 @@ public sealed partial class CampusFloors : MonoBehaviour
     {
         if(CampusOptions.Blocked || CampusServices.Blocked || CampusTasks.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || (!IsInside && !RankingVisible))return;
         Skin();
-        scale=RankingVisible?Mathf.Min(FloorGuiScale,CampusOptions.InterfaceScale*1.14f):FloorGuiScale;
+        scale=FloorGuiScale;
         var matrix=GUI.matrix;var tint=GUI.color;var depth=GUI.depth;
-        GUI.matrix=Matrix4x4.TRS(Vector3.zero,Quaternion.identity,new Vector3(scale,scale,1));
+        GUI.matrix=CampusViewport.Matrix(scale);
         GUI.color=Color.white;
         try
         {
             if(RankingVisible){GUI.depth=-10;DrawDesk();return;}
             if(CampusOptions.ShowLabels){DrawLabels();DrawLoungeMarker();DrawTimetablePins();}
-            float available=Width-52;
-            float fundWidth=Mathf.Min(156,Mathf.Max(78,available*.39f));
-            var card=new Rect(9,9,Mathf.Min(214,available-fundWidth-23),43);
-            Plate(card,Navy);
-            Label(new Rect(card.x+10,card.y+3,card.width-19,19),"Корпус "+plan.building+"  /  Этаж "+plan.level,14,true,false,Cream);
-            Label(new Rect(card.x+10,card.y+22,card.width-20,15),"Ур. "+State.Level+"   ·   "+State.Rank+" место",11,false,false,new Color32(236,212,169,255));
-            if(GUI.Button(card,GUIContent.none,GUIStyle.none)){ToggleRanking();return;}
-            var funds=new Rect(available-fundWidth-2,9,fundWidth,34);Plate(funds,CampusPalette.Sun);CampusPalette.Icon(new Rect(funds.x+3,funds.y+3,26,26),CampusIcon.Wallet);
-            DrawTreasuryAmount(new Rect(funds.x+29,funds.y,funds.width-32,funds.height));
-            if(GUI.Button(funds,GUIContent.none,GUIStyle.none)){OpenFinances();return;}
-            if(!string.IsNullOrEmpty(notice) && Time.unscaledTime<noticeUntil)
-            {
-                float width=Mathf.Min(Width-24,308);
-                var toast=new Rect((Width-width)*.5f,71,width,26);Plate(toast,Teal,7);
-                Label(toast,notice,11,false,true,Cream);
-            }
+            if(!HasEscapeTarget && DrawFloorHeader())return;
             if(loungeCard && menu==Flyout.None)DrawLoungeCard();
             else if(chosen!=null && menu==Flyout.None)DrawCard();
             if(menu==Flyout.RoomBlock)DrawRoomBlock();
@@ -439,6 +425,27 @@ public sealed partial class CampusFloors : MonoBehaviour
             DrawNavigation();
         }
         finally {GUI.matrix=matrix;GUI.color=tint;GUI.depth=depth;}
+    }
+
+    bool DrawFloorHeader()
+    {
+        float available=Width-52;
+        float fundWidth=Mathf.Min(156,Mathf.Max(78,available*.39f));
+        var card=new Rect(9,9,Mathf.Min(214,available-fundWidth-23),43);
+        Plate(card,Navy);
+        Label(new Rect(card.x+10,card.y+3,card.width-19,19),"Корпус "+plan.building+"  /  Этаж "+plan.level,14,true,false,Cream);
+        Label(new Rect(card.x+10,card.y+22,card.width-20,15),"Ур. "+State.Level+"   ·   "+State.Rank+" место",11,false,false,new Color32(236,212,169,255));
+        if(GUI.Button(card,GUIContent.none,GUIStyle.none)){ToggleRanking();return true;}
+        var funds=new Rect(available-fundWidth-2,9,fundWidth,34);Plate(funds,CampusPalette.Sun);CampusPalette.Icon(new Rect(funds.x+3,funds.y+3,26,26),CampusIcon.Wallet);
+        DrawTreasuryAmount(new Rect(funds.x+29,funds.y,funds.width-32,funds.height));
+        if(GUI.Button(funds,GUIContent.none,GUIStyle.none)){OpenFinances();return true;}
+        if(!string.IsNullOrEmpty(notice) && Time.unscaledTime<noticeUntil)
+        {
+            float width=Mathf.Min(Width-24,308);
+            var toast=new Rect((Width-width)*.5f,71,width,26);Plate(toast,Teal,7);
+            Label(toast,notice,11,false,true,Cream);
+        }
+        return false;
     }
 
     void DrawDesk()
@@ -451,7 +458,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         GUI.BeginGroup(sheet);
         var page=new Rect(0,0,w,h);Plate(page,Cream,12);
         CampusPalette.Header(w,desk==DeskTab.Finance?"Бухгалтерия":"Ректорат","Ур. "+State.Level+" · "+BudgetText,desk==DeskTab.Finance?CampusIcon.Wallet:CampusIcon.Staff,CampusPalette.Sun);
-        if(Button(new Rect(w-43,16,31,34),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
+        if(CampusPalette.CloseButton(new Rect(0,0,w,64))){Desk(DeskTab.Closed);GUI.EndGroup();return;}
         float tw=(w-18)/4;
         DeskSection(new Rect(9,72,tw-2,43),DeskTab.Staff,State.DepartmentMode?"Кафедры":"Кадры",CampusIcon.Staff,CampusPalette.Violet);
         DeskSection(new Rect(9+tw,72,tw-2,43),DeskTab.Guide,"Справка",CampusIcon.Guide,CampusPalette.Mint);
@@ -562,9 +569,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         if(ShowPassage && Button(PassageControl(),plan.building==1?"Переход в корпус II":"Переход в корпус I")){
             CampusSound.Play("tap");SetFloor(3-plan.building,3);return;
         }
-        float navScale=CampusOptions.InterfaceScale;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(navScale,navScale,1));
-        var bar=CampusPalette.DrawNavigationDock(Screen.width/navScale,Screen.height/navScale);
+        var bar=CampusPalette.DrawNavigationDock(Width,Height);
         string[] labels={"На улицу","Комнаты","Этажи · "+plan.level,"Ректорат","Навыки"};
         CampusIcon[] icons={CampusIcon.College,CampusIcon.Room,CampusIcon.Floors,CampusIcon.Staff,CampusIcon.Star};
         Color32[] colors={CampusPalette.Peach,CampusPalette.Mint,CampusPalette.Violet,CampusPalette.Mint,CampusPalette.Sun};
@@ -589,7 +594,8 @@ public sealed partial class CampusFloors : MonoBehaviour
             if(!r.Accessible || liveClass || (r==chosen && world.Cam.orthographicSize<=9.5f))continue;
             var p=world.Cam.WorldToScreenPoint(r.Local(0,.84f,r.depth*.30f));
             float w=r.kind=="class"?32:Mathf.Max(22,r.Label.Length*5.7f+9);
-            Rect tag=new Rect(p.x/scale-w/2,(Screen.height-p.y)/scale-7,w,14);
+            var point=CampusViewport.FromScreen(p,scale);
+            Rect tag=new Rect(point.x-w/2,point.y-7,w,14);
             if(p.z<=0 || tag.y<54 || tag.yMax>DockTop || tag.xMax<0 || tag.xMin>Width)continue;
             if(r!=chosen && occupied.Exists(rect=>rect.Overlaps(tag)))continue;
             occupied.Add(tag);
@@ -642,7 +648,7 @@ public sealed partial class CampusFloors : MonoBehaviour
         CampusPalette.Icon(new Rect(x-3,y+1,29,29),canteen?CampusIcon.Dining:r.kind=="library"?CampusIcon.Guide:r.kind=="wc"?CampusIcon.Restroom:CampusIcon.Room);
         Label(new Rect(x+33,y,w-64,13),type.ToUpper(Russian),10,true,false,accent);
         Label(new Rect(x+32,y+12,w-61,21),r.name,17,true,false,CampusPalette.Paper);
-        if(Button(new Rect(panel.xMax-37,panel.y+8,26,25),"×")){
+        if(CampusPalette.CloseButton(new Rect(panel.x,panel.y,panel.width,42))){
             CloseRoomCard();
             return;
         }

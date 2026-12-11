@@ -17,7 +17,7 @@ public sealed partial class CampusFloors
     bool ClassroomSideDock=>Width>=570 && (Width/Height>1.12f || Height<530);
     bool CompactClassroomCard=>ClassroomSideDock && Height<440;
 
-    float FloorGuiScale=>Mathf.Clamp(Mathf.Min(Screen.width,Screen.height)/CampusOptions.PixelRatio/500f,.9f,1.35f)*CampusOptions.InterfaceScale;
+    float FloorGuiScale=>CampusOptions.InterfaceScale;
 
     Rect ClassroomCardRect()
     {
@@ -68,10 +68,12 @@ public sealed partial class CampusFloors
         float minX,float maxX,float minY,float maxY,float yaw,float pitch)
     {
         float pixelsPerUnit=Mathf.Min(clear.width/(maxX-minX),clear.height/(maxY-minY))*.93f;
-        float size=Mathf.Max(2.3f,Height/(2*pixelsPerUnit));
-        float guiPerUnit=Height/(2*size);
-        focus+=right*((minX+maxX)*.5f-(clear.center.x-Width*.5f)/guiPerUnit)
-             +up*((minY+maxY)*.5f+(clear.center.y-Height*.5f)/guiPerUnit);
+        float cameraHeight=world.Cam.pixelHeight/scale;
+        float size=Mathf.Max(2.3f,cameraHeight/(2*pixelsPerUnit));
+        float guiPerUnit=cameraHeight/(2*size);
+        var center=CampusViewport.FromScreen(world.Cam.pixelRect.center,scale);
+        focus+=right*((minX+maxX)*.5f-(clear.center.x-center.x)/guiPerUnit)
+             +up*((minY+maxY)*.5f+(clear.center.y-center.y)/guiPerUnit);
         world.Frame(focus,size,yaw,pitch);
     }
 
@@ -113,7 +115,7 @@ public sealed partial class CampusFloors
         float right=batch?134:83;
         Label(new Rect(panel.x+39,panel.y+4,panel.width-right,29),title,batch?15:17,true,false,CampusPalette.Paper);
         if(batch && Button(new Rect(panel.xMax-91,panel.y+4,51,31),"Рядом") && SelectRoomBlock())return;
-        if(Button(new Rect(panel.xMax-36,panel.y+4,30,31),"×")){CloseRoomCard();return;}
+        if(CampusPalette.CloseButton(new Rect(panel.x,panel.y,panel.width,38))){CloseRoomCard();return;}
         float x=panel.x+8,w=panel.width-16,y=panel.y+39;
         if(progress==null){
             bool floorOpen=State.Available(plan);

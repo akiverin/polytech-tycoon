@@ -121,6 +121,14 @@ internal static class CampusPalette
         return hit;
     }
 
+    // Keep an entire touch target in the panel header, independent of the scrolling content.
+    internal static bool CloseButton(Rect header)
+    {
+        float side = Mathf.Min(44, header.height - 4);
+        var target = new Rect(header.xMax - side - 4, header.center.y - side / 2, side, side);
+        return CampusUI.Button(target, "×", Teal, Paper, 21);
+    }
+
     public static bool IconButton(Rect r,CampusIcon icon,string tooltip,Color body)
     {
         bool hit=GUI.Button(r,new GUIContent("",tooltip),GUIStyle.none);

@@ -16,9 +16,10 @@ internal sealed partial class CampusSession
         if (!ready) return;
         var matrix = GUI.matrix;
         int depth = GUI.depth;
-        float scale = Mathf.Min(CampusOptions.InterfaceScale, Screen.height / 450f);
-        float width = Screen.width / scale, height = Screen.height / scale;
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+        float scale = CampusViewport.Fit(CampusOptions.InterfaceScale, 335, 450);
+        Vector2 size = CampusViewport.Size(scale);
+        float width = size.x, height = size.y;
+        GUI.matrix = CampusViewport.Matrix(scale);
         GUI.depth = -110;
         try
         {
@@ -35,12 +36,8 @@ internal sealed partial class CampusSession
             else if (modal != Modal.None) DrawConfirmation(width, height);
             else if (AtTitle) DrawTitle(width, height);
             else if (mode == ScreenMode.Paused) DrawPause(width, height);
-            else if (ReadingOrientation)
-            {
-                DrawOrientation(width, height);
-                DrawPauseButton(Screen.width / CampusOptions.InterfaceScale, CampusOptions.InterfaceScale);
-            }
-            else DrawPauseButton(Screen.width / CampusOptions.InterfaceScale, CampusOptions.InterfaceScale);
+            else if (ReadingOrientation) DrawOrientation(width, height);
+            else if (ShowMapHud) DrawPauseButton();
         }
         finally { GUI.matrix = matrix; GUI.depth = depth; }
     }
@@ -147,9 +144,11 @@ internal sealed partial class CampusSession
         CampusUI.Fill(new Rect(rect.x + 14, rect.y, rect.width - 28, 2), CampusPalette.Peach, 1);
     }
 
-    void DrawPauseButton(float width, float scale)
+    void DrawPauseButton()
     {
-        GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+        float scale = CampusOptions.InterfaceScale;
+        float width = CampusViewport.Size(scale).x;
+        GUI.matrix = CampusViewport.Matrix(scale);
         var box = new Rect(width - 48, 11, 37, 36);
         bool pressed = GUI.Button(box, new GUIContent("", "Пауза  ·  Esc"), GUIStyle.none);
         CampusPalette.Tile(box, box.Contains(Event.current.mousePosition) ? Secondary : CampusPalette.Navy);
@@ -214,7 +213,7 @@ internal sealed partial class CampusSession
         CampusPalette.Tile(new Rect(14, 14, 40, 40), writing ? CampusPalette.Mint : CampusPalette.Sun);
         CampusPalette.Icon(new Rect(21, 21, 26, 26), CampusIcon.Calendar);
         CampusUI.Label(new Rect(63, 13, w - 111, 44), writing ? "Сохранить игру" : "Загрузить игру", 24, CampusPalette.Paper, true);
-        if (MenuButton(new Rect(w - 43, 16, 29, 32), "×", Secondary, CampusPalette.Paper)) Back();
+        if (CampusPalette.CloseButton(new Rect(0,0,w,64))) Back();
         float y = 69;
         for (int slot = writing ? 1 : 0; slot < saves.Length; slot++, y += 64)
             DrawSlot(new Rect(14, y, w - 28, 58), slot, writing);
