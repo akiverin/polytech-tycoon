@@ -6,7 +6,16 @@ internal static class CampusInteriorNavigation
 {
     internal const float BodyRadius=.12f, Ground=.17f;
     static AcademicState state;
-    internal static void Use(AcademicState game)=>state=game;
+    static FloorPlan lastPlan;
+    internal static void Use(AcademicState game){state=game;lastPlan=null;}
+
+    static FloorPlan PlanFor(CampusActor actor)
+    {
+        if(lastPlan!=null && lastPlan.building==actor.Building && lastPlan.level==actor.Floor)return lastPlan;
+        foreach(var floor in CampusPlans.Load().floors)
+            if(floor.building==actor.Building && floor.level==actor.Floor)return lastPlan=floor;
+        return null;
+    }
 
     internal static float ClassRowAisle(CampusRoom room,int seat)
     {
@@ -77,8 +86,14 @@ internal static class CampusInteriorNavigation
     internal static bool ClearMovement(CampusActor actor,Vector3 from,Vector3 to)
     {
         if(actor.Building<=0 || actor.Floor<=0 || state==null)return true;
-        var plan=System.Array.Find(CampusPlans.Load().floors,p=>p.building==actor.Building && p.level==actor.Floor);
+        var plan=PlanFor(actor);
         if(plan==null)return true;
+        bool onFloor=false;
+        foreach(var slab in plan.slabs){
+            var local=Quaternion.Inverse(slab.Rotation)*(to-slab.Position);
+            if(Mathf.Abs(local.x)<=slab.width*.5f && Mathf.Abs(local.z)<=slab.depth*.5f){onFloor=true;break;}
+        }
+        if(!onFloor)return false;
         foreach(var room in plan.rooms){
             var inverse=Quaternion.Inverse(room.Rotation);
             Vector3 a=inverse*(from-room.Position), b=inverse*(to-room.Position);

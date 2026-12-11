@@ -18,7 +18,7 @@ internal static class CampusPedestrians
         internal CampusActor blocker, passing;
         internal Vector3 anchor,heading,lookAhead,asideTarget;
         internal float since,until,opacityUntil,cooldown,steerUntil,steerSide,asideUntil,asideRetry;
-        internal bool stalled, reported;
+        internal bool stalled, reported, transient;
     }
 
     const float LookSeconds=1.12f;
@@ -53,11 +53,11 @@ internal static class CampusPedestrians
         order=actor.Passage.order,opacityUntil=actor.Passage.opacityUntil,cooldown=actor.Passage.cooldown
     };
 
-    internal static bool IsPassing(CampusActor actor)=>actor.Passage.passing && Time.unscaledTime<actor.Passage.until;
+    internal static bool IsPassing(CampusActor actor)=>(actor.Passage.transient || actor.Passage.passing) && Time.unscaledTime<actor.Passage.until;
     internal static bool IsFaded(CampusActor actor)=>Time.unscaledTime<actor.Passage.opacityUntil;
 
     static bool PassingPair(CampusActor actor,CampusActor other,float now)
-        =>actor.Passage.passing==other && now<actor.Passage.until ||
+        =>actor.Passage.transient && now<actor.Passage.until || actor.Passage.passing==other && now<actor.Passage.until ||
             other.Passage.passing==actor && now<other.Passage.until;
 
     internal static float BlockedFor(CampusActor actor)=>actor.Passage.stalled && Time.frameCount-actor.Passage.frame<=1?
@@ -137,17 +137,18 @@ internal static class CampusPedestrians
     }
 
     internal static Vector3 Advance(CampusActor actor,Vector3 start,Vector3 target,float travel,float gap,
-        Vector3 lookAhead,bool recover=true,bool eastMerge=false,bool steer=true,float recoveryWait=RecoverAfter)
+        Vector3 lookAhead,bool recover=true,bool eastMerge=false,bool steer=true,float recoveryWait=RecoverAfter,bool transit=false)
     {
         var motion=target-start;
         float distance=motion.magnitude,step=Mathf.Min(travel,distance);
         if(distance<.0001f || step<=0)return start;
         Vector3 heading=motion/distance;
-        float allowed=Clearance(actor,start,heading,step,gap,false,out var blocker);
         ref Passage passage=ref actor.Passage;
+        float now=Time.unscaledTime;
+        if(!transit || now>=passage.until)passage.transient=false;
+        float allowed=Clearance(actor,start,heading,step,gap,false,out var blocker);
         if(!recover){Stop(actor);return start+heading*allowed;}
         if(!actor.gameObject.activeInHierarchy)return start+heading*allowed;
-        float now=Time.unscaledTime;
         if(passage.stalled && (Time.frameCount-passage.frame>1 ||
             (start-passage.anchor).sqrMagnitude>=MeaningfulProgress*MeaningfulProgress)){
             passage.stalled=false;passage.reported=false;passage.blocker=null;
@@ -155,7 +156,8 @@ internal static class CampusPedestrians
         passage.frame=Time.frameCount;passage.heading=heading;passage.lookAhead=lookAhead;
         bool canStepAside=eastMerge && Mathf.Abs(heading.y)<.2f && !actor.YieldingToVehicle && !IsPassing(actor) &&
             CampusSite.GroundDistanceSquared(start,CampusSite.EastJunction)<3.3f*3.3f;
-        if(canStepAside && now<passage.asideUntil){
+        bool indoors=actor.Building>0 && actor.gameObject.layer!=8 && !actor.IsSitting;
+        if((canStepAside || indoors) && now<passage.asideUntil){
             var move=passage.asideTarget-start;
             if(move.sqrMagnitude<.0004f)return start;
             float amount=Mathf.Min(move.magnitude,travel*1.28f);
@@ -166,7 +168,8 @@ internal static class CampusPedestrians
         if(steer && actor.gameObject.layer==8 && !actor.IsSitting && !actor.YieldingToVehicle && !IsPassing(actor) &&
             Anticipate(actor,start,target,lookAhead,step,travel,gap,out var steered))return steered;
         if(!blocker || allowed>=step*.45f)return start+heading*allowed;
-        if(Time.frameCount-blocker.Passage.frame<=1 && Vector3.Dot(blocker.Passage.heading,heading)>.58f){
+        if(Time.frameCount-blocker.Passage.frame<=1 && Vector3.Dot(blocker.WalkingVelocity,heading)>.16f &&
+            Vector3.Dot(blocker.Passage.heading,heading)>.58f){
             // Wait behind someone headed the same way. Their own route resolves the obstruction ahead.
             passage.stalled=false;passage.reported=false;passage.blocker=null;
             return start+heading*allowed;
@@ -176,8 +179,8 @@ internal static class CampusPedestrians
         }
         passage.blocker=blocker;
         float seconds=now-passage.since;
-        if(canStepAside && seconds>=.44f && now>=passage.asideRetry && now>=blocker.Passage.asideUntil &&
-            TryEastMergeStep(actor,start,heading,blocker,gap,out passage.asideTarget)){
+        if((canStepAside || indoors) && seconds>=.42f && now>=passage.asideRetry && now>=blocker.Passage.asideUntil &&
+            TryStepAside(actor,start,heading,blocker,gap,indoors,out passage.asideTarget)){
             // Commit to one side briefly so the other walker can clear the merge.
             passage.asideUntil=now+.70f;
             passage.asideRetry=now+1.65f;
@@ -189,6 +192,14 @@ internal static class CampusPedestrians
             Stalls++;
             RecoveryObserved?.Invoke(actor,blocker,seconds,false);
         }
+        // At multi-way doors several stationary people can each obstruct the same
+        // narrow aisle. Follow its authored waypoints during one brief faded crossing.
+        if(transit && seconds>=3f && now>=passage.cooldown){
+            passage.transient=true;passage.passing=null;passage.until=passage.opacityUntil=now+PassSeconds;
+            passage.cooldown=passage.until+.5f;passage.stalled=passage.reported=false;
+            Passes++;RecoveryObserved?.Invoke(actor,blocker,seconds,true);
+            return start+heading*step;
+        }
         if(seconds<recoveryWait || now<passage.cooldown || !CanPass(actor,blocker,start,heading,lookAhead,gap,now))
             return start+heading*allowed;
         passage.passing=blocker;passage.until=passage.opacityUntil=now+PassSeconds;passage.cooldown=now+PassSeconds*2;
@@ -198,14 +209,17 @@ internal static class CampusPedestrians
         return start+heading*Clearance(actor,start,heading,step,gap);
     }
 
-    static bool TryEastMergeStep(CampusActor actor,Vector3 start,Vector3 heading,CampusActor blocker,float gap,out Vector3 target)
+    static bool TryStepAside(CampusActor actor,Vector3 start,Vector3 heading,CampusActor blocker,float gap,bool indoors,out Vector3 target)
     {
         var side=Vector3.Cross(Vector3.up,heading).normalized;
         if(Vector3.Dot(side,blocker.transform.position-start)>0)side=-side;
-        const float space=.57f;
+        float space=indoors?gap+.045f:.57f;
         for(int i=0;i<2;i++,side=-side){
             var landing=start+side*space;
-            if(!CampusPathTraffic.ClearSteering(start+side*space*.5f) || !CampusPathTraffic.ClearSteering(landing))continue;
+            bool walkable=indoors?CampusInteriorNavigation.ClearMovement(actor,start,landing) &&
+                CampusInteriorNavigation.ClearMovement(actor,landing,landing+heading*gap):
+                CampusPathTraffic.ClearSteering(start+side*space*.5f) && CampusPathTraffic.ClearSteering(landing);
+            if(!walkable)continue;
             if(Clearance(actor,start,side,space,gap)<space-.001f)continue;
             target=landing;
             return true;

@@ -6,7 +6,7 @@ using UnityEngine;
 internal static class CampusEntranceFlow
 {
     internal const float Lane=.48f, Pace=.97f, Gap=.65f;
-    const float QueueRange=6.7f, FirstWaitingPlace=1.28f, QueueInterval=.79f, AdmissionRadius=.115f;
+    const float QueueRange=6.7f, FirstWaitingPlace=1.70f, QueueInterval=.79f, AdmissionRadius=.115f;
     static readonly CampusFootpath stairs=new CampusFootpath(new[]{CampusSite.EntryFoot}
         .Concat(CampusSite.EntrySteps).Append(CampusSite.Entry(0,2.77f,.59f)).ToArray());
     static readonly CampusFootpath forecourt=new CampusFootpath(CampusSite.Approach.Reverse().ToArray());
@@ -141,13 +141,14 @@ internal static class CampusEntranceFlow
                 int rank=inlet.IndexOf(actor);
                 if(rank!=0 || (current-start).sqrMagnitude>AdmissionRadius*AdmissionRadius){
                     var target=ApproachTarget(passage,current,start,rank);
-                    bool atInlet=rank==0 && CampusSite.GroundDistanceSquared(current,start)<1.32f*1.32f;
+                    float distanceSquared=CampusSite.GroundDistanceSquared(current,start);
+                    bool atInlet=rank==0 && distanceSquared<1.32f*1.32f;
                     float travel=CampusCommute.EntranceSpeed(current,2.65f)*Mathf.Clamp(delta,0,.12f);
                     float gap=atInlet?.39f:CampusPedestrians.OutdoorGap;
-                    bool clearStairs=atInlet && !passage.Aligning && EntryAvailable(actor,true);
+                    bool clearStairs=rank==0 && distanceSquared<2.1f*2.1f && EntryAvailable(actor,true);
                     var next=clearStairs?
                         CampusPedestrians.Advance(actor,current,target,travel,gap,Point(true,Gap+.17f),
-                            steer:false,recoveryWait:2.7f):
+                            steer:false,recoveryWait:2.7f,transit:true):
                         CampusPedestrians.Advance(actor,current,target,travel,gap,start,!atInlet && !StairTarget(current));
                     if(!actor.gameObject.activeSelf && !CampusPedestrians.Admit(actor,next,Gap))return false;
                     CampusCommute.Step(actor,next,rank==0?activity:"Ждёт перед ступенями",camera,

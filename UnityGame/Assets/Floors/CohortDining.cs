@@ -162,7 +162,7 @@ internal sealed partial class CohortJourney
             if(task==LunchStep.Away){
                 if(group<0 && (state.legacyRestMask&(1<<i))!=0){
                     finished=false;
-                    w.actor.Activity=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
+                    w.actor.Activity=ActivityLabel(arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг");
                     if(arrived && (lunchTimer[i]-=dt)<=0){
                         w.Route(w.Position,0,true,-1);FromLounge(w,loungeSlot[i]);
                         w.path.Add(LiftHall(i,false));w.path.Add(LiftLane(i,false));lunchSteps[i]=LunchStep.Out;
@@ -176,13 +176,13 @@ internal sealed partial class CohortJourney
             if(task==LunchStep.Out || task==LunchStep.ReturnTray){
                 if(group>=0 && arrived){lunchSteps[i]=LunchStep.Away;continue;}
                 if(w.visible)finished=false;
-                w.actor.Activity=w.carrying?"Возвращает поднос":"Идёт к лифту";
+                w.actor.Activity=ActivityLabel(w.carrying?"Возвращает поднос":"Идёт к лифту");
                 continue;
             }
             finished=false;
             if(task==LunchStep.WalkIn || task==LunchStep.Queue){
                 bool approaching=task==LunchStep.WalkIn && w.next<=firstQueuePoint[i];
-                w.actor.Activity=approaching?"Идёт в столовую":"Ждёт у раздачи";
+                w.actor.Activity=ActivityLabel(approaching?"Идёт в столовую":"Ждёт у раздачи");
                 if(approaching)walkingIn++;
                 else{
                     waiting++;
@@ -208,16 +208,16 @@ internal sealed partial class CohortJourney
                 rank++;continue;
             }
             if(task==LunchStep.AtTill){
-                w.actor.Activity="Выбирает обед на раздаче";
+                w.actor.Activity=ActivityLabel("Выбирает обед на раздаче");
                 if(arrived && (lunchTimer[i]+=dt/Mathf.Max(.2f,kitchen.ServeSeconds))>=1)TakeTray(i);
             }else if(task==LunchStep.EatRoute){
-                w.actor.Activity="Несёт поднос к свободному столу";
+                w.actor.Activity=ActivityLabel("Несёт поднос к свободному столу");
                 if(arrived){
                     w.carrying=false;lunchSteps[i]=LunchStep.Eating;
                     lunchTimer[i]=4.6f+(i%3)*.35f;
                 }
             }else if(task==LunchStep.Eating){
-                w.actor.Activity="Обедает в столовой";sitting++;
+                w.actor.Activity=ActivityLabel("Обедает в столовой");sitting++;
                 if((lunchTimer[i]-=dt)<=0)DiningExit(i,true);
             }
         }
