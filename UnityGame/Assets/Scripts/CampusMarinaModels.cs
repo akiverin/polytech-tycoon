@@ -74,7 +74,7 @@ internal static class CampusMarinaModels
         }
         rack.Box(-.051f,.537f,.031f,1.237f,.074f,.112f,Green);
         upgrades[1]=rack.Build(parent,"Вёсла и спасательные жилеты",ink,new Vector3(8.43f,.04f,-7.63f));
-        var flag=new CampusPropMesh();
+        var flag=new CampusPropMesh(CampusFinish.Cloth);
         flag.Box(0,1.045f,0,.066f,2.10f,.071f,Steel);
         flag.Box(0,2.111f,0,.102f,.086f,.103f,"C9B482");
         flag.Box(.273f,1.794f,0,.56f,.29f,.043f,Red);
@@ -102,7 +102,7 @@ internal static class CampusMarinaModels
 
     internal static Transform Berths(Transform pier,Material ink)
     {
-        var deck=new CampusPropMesh();
+        var deck=new CampusPropMesh(CampusFinish.Timber);
         Deck(deck,1.74f,-4.675f,.74f,5.06f);
         for(int i=0;i<5;i++)Post(deck,1.987f,-2.16f-i*1.18f,i==0);
         return deck.Build(pier,"Посадочная дорожка флотилии",ink,Vector3.zero);

@@ -55,13 +55,29 @@ internal static class CampusRoadVehicles
     static void Chassis(CampusPropMesh m,Design d)
     {
         float end=d.Length*.5f;
-        m.Box(0,.27f,0,d.Width-.04f,.25f,d.Length-.04f,Dark);
-        m.Box(0,.46f,.01f,d.Width,.28f,d.Length-.074f,d.Paint);
-        m.Box(0,.395f,0,d.Width+.01f,.100f,d.Length-.022f,d.Shadow);
+        // A pressed skirt with clipped corners follows the outline of the bumpers.
+        BodyBand(m,0,.145f,.395f,d.Width-.04f,d.Length-.04f,.12f,Dark);
+        BodyBand(m,.01f,.320f,.60f,d.Width,d.Length-.074f,.13f,d.Paint);
+        BodyBand(m,0,.35f,.435f,d.Width+.01f,d.Length-.022f,.14f,d.Shadow);
         m.Box(0,.309f,end-.026f,d.Width-.09f,.090f,.051f,Bumper);
         m.Box(0,.309f,-end+.025f,d.Width-.06f,.090f,.050f,Rail);
         foreach(float side in new[]{-1f,1f})foreach(float z in new[]{-end*.60f,end*.57f})
             Wheel(m,side,d.Width*.48f,.205f,z,.211f,.165f,false);
+    }
+
+    static void BodyBand(CampusPropMesh mesh,float z,float bottom,float top,float width,float length,float cut,string tint)
+    {
+        float w=width*.5f,l=length*.5f;
+        Vector3[] lid={new(-w+cut,top,z+l),new(w-cut,top,z+l),new(w,top,z+l-cut),
+            new(w,top,z-l+cut),new(w-cut,top,z-l),new(-w+cut,top,z-l),
+            new(-w,top,z-l+cut),new(-w,top,z+l-cut)};
+        var pigment=CampusPropMesh.Ink(tint);
+        mesh.Face(pigment,lid);
+        for(int i=0;i<lid.Length;i++){
+            Vector3 a=lid[i],b=lid[(i+1)%lid.Length],drop=Vector3.up*(bottom-top);
+            float light=.77f+.10f*(b.x-a.x)/Mathf.Max(.12f,(b-a).magnitude);
+            mesh.Face(pigment*light,a,b,b+drop,a+drop);
+        }
     }
 
     static void Lights(CampusPropMesh m,Design d)
@@ -84,7 +100,7 @@ internal static class CampusRoadVehicles
     static readonly Color32 TireSide=new(48,55,69,255), TireRolling=new(42,49,61,255),
         TireShoulder=new(69,75,79,255);
 
-    static void Wheel(CampusPropMesh m,float side,float halfWidth,float y,float z,float radius,float depth,bool tractor)
+    internal static void Wheel(CampusPropMesh m,float side,float halfWidth,float y,float z,float radius,float depth,bool tractor)
     {
         float x=side*halfWidth;
         Vector3 Point(float face,float u,float v)=>new(x+face*depth*.5f,y+v*radius,z+u*radius);
@@ -115,34 +131,67 @@ internal static class CampusRoadVehicles
 
     static void Hood(CampusPropMesh m,Design d,float y,float front,float depth,float width)
     {
-        m.Box(0,y,front,width,.125f,depth,d.Paint);
-        m.Box(0,y+.063f,front-.05f,width*.79f,.021f,depth*.81f,d.Glint);
+        float w=width*.5f,f=front+depth*.5f,r=front-depth*.5f;
+        Vector3 a=new(-w,y+.069f,r),b=new(w,y+.069f,r);
+        Vector3 c=new(w-.059f,y+.014f,f),e=new(-w+.059f,y+.014f,f);
+        var paint=CampusPropMesh.Ink(d.Paint);
+        m.Face(paint,a,b,c,e);
+        Vector3 low=Vector3.down*.102f;
+        m.Face(paint*.81f,a,e,e+low,a+low);m.Face(paint*.87f,b,c,c+low,b+low);
+        m.Face(paint*.78f,e,c,c+low,e+low);
+        // Embossed folds run along the hood; the radiator sits behind a narrow grille.
+        foreach(float side in new[]{-1f,1f}){
+            Vector3 rear=Vector3.Lerp(a,b,.5f+side*.36f)+Vector3.up*.003f;
+            Vector3 nose=Vector3.Lerp(e,c,.5f+side*.29f)+Vector3.up*.003f;
+            m.Face(CampusPropMesh.Ink(d.Glint),rear,rear+Vector3.right*.025f,nose+Vector3.right*.008f,nose);
+        }
         m.Box(0,d.LampY-.016f,d.Length*.5f+.014f,width*.42f,.071f,.030f,Dark);
+        m.Box(0,d.LampY-.007f,d.Length*.5f+.031f,width*.34f,.019f,.009f,Rim);
     }
 
     static void Cabin(CampusPropMesh m,Design d,float width,float front,float back,float baseY,float roofY,int panes)
     {
-        float length=front-back,middle=(front+back)*.5f,glassY=(roofY+baseY)*.5f;
-        m.Box(0,glassY,middle,width,roofY-baseY,length,Dark);
-        m.Box(0,roofY,middle-.03f,width-.115f,.105f,length-.11f,d.Paint);
-        m.Box(0,roofY+.055f,middle-.033f,width*.70f,.019f,length-.21f,d.Glint);
-        foreach(bool leading in new[]{true,false}){
-            float end=leading?front:back,face=leading?1:-1;
-            m.Box(0,glassY,end+face*.012f,width-.15f,(roofY-baseY)*.64f,.026f,Glass);
-            m.Box(-width*.142f,glassY+.041f,end+face*.028f,width*.39f,.048f,.018f,Window);
-            m.Box(-width*.21f,glassY+.073f,end+face*.04f,width*.23f,.025f,.017f,Reflection);
+        float height=roofY-baseY, length=front-back;
+        // Steeper screens on utility cabs, a longer rake on the saloon and estate.
+        float rake=panes>=4 || height>.57f ? .09f : Mathf.Min(.24f,length*.18f);
+        float rearRake=Mathf.Min(rake*.68f,length*.10f);
+        float lowerHalf=width*.5f, upperHalf=lowerHalf-.055f;
+        Vector3 Corner(float side,float station,float rise)
+        {
+            float near=front-rake*rise,far=back+rearRake*rise;
+            return new Vector3(side*Mathf.Lerp(lowerHalf,upperHalf,rise),baseY+rise*height,Mathf.Lerp(far,near,station));
         }
-        float cell=(length-.1f)/panes;
-        foreach(float side in new[]{-1f,1f}){
-            float x=side*(width*.5f+.019f);
+        // Paint the window bands and seals directly on the sloping facets.
+        void EndPane(float station)
+        {
+            float face=station==0?-1:1;
+            Vector3 P(float x,float y,float lift)=>Corner(x,station,y)+new Vector3(0,lift*.5f,face*lift);
+            m.Face(CampusPropMesh.Ink(d.Shadow),P(-1,0,0),P(1,0,0),P(1,1,0),P(-1,1,0));
+            m.Face(CampusPropMesh.Ink(Dark),P(-.93f,.055f,.001f),P(.93f,.055f,.001f),P(.91f,.95f,.001f),P(-.91f,.95f,.001f));
+            m.Face(CampusPropMesh.Ink(Glass),P(-.87f,.11f,.003f),P(.87f,.11f,.003f),P(.84f,.88f,.003f),P(-.84f,.88f,.003f));
+            m.Face(CampusPropMesh.Ink(Window),P(-.81f,.78f,.006f),P(.59f,.78f,.006f),P(.72f,.60f,.006f),P(-.58f,.60f,.006f));
+            m.Face(CampusPropMesh.Ink(Reflection),P(-.78f,.81f,.007f),P(-.30f,.81f,.007f),P(-.21f,.74f,.007f),P(-.72f,.74f,.007f));
+        }
+        EndPane(0);EndPane(1);
+        for(int bank=-1;bank<=1;bank+=2){
+            float side=bank;
+            Vector3 P(float station,float y,float lift)=>Corner(side,station,y)+Vector3.right*(side*lift);
+            m.Face(CampusPropMesh.Ink(d.Shadow),P(0,0,0),P(1,0,0),P(1,1,0),P(0,1,0));
             for(int i=0;i<panes;i++){
-                float z=front-.05f-(i+.5f)*cell;
-                m.Box(x,glassY-.01f,z,.025f,(roofY-baseY)*.66f,cell-.07f,Window);
-                m.Box(x+side*.014f,glassY+.047f,z+cell*.081f,.013f,.027f,cell*.51f,Reflection);
-                m.Box(side*(d.Width*.5f+.009f),baseY-.055f,z-.066f,.024f,.027f,.127f,Dark);
+                float a=(i+.085f)/panes,b=(i+.915f)/panes;
+                m.Face(CampusPropMesh.Ink(Dark),P(a,.075f,.002f),P(b,.075f,.002f),P(b,.95f,.002f),P(a,.95f,.002f));
+                m.Face(CampusPropMesh.Ink(Window),P(a+.015f,.16f,.004f),P(b-.015f,.16f,.004f),P(b-.022f,.85f,.004f),P(a+.024f,.85f,.004f));
+                m.Face(CampusPropMesh.Ink(Reflection),P(a+.038f,.80f,.006f),P(b-.045f,.80f,.006f),P(b-.075f,.70f,.006f),P(a+.06f,.70f,.006f));
+                float z=Mathf.Lerp(back,front,a+.09f/panes);
+                m.Box(side*(d.Width*.5f+.009f),baseY-.055f,z,.024f,.027f,.127f,Dark);
             }
-            m.Box(side*(d.Width*.5f+.03f),baseY+.014f,front-.024f,.12f,.081f,.116f,Dark);
+            m.Box(side*(d.Width*.5f+.03f),baseY+.014f,front-.05f,.12f,.081f,.116f,Dark);
         }
+        float roofFront=front-rake,roofBack=back+rearRake;
+        float capLength=roofFront-roofBack,capCenter=(roofFront+roofBack)*.5f;
+        m.Box(0,roofY+.015f,capCenter,upperHalf*2+.024f,.06f,capLength+.036f,d.Paint);
+        m.Box(0,roofY+.05f,capCenter,upperHalf*2-.07f,.023f,capLength-.077f,d.Paint);
+        m.Box(-upperHalf*.65f,roofY+.064f,capCenter-.01f,.038f,.009f,capLength*.76f,d.Glint);
     }
 
     static void Sedan(CampusPropMesh m,Design d,bool taxi)

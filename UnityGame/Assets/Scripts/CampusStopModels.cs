@@ -139,22 +139,32 @@ internal sealed class CampusStopModels
             frame.Box(.31f,.583f,z,.33f,.068f,.085f,Zinc);
         }
         for(int slat=0;slat<3;slat++)
-            frame.Box(.20f+slat*.098f,.642f,CanopyZ,.091f,.081f,2.12f,slat==1?Honey:Timber);
+            frame.Box(.20f+slat*.098f,.642f,CanopyZ,.091f,.081f,2.12f,slat==1?Honey:Timber,finish:CampusFinish.Timber);
         frame.Box(.465f,.837f,CanopyZ,.067f,.135f,2.11f,Timber);
 
         // A folded zinc cap and the dark tapered underside read even in silhouette.
-        float[] xs={-.68f,-.48f,.19f,.67f};
-        float[] ys={2.25f,2.343f,2.427f,2.374f};
-        int[] atlasY={127,119,96,80};
-        const float baseY=2.142f;
+        float[] xs={-.735f,-.57f,-.25f,.19f,.46f,.68f};
+        float[] ys={2.25f,2.50f,2.68f,2.70f,2.62f,2.42f};
+        int[] atlasY={127,119,107,96,88,80};
         for(int j=0;j<xs.Length-1;j++){
             Vector3 a=new(xs[j],ys[j],CanopyZ-roofHalf),b=new(xs[j],ys[j],CanopyZ+roofHalf);
             Vector3 c=new(xs[j+1],ys[j+1],CanopyZ+roofHalf),d=new(xs[j+1],ys[j+1],CanopyZ-roofHalf);
             art.Roof(a,b,c,d,atlasY[j+1],atlasY[j]);
-            frame.Face(Paint(j==0?"718C88":Teal),a,d,new Vector3(d.x,baseY,d.z),new Vector3(a.x,baseY,a.z));
-            frame.Face(Paint(j==0?Pale:Zinc),c,b,new Vector3(b.x,baseY,b.z),new Vector3(c.x,baseY,c.z));
+            frame.Face(Paint(Teal),a,d,d-Vector3.up*.075f,a-Vector3.up*.075f);
+            frame.Face(Paint(Pale),c,b,b-Vector3.up*.075f,c-Vector3.up*.075f);
         }
-        frame.Box(.0f,2.12f,CanopyZ,1.34f,.045f,roofHalf*2,Iron);
+        // A folded edge frame follows each end of the arched zinc shell.
+        foreach(float z in new[]{CanopyZ-roofHalf-.012f,CanopyZ+roofHalf+.012f}){
+            for(int j=0;j<xs.Length-1;j++){
+                Vector3 a=new(xs[j],ys[j],z),b=new(xs[j+1],ys[j+1],z),lip=Vector3.up*.052f;
+                frame.Face(Paint(Zinc),a,b,b-lip,a-lip);
+            }
+            Vector3 left=new(xs[0],ys[0]-.045f,z),right=new(xs[5],ys[5]-.045f,z),joint=new(.43f,2.175f,z);
+            var flange=Vector3.up*.055f;
+            frame.Face(Paint(Iron),left,joint,joint+flange,left+flange);
+            frame.Face(Paint(Teal),joint,right,right+flange,joint+flange);
+        }
+        frame.Box(.0f,2.12f,CanopyZ,.12f,.045f,roofHalf*2,Iron);
         frame.Box(.653f,2.254f,CanopyZ,.044f,.236f,roofHalf*2,Teal);
         frame.Box(-.675f,2.167f,CanopyZ,.067f,.164f,roofHalf*2,Iron);
         frame.Box(-.691f,2.254f,CanopyZ,.071f,.038f,roofHalf*2,"C19A6A");

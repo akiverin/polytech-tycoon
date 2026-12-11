@@ -11,7 +11,8 @@ internal static class CampusVehicleLights
         float front=tram?2.95f:2.075f;
         Color32 color=tram?new Color32(230,239,255,255):Warm;
         AddPairs(glow,.49f,.65f,front,tram?5.8f:5.25f,.104f,.058f,color);
-        glow.Lens(0,tram?1.354f:1.22f,front+.059f,
+        var sign=CampusTraffic.CabSign(tram);
+        glow.Lens(0,sign.y,sign.z+.040f,
             tram?.094f:.235f,tram?.035f:.032f,new Color32(255,190,103,236));
         glow.Build(vehicle,"Пиксельные фары и габариты");
     }

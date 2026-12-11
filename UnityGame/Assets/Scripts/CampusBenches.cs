@@ -109,8 +109,8 @@ internal static class CampusBenches
         mesh.Box(x,y+.051f,z,.286f,.099f,.284f,"36474A");
         mesh.Box(x,y+.314f,z,.35f,.444f,.33f,"3E5556");
         for(int i=-1;i<=1;i++){
-            mesh.Box(x+i*.102f,y+.318f,z+.170f,.080f,.38f,.019f,i==0?"B98156":"C59161");
-            mesh.Box(x+i*.102f,y+.318f,z-.170f,.080f,.38f,.019f,"AD7855");
+            mesh.Box(x+i*.102f,y+.318f,z+.170f,.080f,.38f,.019f,i==0?"B98156":"C59161",finish:CampusFinish.Timber);
+            mesh.Box(x+i*.102f,y+.318f,z-.170f,.080f,.38f,.019f,"AD7855",finish:CampusFinish.Timber);
         }
         mesh.Box(x,y+.544f,z,.376f,.033f,.352f,"72847D");
         mesh.Box(x,y+.565f,z,.280f,.011f,.246f,"263D42");
@@ -134,17 +134,17 @@ internal static class CampusBenches
             mesh.Box(leg,y+.628f,z+.014f,.10f,.053f,.455f,edge);
             mesh.Box(leg,y+.523f,z+.207f,.071f,.19f,.077f,frame);
             mesh.Box(leg,y+.666f,z-.232f,.072f,.32f,.077f,frame);
-            mesh.Box(leg,y+.658f,z+.015f,.114f,.021f,.411f,"BE915F");
+            mesh.Box(leg,y+.658f,z+.015f,.114f,.021f,.411f,"BE915F",finish:CampusFinish.Timber);
         }
         for(int i=0;i<5;i++){
             float slat=z-.204f+i*.097f;
-            mesh.Box(x,y+.446f,slat,1.71f,.083f,.09f,i%2==0?wood:woodDark);
+            mesh.Box(x,y+.446f,slat,1.71f,.083f,.09f,i%2==0?wood:woodDark,finish:CampusFinish.Timber);
             mesh.Box(x+.18f*(i%3-1),y+.489f,slat+.019f,.88f,.007f,.016f,woodLight);
             mesh.Box(x-.39f+i*.12f,y+.489f,slat-.019f,.18f,.007f,.012f,"936647");
         }
         for(int i=0;i<3;i++){
             float backY=y+.579f+i*.094f,backZ=z-.193f-.028f*i;
-            mesh.Box(x,backY,backZ,1.73f,.079f,.083f,i==1?woodDark:wood);
+            mesh.Box(x,backY,backZ,1.73f,.079f,.083f,i==1?woodDark:wood,finish:CampusFinish.Timber);
             mesh.Box(x,backY+.041f,backZ-.011f,1.57f,.008f,.033f,woodLight);
             foreach(float side in new[]{-.69f,.69f})
                 mesh.Box(x+side,backY,backZ+.044f,.026f,.027f,.008f,edge);

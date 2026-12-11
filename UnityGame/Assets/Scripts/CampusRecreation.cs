@@ -168,7 +168,7 @@ internal sealed class CampusRecreation
 
     void BuildFishing(Transform parent,Material ink)
     {
-        var dock=new CampusPropMesh();
+        var dock=new CampusPropMesh(CampusFinish.Timber);
         for(int i=0;i<15;i++){
             float z=1.15f-i*.24f;
             dock.Box(0,.09f,z,1.18f,.18f,.226f,i%3==0?"A98159":"C29B72");
@@ -204,7 +204,7 @@ internal sealed class CampusRecreation
         fishing[0]=dock.Build(parent,"Рыбацкий причал",ink,Fishing);
 
         var shed=new CampusPropMesh();
-        shed.Box(0,.67f,0,2.02f,1.43f,1.48f,"8F654B");
+        shed.Box(0,.67f,0,2.02f,1.43f,1.48f,"8F654B",finish:CampusFinish.Timber);
         shed.Box(0,1.42f,0,2.13f,.16f,1.65f,"6D5141");
         for(int row=0;row<7;row++)shed.Box(0,1.55f+Mathf.Sin(row*Mathf.PI/6)*.22f,-.78f+row*.26f,2.23f,.12f,.27f,
             row%2==0?"2F6969":"43817C");
@@ -227,18 +227,25 @@ internal sealed class CampusRecreation
         for(int j=0;j<5;j++)shed.Box(.14f+j*.14f,1.28f,-.853f,.075f,.052f,.015f,"466661");
         fishing[1]=shed.Build(parent,"Прокат снастей",ink,Fishing+new Vector3(2.27f,.07f,2.18f));
 
-        var awning=new CampusPropMesh();
+        var awning=new CampusPropMesh(CampusFinish.Cloth);
         foreach(float x in new[]{-1.42f,1.42f})foreach(float z in new[]{-.55f,.55f})
             awning.Box(x,1.12f,z,.095f,2.19f,.10f,"715441");
         for(int i=0;i<14;i++){
             float x=-1.52f+i*.231f;
-            awning.Box(x,2.21f,0,.232f,.119f,1.48f,i%2==0?"D6B87D":"8D4F46");
-            awning.Box(x,2.12f,-.734f,.232f,.21f,.091f,i%2==0?"D6B87D":"8D4F46");
+            // The striped canvas falls from a ridge pole and ends in a cut valance.
+            var fabric=CampusPropMesh.Ink(i%2==0?"D6B87D":"985A4E");
+            const float edge=2.193f, half=.1155f;
+            Vector3 left=new(x-half,edge,-.78f),right=new(x+half,edge,-.78f);
+            Vector3 ridgeL=new(x-half,2.44f,-.03f),ridgeR=new(x+half,2.44f,-.03f);
+            awning.Face(fabric,left,ridgeL,ridgeR,right);
+            awning.Face(fabric*.88f,ridgeL,new Vector3(left.x,edge,.76f),new Vector3(right.x,edge,.76f),ridgeR);
+            awning.Face(fabric*.81f,left,right,right+Vector3.down*.11f,
+                right+new Vector3(-.045f,-.19f,0),left+new Vector3(.045f,-.19f,0),left+Vector3.down*.11f);
         }
         awning.Place(new Vector3(0,CampusBenches.Lawn,.12f),Quaternion.Euler(0,180,0));
         CampusBenches.Append(awning,0,0,0);
         awning.Place(Vector3.zero,Quaternion.identity);
-        awning.Box(0,2.068f,-.768f,3.35f,.054f,.089f,"D8BE89");
+        awning.Box(0,2.068f,-.768f,3.35f,.036f,.035f,"D8BE89");
         for(int i=0;i<12;i++)
             awning.Box(-1.41f+i*.256f,1.971f,-.780f,.035f,.071f,.044f,"CDC198");
         fishing[2]=awning.Build(parent,"Навес для рыболовов",ink,FishingShelter);
