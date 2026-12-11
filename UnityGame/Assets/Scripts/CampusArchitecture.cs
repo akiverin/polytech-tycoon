@@ -35,7 +35,7 @@ internal static class CampusArchitecture
 
     static void BuildPlinth(Transform parent,Material opaque)
     {
-        var baseMesh=new CampusPropMesh();
+        var baseMesh=new CampusPropMesh(CampusFinish.Mineral);
         var corners=new[]{
             new Vector3(-2.66f,0,1.861f),new Vector3(-12.5f,0,-2),new Vector3(-12.5f,0,3),
             new Vector3(-.65f,0,7.65f),new Vector3(11.3f,0,6.85f),
@@ -79,18 +79,33 @@ internal static class CampusArchitecture
         for(int i=0;i<4;i++){
             float top=Landing*(i+1)/4,z=-.35f+i*.31f;
             float depth=(i==3?2.66f:1.54f)-z;
-            entry.Box(center,top*.5f,z+depth*.5f,4.26f,top,depth,Stone);
+            entry.Box(center,top*.5f,z+depth*.5f,4.26f,top,depth,Stone,finish:CampusFinish.Mineral);
             entry.Box(center,top-.012f,z+.055f,4.25f,.022f,.068f,BlueEdge);
         }
 
-        entry.Box(center,2.025f,1.565f,4.70f,.36f,2.19f,Orange);
-        entry.Box(center,2.217f,1.565f,4.71f,.03f,2.19f,"AC8B77");
-        entry.Box(center,1.829f,1.565f,4.63f,.056f,2.16f,"633F39");
-        for(int i=-2;i<=2;i++){
-            float x=center+i*.79f;
-            entry.Box(x,2.061f,.462f,.012f,.28f,.012f,"A55343");
-            entry.Box(x,2.235f,1.565f,.022f,.012f,2.17f,"87766A");
+        // A folded coping caps the red panels. The zinc deck slopes back to the facade.
+        const float frontLip=.459f, rearLip=2.66f, canopyHalf=2.35f;
+        Vector3 Deck(float across,float depth)=>new(center+across,
+            Mathf.Lerp(2.237f,2.184f,Mathf.InverseLerp(frontLip,rearLip,depth)),depth);
+        entry.Box(center,1.832f,1.565f,4.63f,.056f,2.16f,"633F39");
+        for(int panel=0;panel<6;panel++){
+            float left=-canopyHalf+panel*(canopyHalf/3),right=left+canopyHalf/3;
+            var nearL=Deck(left,frontLip);var nearR=Deck(right,frontLip);
+            var farL=Deck(left,rearLip);var farR=Deck(right,rearLip);
+            Color tone=CampusPropMesh.Ink(panel%3==1?"CB7055":Orange);
+            entry.Face(tone,new Vector3(nearL.x,1.851f,frontLip),nearL,nearR,new Vector3(nearR.x,1.851f,frontLip));
+            entry.Face(CampusPropMesh.Ink(panel%2==0?"BDA28A":"B69A85"),nearL,farL,farR,nearR);
+            entry.Box(nearL.x+.009f,2.043f,frontLip-.005f,.016f,.372f,.012f,"9F5141");
+            if(panel>0)entry.Face(CampusPropMesh.Ink("D0B9A1"),nearL,nearL+new Vector3(.016f,.014f,0),
+                farL+new Vector3(.016f,.014f,0),farL);
         }
+        foreach(float side in new[]{-1f,1f}){
+            var near=Deck(side*canopyHalf,frontLip);var far=Deck(side*canopyHalf,rearLip);
+            entry.Face(CampusPropMesh.Ink("A85C4D"),near,far,new Vector3(far.x,1.854f,rearLip),
+                new Vector3(near.x,1.854f,frontLip));
+        }
+        entry.Box(center,2.237f,frontLip,4.732f,.033f,.045f,"DE9677");
+        entry.Box(center,1.879f,frontLip-.008f,4.686f,.029f,.031f,"99523F");
         for(int i=-1;i<=1;i++)
             entry.Box(center+i*1.17f,1.794f,face-.11f,.39f,.025f,.095f,"F5D49C");
 
@@ -101,10 +116,31 @@ internal static class CampusArchitecture
             entry.Box(center+(i-3)*.70f,1.157f,face,.062f,1.31f,.11f,BlueFrame);
         for(int i=0;i<6;i++){
             float x=center+(i-2.5f)*.70f;
-            panes.Box(x,1.022f,face+.015f,.631f,.687f,.022f,Glass);
+            if(i==2 || i==3){
+                // Full-height glazed door leaves recessed behind the outer mullions.
+                entry.Box(x,.621f,face+.082f,.667f,.154f,.080f,BlueFrame);
+                entry.Box(x,1.455f,face+.082f,.667f,.058f,.080f,BlueFrame);
+                foreach(float jamb in new[]{-.314f,.314f})
+                    entry.Box(x+jamb,1.039f,face+.078f,.044f,.82f,.066f,BlueFrame);
+                panes.Box(x,1.065f,face+.105f,.593f,.735f,.025f,"426E82");
+                entry.Box(x,1.065f,face+.074f,.53f,.043f,.044f,"ABACA0");
+            }else{
+                panes.Box(x,1.022f,face+.015f,.631f,.687f,.022f,Glass);
+                panes.Box(x-.12f,1.254f,face-.006f,.25f,.095f,.023f,"849BAA");
+                panes.Box(x+.16f,1.061f,face-.01f,.10f,.26f,.023f,"5A8295");
+            }
             panes.Box(x,1.618f,face+.016f,.632f,.287f,.019f,"617F96");
-            panes.Box(x-.12f,1.254f,face-.006f,.25f,.095f,.023f,"849BAA");
-            panes.Box(x+.16f,1.061f,face-.01f,.10f,.26f,.023f,"5A8295");
+        }
+        // A double-sided enamel blade marks building I above the right-hand jamb.
+        const float blade=1.46f, h=1.64f;
+        entry.Box(blade,h+.20f,face-.19f,.052f,.055f,.44f,"58666A");
+        entry.Box(blade,h,face-.325f,.082f,.41f,.326f,"244B5B");
+        foreach(float side in new[]{-1f,1f}){
+            float paintX=blade+side*.046f;
+            entry.Box(paintX,h,face-.325f,.010f,.347f,.264f,"387880");
+            entry.Box(paintX+side*.008f,h,face-.325f,.012f,.211f,.047f,"F5DB9D");
+            foreach(float y in new[]{h-.101f,h+.101f})
+                entry.Box(paintX+side*.008f,y,face-.325f,.012f,.028f,.105f,"F5DB9D");
         }
         foreach(float side in new[]{-1f,1f}){
             float x=center+side*2.10f;
@@ -118,7 +154,7 @@ internal static class CampusArchitecture
                 entry.Box(x,1.158f,face+depth*i/3f,.102f,1.30f,.065f,BlueFrame);
         }
         foreach(float x in new[]{center-.15f,center+.15f})
-            entry.Box(x,1.01f,face-.099f,.045f,.24f,.072f,"A7BCB9");
+            entry.Box(x,1.01f,face+.022f,.045f,.24f,.072f,"A7BCB9");
         entry.Box(center-.36f,1.23f,face-.055f,.38f,.135f,.021f,"DFE2DA");
         WriteEntrance(entry,center-.36f,1.23f,face-.068f);
         float sideDoor=center+2.10f;

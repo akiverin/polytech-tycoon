@@ -121,7 +121,7 @@ internal sealed partial class CampusFloorMesh
         Top(cutLeft,cutRight,join,back);Top(cutLeft,cutRight,landing,front);
     }
 
-    void BendBand(BendExtension bend,float y,string color,float inset=0)
+    void BendBand(BendExtension bend,float y,string color,float inset=0,CampusFinish finish=CampusFinish.Mineral)
     {
         int side=bend.Room.bend;
         float a=bend.Near+inset,b=bend.Far-inset;
@@ -129,13 +129,13 @@ internal sealed partial class CampusFloorMesh
         float x0=bend.Edge(a)-side*inset,x1=bend.Edge(b)-side*inset;
         Quad(section.Local(Mathf.Min(seam,x0),y,a),section.Local(Mathf.Max(seam,x0),y,a),
             section.Local(Mathf.Max(seam,x1),y,b),section.Local(Mathf.Min(seam,x1),y,b),
-            Ink(color),Mathf.Abs(x1-seam),b-a);
+            Ink(color),Mathf.Abs(x1-seam),b-a,finish);
     }
 
-    void BendFloor(CampusRoom room,string surface,string seam,bool opened)
+    void BendFloor(CampusRoom room,string surface,string seam,bool opened,CampusFinish finish)
     {
         var bend=new BendExtension(room);
-        BendBand(bend,.154f,surface,.06f);
+        BendBand(bend,.154f,surface,.06f,finish);
         for(float z=bend.Near+.64f;z<bend.Far-.15f;z+=.67f){
             float a=bend.Seam-room.bend*.095f,b=bend.Edge(z)-room.bend*.08f;
             Box((a+b)*.5f,.156f,z,Mathf.Abs(b-a),.006f,.018f,seam);

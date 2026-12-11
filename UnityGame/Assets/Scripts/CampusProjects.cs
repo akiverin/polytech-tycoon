@@ -165,7 +165,7 @@ internal sealed class CampusProjects : MonoBehaviour
         }
         park[1]=pavilion.Build(transform,"Читальная беседка",ink,Park);
 
-        var garden=new CampusPropMesh();
+        var garden=new CampusPropMesh(CampusFinish.Timber);
         foreach(float center in new[]{-1.28f,1.28f}){
             garden.Box(center,.227f,0,1.57f,.44f,.84f,"A0795F");
             garden.Box(center,.456f,0,1.50f,.056f,.80f,"654F3B");
@@ -199,7 +199,7 @@ internal sealed class CampusProjects : MonoBehaviour
     void BuildTrack()
     {
         closedTrack=ProjectSite(Circuit,true);
-        var asphalt=new CampusPropMesh();
+        var asphalt=new CampusPropMesh(CampusFinish.Mineral);
         Ring(asphalt,8.0f,4.64f,1.37f,.125f,"4B575D","505B61",true);
         Ring(asphalt,9.43f,6.07f,.060f,.135f,"707476","858986");
         Ring(asphalt,6.40f,3.04f,.068f,.128f,"69716D","80877B");

@@ -1,5 +1,5 @@
 Shader "Campus/Pixel Surface" {
- Properties { [HideInInspector] _CampusGroundPaths("Ground material mask",2D)="black"{} [HideInInspector] _CampusRoadApron("Street apron", Float)=0  _CampusRoofSign ("Roof sign",Float)=0 _CampusStorey ("Floor pitch",Float)=1.09 _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
+ Properties { [HideInInspector] _CampusSurfacePrint("Pigment masks",2D)="gray"{}  [HideInInspector] _CampusGroundPaths("Ground material mask",2D)="black"{} [HideInInspector] _CampusRoadApron("Street apron", Float)=0  _CampusRoofSign ("Roof sign",Float)=0 _CampusStorey ("Floor pitch",Float)=1.09 _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
  SubShader { Tags { "RenderType"="Opaque" }
    Pass { Cull Off ZWrite [_Write] Blend [_Src] [_Dst]
     CGPROGRAM
@@ -9,9 +9,10 @@ Shader "Campus/Pixel Surface" {
     #pragma multi_compile_local __ CAMPUS_TERRAIN_PATHS
     #include "UnityCG.cginc"
     #include "CampusLight.cginc"
-    struct A {float4 pos:POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;};
-    struct V {float4 pos:SV_POSITION;float2 uv:TEXCOORD0;fixed4 color:COLOR;float3 world:TEXCOORD1;};
-    sampler2D _MainTex; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile, _CampusRoofSign, _CampusStorey;
+    #include "CampusFinish.cginc"
+    struct A {float4 pos:POSITION;float3 uv:TEXCOORD0;fixed4 color:COLOR;};
+    struct V {float4 pos:SV_POSITION;float3 uv:TEXCOORD0;fixed4 color:COLOR;float3 world:TEXCOORD1;};
+    sampler2D _MainTex, _CampusSurfacePrint; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile, _CampusRoofSign, _CampusStorey;
     sampler2D _CampusGroundPaths;
     float4 _CampusPathMap;
     float _CampusRoadApron, _CampusExtraParking;
@@ -82,7 +83,9 @@ Shader "Campus/Pixel Surface" {
       return lerp(ink*(1-wet*.074),sky,pool*(.42+.30*reflection));
     }
     #endif
-    fixed4 frag(V i):SV_Target {fixed4 c=tex2D(_MainTex,i.uv)*i.color;
+    fixed4 frag(V i):SV_Target {fixed4 c=i.color;
+      if(i.uv.z>.5) c.rgb*=CampusFinishTone(tex2D(_CampusSurfacePrint,i.uv.xy),i.uv.z);
+      else c*=tex2D(_MainTex,i.uv.xy);
       #ifdef CAMPUS_TERRAIN_PATHS
       half paved;
       c.rgb=GroundMaterials(c.rgb,i.world.xz,paved);

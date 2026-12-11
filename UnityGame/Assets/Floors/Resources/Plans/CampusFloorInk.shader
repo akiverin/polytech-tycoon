@@ -1,6 +1,6 @@
 Shader "Polytech/FloorInk"
 {
-    Properties { _MainTex ("Paper grain", 2D) = "white" {} _LiftInlays ("Lift inlays", 2D) = "white" {} _PropAtlas ("Prop palette", 2D) = "white" {} }
+    Properties { _MainTex ("Pigment masks", 2D) = "white" {} _LiftInlays ("Lift inlays", 2D) = "white" {} _PropAtlas ("Prop palette", 2D) = "white" {} }
     SubShader
     {
         Tags { "RenderType"="Opaque" }
@@ -13,6 +13,7 @@ Shader "Polytech/FloorInk"
             #pragma fragment frag
             #include "UnityCG.cginc"
             #include "Assets/Resources/Shaders/CampusLight.cginc"
+            #include "Assets/Resources/Shaders/CampusFinish.cginc"
             struct App { float4 vertex : POSITION; float2 uv : TEXCOORD0; float2 architecture : TEXCOORD1; fixed4 color : COLOR; };
             struct Vary { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; float3 wall : TEXCOORD1; fixed4 color : COLOR; };
             sampler2D _MainTex, _LiftInlays, _PropAtlas;
@@ -30,7 +31,7 @@ Shader "Polytech/FloorInk"
                 }
                 if(v.wall.z < -4.5) return fixed4(CampusGrade(tex2D(_PropAtlas,v.uv).rgb*v.color.rgb,1),1);
                 if(v.wall.z < -3.5) return fixed4(CampusGrade(tex2D(_LiftInlays,v.uv).rgb,1),1);
-                half3 material=CampusGrade(v.color.rgb*tex2D(_MainTex,v.uv).rgb,1);
+                half3 material=CampusGrade(v.color.rgb*CampusFinishTone(tex2D(_MainTex,v.uv),round(v.color.a*4)),1);
                 if(v.wall.z<-1.5){
                     float2 cell=floor(v.uv*float2(28,36))/float2(28,36);
                     half height=cell.y;

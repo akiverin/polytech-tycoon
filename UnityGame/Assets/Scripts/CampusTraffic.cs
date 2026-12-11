@@ -464,6 +464,51 @@ internal sealed class CampusTraffic : MonoBehaviour
         }
     }
 
+    internal static Vector3 CabSign(bool tram)
+    {
+        float y=tram?1.353f:1.276f,end=(tram?5.9f:BusLength)*.5f;
+        return new Vector3(0,y,end-.22f*Mathf.InverseLerp(.825f,1.48f,y)+.022f);
+    }
+
+    static void CabFront(CampusPropMesh car,float end,string paint,bool tram)
+    {
+        float belt=.825f;
+        Vector3 Corner(float side,float y){
+            float rake=Mathf.InverseLerp(belt,1.48f,y);
+            return new Vector3(side*Mathf.Lerp(.695f,.63f,rake),y,end-.30f);
+        }
+        Vector3 Nose(float side,float y){
+            float rake=Mathf.InverseLerp(belt,1.48f,y);
+            return new Vector3(side*Mathf.Lerp(.52f,.49f,rake),y,end-.22f*rake);
+        }
+        void Wrap(float low,float high,string center,string flank)
+        {
+            car.Face(CampusPropMesh.Ink(center),Nose(-1,low),Nose(1,low),Nose(1,high),Nose(-1,high));
+            for(int side=-1;side<=1;side+=2)
+                car.Face(CampusPropMesh.Ink(flank),Corner(side,low),Nose(side,low),Nose(side,high),Corner(side,high));
+        }
+        Wrap(.333f,belt,paint,paint);
+        Wrap(belt,1.40f,"476B7B","344B57");
+        Wrap(1.40f,1.48f,tram?"738A99":paint,tram?"8599A1":paint);
+        car.Face(CampusPropMesh.Ink("AAB3A4"),Corner(-1,1.48f),Corner(1,1.48f),Nose(1,1.48f),Nose(-1,1.48f));
+        Vector3 Screen(float x,float y)=>Nose(x,y)+Vector3.forward*.006f;
+        car.Face(CampusPropMesh.Ink("83ACB1"),Screen(-.93f,1.19f),Screen(.90f,1.19f),Screen(.84f,1.10f),Screen(-.70f,1.10f));
+        for(int side=-1;side<=1;side+=2){
+            float x=side*.46f;
+            car.Face(CampusPropMesh.Ink("2F4854"),Screen(x,.86f),Screen(x+.04f,.86f),
+                Screen(x-.30f,.98f),Screen(x-.34f,.98f));
+        }
+        var sign=CabSign(tram);
+        float signY=sign.y,z=sign.z;
+        car.Box(0,signY,z,.62f,.126f,.064f,"293F48");
+        string[] digits=tram?new[]{"111001111100111","111001010010010"}:new[]{"111100111001111","111101101101111"};
+        const float dot=.018f;
+        for(int i=0;i<digits.Length;i++)
+            for(int pixel=0;pixel<15;pixel++)
+                if(digits[i][pixel]=='1')
+                    car.Box((4*i+pixel%3-3)*dot,signY+(2-pixel/3)*dot,z+.034f,dot,.016f,.007f,"EAD39D");
+    }
+
     static CampusPropMesh Carriage(bool tram,int variant)
     {
         var car=new CampusPropMesh();
@@ -479,7 +524,7 @@ internal sealed class CampusTraffic : MonoBehaviour
         }
         car.Box(0,.228f,0,1.14f,.24f,length-.23f,ink);
         Skin(-halfLength,doorway-opening,0,1.39f);
-        Skin(doorway+opening,halfLength,0,1.39f);
+        Skin(doorway+opening,halfLength-.30f,0,1.39f);
         // The entire doorway is cut from the body. The sill and lit cabin behind it
         // hide feet gradually while the rider steps from pavement to the aisle.
         Skin(doorway-opening-.015f,doorway+opening+.015f,-.425f,.54f);
@@ -492,8 +537,10 @@ internal sealed class CampusTraffic : MonoBehaviour
         car.Box(.588f,.89f,doorway+opening,.095f,1.11f,.058f,"A8865B");
         car.Box(.588f,.89f,doorway-opening,.095f,1.11f,.058f,"A8865B");
         car.Box(.08f,1.452f,doorway,1.16f,.064f,.74f,"E9C188");
-        car.Box(0,1.51f,0,1.34f,.13f,length-.12f,tram?"8196A3":body);
-        car.Box(0,1.61f,0,1.20f,.10f,length-.26f,ivory);
+        // The clipped roof ends leave room for the raked driver's cab.
+        car.Box(0,1.51f,-.09f,1.34f,.13f,length-.32f,tram?"8196A3":body);
+        car.Box(0,1.61f,-.12f,1.20f,.10f,length-.50f,ivory);
+        CabFront(car,halfLength,body,tram);
         int bays=tram?9:6;
         for(int side=-1;side<=1;side+=2){
             for(int i=0;i<bays;i++){
@@ -506,16 +553,27 @@ internal sealed class CampusTraffic : MonoBehaviour
 
             }
             foreach(float z in new[]{length*-.31f,length*.31f}){
-                car.Box(side*.627f,.21f,z,.12f,.34f,.43f,ink);
-                car.Box(side*.695f,.21f,z,.026f,.16f,.20f,"979C92");
+                CampusRoadVehicles.Wheel(car,side,.622f,.208f,z,.208f,.15f,false);
             }
             car.Box(side*.49f,.65f,length*.5f,.21f,.12f,.035f,"FFE8A2");
             car.Box(side*.49f,.65f,-length*.5f,.17f,.11f,.035f,"EB7353");
         }
-        car.Box(0,tram?1.06f:1.05f,length*.5f,tram?1.16f:1.17f,tram?.69f:.42f,.04f,ink);
-        car.Box(0,1.03f,length*.5f+.026f,1.02f,tram?.39f:.23f,.016f,glass);
-        car.Box(0,tram?1.353f:1.22f,length*.5f+.024f,.50f,tram?.133f:.08f,.021f,tram?"2C3540":"E8BA65");
-        car.Box(0,1.69f,-.5f,.75f,.14f,.92f,"7D8D8B");
+        // A vented rooftop unit feeds the passenger saloon. Nearby escape hatches have raised rims.
+        car.Box(0,1.688f,-.55f,.81f,.14f,.95f,"667975");
+        for(int fin=0;fin<7;fin++)
+            car.Box(0,1.78f,-.91f+fin*.112f,.70f,.061f,.063f,fin%2==0?"B5BB9F":"91A69B");
+        car.Box(0,1.678f,-halfLength+.48f,.64f,.041f,.48f,"5A716F");
+        car.Box(0,1.706f,-halfLength+.48f,.54f,.021f,.39f,"ADBAAA");
+        if(!tram){
+            car.Box(0,1.681f,.68f,.61f,.041f,.49f,"617976");
+            car.Box(0,1.710f,.68f,.51f,.025f,.39f,"B1C6AF");
+            for(int side=-1;side<=1;side+=2)
+                for(int sign=-1;sign<=1;sign+=2){
+                    float a=sign<0?-halfLength+.22f:doorway+opening+.07f;
+                    float b=sign<0?doorway-opening-.07f:halfLength-.32f;
+                    car.Box(side*.702f,.619f,(a+b)*.5f,.014f,.073f,b-a,"E8C484");
+                }
+        }
         if(tram){
             // Blue lower skirt, narrow white wave and recessed flexible joints.
             foreach(int side in new[]{-1,1}){
@@ -534,13 +592,6 @@ internal sealed class CampusTraffic : MonoBehaviour
                 car.Box(side*.526f,.88f,halfLength+.023f,.075f,.29f,.026f,"D5E7E5");
             }
             car.Box(0,.52f,halfLength+.03f,1.12f,.135f,.04f,"3872AE");
-            string[] digits={"111001111100111","111001010010010"};
-            const float dot=.018f;
-            for(int i=0;i<digits.Length;i++)
-                for(int pixel=0;pixel<15;pixel++)
-                    if(digits[i][pixel]=='1')
-                        car.Box((4*i+pixel%3-3)*dot,1.365f+(2-pixel/3)*dot,
-                            halfLength+.051f,dot,.016f,.007f,"EAD39D");
             // Hinged roof pickup and contact bar, open space inside the diamond.
             Vector3 apex=new Vector3(0,2.08f,.63f);
             foreach(float side in new[]{-.11f,.11f}){
