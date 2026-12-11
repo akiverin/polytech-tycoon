@@ -129,7 +129,7 @@ internal sealed partial class CampusSession
             CampusUI.Label(hint, FitSaveName(warning, hint.width, 13), 13, Muted);
         }
         CampusUI.Label(new Rect(16, 77, w - 32, 22), "Название сохранения", 14, CampusPalette.Paper, true);
-        DrawSaveNameField(new Rect(16, 102, w - 32, 43));
+        DrawSaveNameField(new Rect(16, 102, w - 32, 43), rect.position, CampusViewport.Safe.width / width);
         float half = (w - 40) * .5f;
         bool cancel = MenuButton(new Rect(16, 162, half, 39), "Отмена", Secondary, CampusPalette.Paper, 15);
         bool submit = MenuButton(new Rect(24 + half, 162, half, 39), overwrite ? "Перезаписать" : "Сохранить",
@@ -140,14 +140,12 @@ internal sealed partial class CampusSession
         else if (submit) SaveSelectedSlot();
     }
 
-    void DrawSaveNameField(Rect field)
+    void DrawSaveNameField(Rect field, Vector2 panelOrigin, float scale)
     {
         CampusUI.Fill(field, CampusPalette.Paper, 6);
 #if UNITY_WEBGL && !UNITY_EDITOR
         if (Event.current.type != EventType.Repaint) return;
-        var first = GUIUtility.GUIToScreenPoint(field.min);
-        var last = GUIUtility.GUIToScreenPoint(field.max);
-        var bounds = Rect.MinMaxRect(first.x, first.y, last.x, last.y);
+        var bounds = CampusViewport.CanvasBounds(field, panelOrigin, scale);
         var screen = new Vector2Int(Screen.width, Screen.height);
         if (webSaveNameOpen && bounds == webSaveNameBounds && screen == webSaveNameScreen) return;
         if (!webSaveNameOpen)

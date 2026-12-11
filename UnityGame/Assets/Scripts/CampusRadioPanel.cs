@@ -65,11 +65,12 @@ internal sealed class CampusRadioPanel
         CampusPalette.Icon(new Rect(Margin,9,30,30),CampusIcon.Radio);
         CampusUI.Label(new Rect(Margin+37,7,width-136,38),"Радио кампуса",24,CampusUI.Ink,true);
         bool close=Button(new Rect(width-80,9,65,33),"‹ Назад",Tint,CampusUI.Ink,12);
-        GUI.BeginGroup(new Rect(Margin,51,inner,height-51));
+        var body=new Rect(Margin,51,inner,height-51);
+        GUI.BeginGroup(body);
         bool compact=height<420;
         float playerHeight=compact?99:129;
         DrawPlayer(inner,playerHeight,compact);
-        DrawCatalog(inner,playerHeight+10,height-51);
+        DrawCatalog(inner,playerHeight+10,height-51,modal.position+body.position,CampusViewport.Safe.width/screenWidth);
         GUI.EndGroup();
         GUI.EndGroup();
         return close;
@@ -126,7 +127,7 @@ internal sealed class CampusRadioPanel
         CampusUI.Fill(new Rect(rect.x+width-4,rect.y+6,8,8),Mint,4);
     }
 
-    void DrawCatalog(float width, float y, float bottom)
+    void DrawCatalog(float width, float y, float bottom, Vector2 bodyOrigin, float scale)
     {
         float half=(width-5)*.5f;
         if(Button(new Rect(0,y,half,33),"Библиотека",library?CampusUI.Green:Tint,library?CampusUI.Cream:CampusUI.Ink))
@@ -137,7 +138,7 @@ internal sealed class CampusRadioPanel
         var list=Editing;
         if(naming)
         {
-            DrawName(width,y);
+            DrawName(width,y,bodyOrigin,scale);
             return;
         }
         if(library)
@@ -268,7 +269,7 @@ internal sealed class CampusRadioPanel
         return (page*size,Mathf.Min(count,(page+1)*size));
     }
 
-    void DrawName(float width, float y)
+    void DrawName(float width, float y, Vector2 bodyOrigin, float scale)
     {
         CampusUI.Label(new Rect(0,y,width,25),creating?"Новый плейлист":"Название плейлиста",15,CampusUI.Ink,true);
         var field=new Rect(0,y+29,width,39);
@@ -284,7 +285,7 @@ internal sealed class CampusRadioPanel
         if(nativeField)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if(ev.type==EventType.Repaint)ShowWebNameField(field);
+            if(ev.type==EventType.Repaint)ShowWebNameField(CampusViewport.CanvasBounds(field,bodyOrigin,scale));
 #else
             CampusUI.Label(new Rect(9,y+29,width-18,39),string.IsNullOrEmpty(draft)?"Название":draft,
                 15,string.IsNullOrEmpty(draft)?Dim:CampusUI.Ink);
@@ -326,11 +327,8 @@ internal sealed class CampusRadioPanel
     }
 
 #if UNITY_WEBGL && !UNITY_EDITOR
-    void ShowWebNameField(Rect field)
+    void ShowWebNameField(Rect bounds)
     {
-        var first=GUIUtility.GUIToScreenPoint(field.min);
-        var last=GUIUtility.GUIToScreenPoint(field.max);
-        var bounds=Rect.MinMaxRect(first.x,first.y,last.x,last.y);
         var screen=new Vector2Int(Screen.width,Screen.height);
         if(webFieldOpen && bounds==webFieldBounds && screen==webFieldScreen)return;
         if(!webFieldOpen)
