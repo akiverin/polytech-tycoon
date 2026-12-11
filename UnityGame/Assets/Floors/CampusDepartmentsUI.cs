@@ -49,7 +49,7 @@ public sealed partial class CampusFloors
         bool can=State.CanAfford(cost);
         string improve=cost<0?"Кафедра полностью развита":"Улучшить · "+Price(cost);
         if(Button(new Rect(0,158,w,38),improve,true,can) && State.UpgradeDepartment(dept))CampusSound.Play("upgrade");
-        if(cost>=0)Label(new Rect(3,200,w-6,17),"Далее: +4 000 ₽ к базовому тарифу за студента",11,true,false,Teal);
+        if(cost>=0)Label(new Rect(3,200,w-6,17),"Далее: +"+Price(AcademicState.DepartmentStepBonus)+" к тарифу за студента",11,true,false,Teal);
 
         var staff=State.DepartmentStaff(dept);
         if(staff.Count==0){

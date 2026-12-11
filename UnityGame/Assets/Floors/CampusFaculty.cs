@@ -108,13 +108,13 @@ internal sealed partial class AcademicState
         int nextMargin=Math.Max(0,nextAttendance*nextTuition-LessonOperatingCost(nextAttendance,nextEquipment));
         return (addedSeats,nextMargin-ClassroomMargin(room));
     }
-    public void RecordTeaching(RoomProgress room)
+    public void RecordTeaching(RoomProgress room,int attendance)
     {
         var teacher=Teacher(room.instructor);
         if(teacher==null)return;
         lessons++;teacher.lessons++;
-        string[] location=room.id.Split('-');
-        if(location.Length>=2 && int.TryParse(location[0],out int building) && int.TryParse(location[1],out int floor))
+        bestLessonAttendance=Math.Max(bestLessonAttendance,attendance);
+        if(RoomLocation(room.id,out int building,out int floor))
             DropLitter(building,floor,1);
     }
 }

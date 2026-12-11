@@ -22,6 +22,7 @@ internal sealed class CampusGoal
 internal sealed partial class AcademicState
 {
     public int claimedTasks, largestRoomOpening, largestRoomUpgrade;
+    public int bestLessonAttendance, dessertsServed, bestDailyIncomeStreams;
     public List<string> redeemedGoals=new();
     static readonly string[] OldGrantOrder={"room-1301","first-bell","six-seats","food-sales","room-1302","second-group","clean-sweep","studio"};
     const GoalBranch Teaching=GoalBranch.Teaching, Services=GoalBranch.Services, Grounds=GoalBranch.Grounds, League=GoalBranch.League;
@@ -42,6 +43,15 @@ internal sealed partial class AcademicState
         new(Teaching,"room-block-equipment","Согласованное обновление","В разделе «Рядом» улучшите три соседние аудитории одной покупкой.",3,270000,s=>s.largestRoomUpgrade,"room-block-opening"),
         new(Teaching,"course-panel","Школа молодых преподавателей","Повысьте квалификацию трёх преподавателей.",3,380000,s=>s.TrainedFaculty,"course"),
 
+        new(Teaching,"full-seminar","Вся группа в сборе","Расширьте аудиторию и проведите пару хотя бы для восьми студентов.",8,105000,s=>s.bestLessonAttendance,"six-seats"),
+        new(Teaching,"full-auditorium","Лекция с аншлагом","Проведите одну пару для 16 студентов в лектории. Следите за утренним транспортом.",16,310000,s=>s.bestLessonAttendance,"lecture-hall"),
+        new(Teaching,"print-run","От макета до тиража","Откройте макетную 1307 и типографию 1207 во втором корпусе.",2,190000,
+            s=>(s.Get(CampusStudios.ModelRoom)!=null?1:0)+(s.Get("2-2-1207")!=null?1:0),"studio"),
+        new(Teaching,"film-crew","Звук, камера, мотор","Улучшите оснащение студии звука 1313 и откройте кинопавильон 1407.",2,290000,
+            s=>((s.Get(CampusStudios.SoundRoom)?.equipment??0)>=1?1:0)+(s.Get("2-4-1407")!=null?1:0),"studio"),
+        new(Teaching,"department-chair","Своя кафедра","Откройте восемь аудиторий и повысьте уровень любой кафедры в ректорате.",1,185000,
+            s=>s.departments?.Exists(d=>d.grade>0)==true?1:0,"second-group"),
+
         new(Services,"food-sales","Обед на перемене","Изучите навык «Столовая», откройте кухню и продайте четыре обеда.",4,95000,s=>s.Get("1-3-service")?.served??0,"first-bell"),
         new(Services,"restroom","Забота о студентах","Откройте первый санузел на любом доступном этаже.",1,40000,s=>s.CountRooms(r=>r.kind=="wc"),"room-1301"),
         new(Services,"clean-sweep","Чистый этаж","Изучите навык «Служба уборки», наймите сотрудника и дождитесь уборки трёх предметов.",3,55000,s=>s.SweptLitter,"first-bell"),
@@ -61,6 +71,13 @@ internal sealed partial class AcademicState
         new(Services,"stipend-reach","Стипендия для потока","Включите в одну оплачиваемую ведомость не менее 24 студентов.",24,145000,s=>s.scholarshipWidestPayment,"stipend-first"),
         new(Services,"stipend-refund","Годовая сверка","Получите первое годовое возмещение подтверждённых стипендий.",1,168000,s=>s.scholarshipReimbursedYears,"stipend-steady"),
 
+        new(Services,"coat-check","С пальто на пару","Откройте гардероб в вестибюле первого корпуса.",1,55000,s=>s.Get(CloakroomId)!=null?1:0,"room-1301"),
+        new(Services,"first-aid","У врача есть смена","Изучите навык «Медпункт» и наймите фельдшера.",1,70000,s=>s.ClinicOnDuty?1:0,"room-1301"),
+        new(Services,"diagnostics","Кабинет диагностики","Оснастите медпункт шкафом первой помощи и диагностической стойкой.",2,185000,s=>s.clinicEquipment,"first-aid"),
+        new(Services,"dessert-counter","Сегодня с десертом","Добавьте десерт в меню. Продайте восемь таких обедов на переменах.",8,165000,s=>s.dessertsServed,"food-menu"),
+        new(Services,"gatehouse","Ключи от кампуса","После постройки ограды оборудуйте пост охраны на въезде.",1,190000,
+            s=>s.HasSecurity(SecurityUpgrade.Checkpoint)?1:0,"safe-campus"),
+
         new(Grounds,"arrive","Доброе утро, кампус","Дождитесь первых студентов у входа в университет.",1,35000,s=>s.commuteArrivals),
         new(Grounds,"return","До завтра","Понаблюдайте, как вечером студенты отправляются домой.",1,45000,s=>s.commuteDepartures),
         new(Grounds,"transport-stops","Дорога к кампусу","Изучите навык «Остановки» и откройте их в разделе «Транспорт».",1,170000,s=>s.TransitStage,"arrive"),
@@ -78,6 +95,11 @@ internal sealed partial class AcademicState
         new(Grounds,"court-season","Спорт на воздухе","Улучшите спортплощадку до второго уровня.",2,390000,s=>s.courtLevel,"park"),
         new(Grounds,"evening-campus","После звонка","Доведите яхт-клуб, парк и спортплощадку до второго уровня.",3,610000,s=>s.LeisureNetwork,"lakeside-trail"),
 
+        new(Grounds,"faculty-parking","Место к первой паре","Когда сотрудникам станет тесно, расширьте парковку. Дождитесь открытия новых мест утром.",1,185000,
+            s=>s.ExtraParkingToday?1:0,"transport-stops"),
+
+        new(League,"two-receipts","Два источника дохода","За один день получите выручку из двух источников: пары, столовая, яхты или заезды.",2,85000,s=>s.bestDailyIncomeStreams,"first-bell"),
+        new(League,"four-receipts","Четыре строки в кассе","За один день получите оплату пары, обеда, рейса яхты и испытания на полигоне.",4,420000,s=>s.bestDailyIncomeStreams,"two-receipts"),
         new(League,"league-top75","Серьёзный соперник","Поднимитесь до 75-го места в России.",1,85000,s=>s.LeagueBest<=75?1:0),
         new(League,"league-top50","Первая половина","Войдите в топ-50. Сравните вклад учебных мест и довольства.",1,175000,s=>s.LeagueBest<=50?1:0,"league-top75"),
         new(League,"league-top25","Национальное признание","Войдите в топ-25. Полигон и мастерские добавляют баллы за исследования.",1,350000,s=>s.LeagueBest<=25?1:0,"league-top50"),
@@ -219,7 +241,9 @@ internal sealed class CampusTasks : MonoBehaviour
 {
     static CampusTasks instance;
     CampusFloors floors;
-    int closedFrame=-1,page,readFrame=-1,claimedCount,readyCount;
+    int closedFrame=-1,page,claimedCount,readyCount;
+    AcademicState lastReadState;
+    int lastReadRevision, lastReadDay;
     int firstReadyGoal;
     readonly AcademicState.GoalStatus[] goalStates=new AcademicState.GoalStatus[AcademicState.Goals.Length];
     bool open;
@@ -279,8 +303,11 @@ internal sealed class CampusTasks : MonoBehaviour
 
     void RefreshGoals(AcademicState state)
     {
-        if(readFrame==Time.frameCount)return;
-        readFrame=Time.frameCount;
+        int day=CampusClock.DayIndex;
+        if(lastReadState==state && lastReadRevision==state.ProgressRevision && lastReadDay==day)return;
+        lastReadState=state;
+        lastReadRevision=state.ProgressRevision;
+        lastReadDay=day;
         Array.Clear(awaiting,0,awaiting.Length);
         state.ReadGoals(goalStates);
         firstReadyGoal=-1;claimedCount=readyCount=0;
@@ -367,7 +394,7 @@ internal sealed class CampusTasks : MonoBehaviour
             if(goal.Id=="room-1301")CampusSession.MarkOrientationButton(claim,OrientationStep.Grant);
             if(CampusUI.Button(claim,"Взять "+payout,CampusPalette.Sun,CampusPalette.Navy,12)
                 && state.ClaimGoal(goal.Id)){
-                readFrame=-1;
+                lastReadState=null;
                 CampusSound.Play("upgrade");
             }
         }else{

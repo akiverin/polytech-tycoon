@@ -151,7 +151,9 @@ internal sealed partial class AcademicState
             "league-medal" when OldLeagueGrantReached(3) && LeagueBest>3=>680000,
             _=>task.Reward
         };
-        return reward*(task.Id=="room-1301" || task.Id=="first-bell"?100:CampusEconomy.Data.milestoneGrantPercent)/100;
+        int basePercent=task.Id=="room-1301" || task.Id=="first-bell"?100:CampusEconomy.Data.milestoneGrantPercent;
+        int levelBonus=Math.Clamp(Level-4,0,8)*5;
+        return (int)((long)reward*basePercent*(100+levelBonus)/10000);
     }
 
     internal int CountRooms(Predicate<RoomProgress> included)

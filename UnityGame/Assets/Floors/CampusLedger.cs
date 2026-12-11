@@ -108,6 +108,12 @@ internal sealed partial class AcademicState
     public void Receive(CashLine line,int rubles) => RecordIncome(line,rubles,0);
     internal void ReceiveTuition(int revenue,int deliveryCost) => RecordIncome(CashLine.Tuition,revenue,deliveryCost);
 
+    void RecordIncomeStreams(CampusDay day)
+    {
+        int sources=(day.tuition>0?1:0)+(day.meals>0?1:0)+(day.marina>0?1:0)+(day.engineering>0?1:0);
+        bestDailyIncomeStreams=Math.Max(bestDailyIncomeStreams,sources);
+    }
+
     void RecordIncome(CashLine line,int rubles,int teachingCost)
     {
         long accepted=Math.Min(rubles,long.MaxValue-money);
@@ -122,7 +128,10 @@ internal sealed partial class AcademicState
             case CashLine.Engineering:book.engineering+=accepted;break;
             default:throw new ArgumentOutOfRangeException(nameof(line));
         }
-        if(line is not (CashLine.Grant or CashLine.LevelGrant))earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
+        if(line is not (CashLine.Grant or CashLine.LevelGrant)){
+            earnedRevenue+=Math.Min(accepted,long.MaxValue-earnedRevenue);
+            RecordIncomeStreams(book);
+        }
         long expense=Math.Min(accepted,teachingCost);
         book.teachingCosts+=expense;
         long net=accepted-expense;

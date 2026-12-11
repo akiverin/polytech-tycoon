@@ -219,7 +219,7 @@ internal sealed partial class AcademicState
         ReceiveTuition(revenue,teachingCost);
         foreach(var lesson in activeLessons){
             var room=Get(lesson.room);
-            if(room?.instructor==lesson.teacher)RecordTeaching(room);
+            if(room?.instructor==lesson.teacher)RecordTeaching(room,Math.Clamp(lesson.attendance,0,room.Seats));
         }
         int bell=timetableStart+TimetableLessonMinutes;
         var nearCanteen=activeLessons.FindAll(lesson=>lesson.room.StartsWith("1-3-",StringComparison.Ordinal)

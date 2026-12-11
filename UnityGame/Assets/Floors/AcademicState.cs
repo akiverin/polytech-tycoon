@@ -88,7 +88,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     public string Role => lessons >= 10 ? "Ректор" : lessons >= 5 ? "Проректор" : "Заместитель ректора";
     public int Teachers => staff.Count;
-    public TeacherProgress Teacher(int index) => staff.Find(t=>t.faculty==index);
+    public TeacherProgress Teacher(int index)
+    {
+        foreach(var member in staff)if(member.faculty==index)return member;
+        return null;
+    }
     public bool CanAutoTeach(RoomProgress room) => room!=null && room.instructor>=0 &&
         Teacher(room.instructor)!=null && room.id==assigned && diningMask==0;
     public static int HireLevel(int index) => index<3 ? StaffLevel : 1+index/2;
@@ -228,7 +232,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if(active==null || Teacher(active.instructor)==null)assigned=order.Find(r=>r.instructor>=0)?.id;
         UpdateDepartments();
     }
-    public RoomProgress Get(string id) => rooms.Find(r => r.id == id);
+    public RoomProgress Get(string id)
+    {
+        foreach(var room in rooms)if(room.id==id)return room;
+        return null;
+    }
 
     public bool revenueImported;
     public int sailingJoy;
@@ -264,7 +272,8 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         if(counter!=null && counter.food>0){
             int dish=counter.NextDish;income=counter.DishPrice(dish);
             counter.food--;counter.served++;
-            if(dish==2)counter.sweets--;else if(dish==1)counter.mains--;
+            if(dish==2){counter.sweets--;dessertsServed++;}
+            else if(dish==1)counter.mains--;
             counter.receipts+=income;diningRevenue+=income;diningServed++;Receive(CashLine.Meals,income);
             DropLitter(1,3,1);
         }
@@ -433,7 +442,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
         int revenue = count * Tuition(room);
         int teachingCost = LessonOperatingCost(count,room.equipment);
         ReceiveTuition(revenue,teachingCost);
-        RecordTeaching(room);
+        RecordTeaching(room,count);
         if(manualEnd%1440<GroupEndMinute(0) && room.id.StartsWith("1-3-",StringComparison.Ordinal) && Get("1-3-service")!=null){
             diningMask=SplitFirstBreak(count,attended);pendingMeals=diningMask;diningSession=lessons;
             diningRevenue=0;diningServed=0;diningRoom="1-3-service";
@@ -454,8 +463,11 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
 
     static string KeyForSlot(int slot) => slot == AutosaveSlot ? SaveKey : SaveKey + ".slot." + slot;
 
+    internal int ProgressRevision { get; private set; }
+
     internal void Save(int slot = AutosaveSlot, string slotName = null)
     {
+        ProgressRevision++;
         if(!CampusSession.HasGame)return;
         RecordUniversityProgress();
         hasSavedClock=true;
@@ -561,6 +573,7 @@ internal enum RoomUpgrade { Seats, Interior, Equipment, Service, Menu }
                 foreach(var day in ledger)earnedRevenue+=day.tuition+day.meals+day.marina+day.engineering;
             revenueImported=true;
         }
+        if(ledger!=null)foreach(var day in ledger)RecordIncomeStreams(day);
         RestoreUniversityLevel();
         RestoreSkills();
         // A legacy save can point at a removed classroom with no one left to teach it.

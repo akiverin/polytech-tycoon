@@ -49,8 +49,12 @@ internal sealed partial class AcademicState
     static bool RoomLocation(string id,out int building,out int floor)
     {
         building=0;floor=0;
-        var parts=id?.Split('-');
-        return parts?.Length>=2 && int.TryParse(parts[0],out building) && int.TryParse(parts[1],out floor) &&
+        if(string.IsNullOrEmpty(id))return false;
+        int separator=id.IndexOf('-');
+        if(separator<1)return false;
+        var suffix=id.AsSpan(separator+1);
+        int end=suffix.IndexOf('-');
+        return int.TryParse(id.AsSpan(0,separator),out building) && int.TryParse(end<0?suffix:suffix.Slice(0,end),out floor) &&
             building>=1 && building<=FloorDepartments.Length && floor>=1 && floor<FloorDepartments[building-1].Length;
     }
     static bool BelongsTo(RoomProgress room,DepartmentProgress dept)=>room.kind=="class" &&
@@ -68,7 +72,12 @@ internal sealed partial class AcademicState
         departments.Sort((a,b)=>(a.building*10+a.floor).CompareTo(b.building*10+b.floor));
     }
 
-    DepartmentProgress FindDepartment(int building,int floor)=>departments.Find(d=>d.building==building && d.floor==floor);
+    DepartmentProgress FindDepartment(int building,int floor)
+    {
+        foreach(var department in departments)
+            if(department.building==building && department.floor==floor)return department;
+        return null;
+    }
 
     internal List<TeacherProgress> DepartmentStaff(DepartmentProgress department)
     {
@@ -78,11 +87,16 @@ internal sealed partial class AcademicState
         return teachers;
     }
 
-    internal int DepartmentRooms(DepartmentProgress department)=>rooms.FindAll(room=>BelongsTo(room,department)).Count;
+    internal int DepartmentRooms(DepartmentProgress department)
+    {
+        int count=0;
+        foreach(var room in rooms)if(BelongsTo(room,department))count++;
+        return count;
+    }
     internal static int DepartmentUpgradePrice(DepartmentProgress department)=>department.grade switch
         {0=>360000,1=>790000,_=>-1};
-    internal static int DepartmentBonus(DepartmentProgress department)=>(department?.grade??0)*4000*
-        CampusEconomy.Data.departmentBonusPercent/100;
+    internal static int DepartmentStepBonus=>4000*CampusEconomy.Data.departmentBonusPercent/100;
+    internal static int DepartmentBonus(DepartmentProgress department)=>(department?.grade??0)*DepartmentStepBonus;
     internal int DepartmentTuition(string id)=>!DepartmentMode || !RoomLocation(id,out int b,out int f)?0:
         DepartmentBonus(FindDepartment(b,f));
 
