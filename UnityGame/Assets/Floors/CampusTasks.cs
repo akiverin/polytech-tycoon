@@ -230,37 +230,31 @@ internal sealed class CampusTasks : MonoBehaviour
     readonly int[] awaiting=new int[Tabs.Length];
     static readonly CultureInfo Rubles=CultureInfo.GetCultureInfo("ru-RU");
 
-    static float Width=>Mathf.Clamp(Screen.width/CampusOptions.InterfaceScale-231,88,142);
+    static float Width=>Mathf.Clamp(CampusViewport.Size(CampusOptions.InterfaceScale).x-231,88,142);
     public static bool Blocked=>instance && (instance.open || instance.closedFrame==Time.frameCount);
-    static Rect TaskButton
-    {
-        get
-        {
-            float ratio=Mathf.Clamp(Mathf.Min(Screen.width,Screen.height)/CampusOptions.PixelRatio/500f,.9f,1.35f);
-            return new Rect(10,instance && instance.floors && instance.floors.IsInside?Mathf.Max(54,54*ratio):54,Width,33);
-        }
-    }
+    static Rect TaskButton => new Rect(10,54,Width,33);
 
     public static bool Over(Vector2 mouse)
     {
         float s=CampusOptions.InterfaceScale;
-        return TaskButton.Contains(new Vector2(mouse.x/s,(Screen.height-mouse.y)/s));
+        return CampusSession.ShowMapHud && TaskButton.Contains(CampusViewport.FromScreen(mouse,s));
     }
     void Awake(){instance=this;floors=GetComponent<CampusFloors>();}
     void OnDestroy(){if(instance==this)instance=null;}
     internal bool Showing => open;
     internal void Close(){open=false;closedFrame=Time.frameCount;}
     internal void ShowTeachingGoals(){open=true;branch=GoalBranch.Teaching;page=0;}
-    void Update(){if(!CampusSession.BlocksGame && open && Input.GetKeyDown(KeyCode.Escape))Close();}
+    void Update(){if(!CampusOptions.Blocked && open && Input.GetKeyDown(KeyCode.Escape))Close();}
 
     void OnGUI()
     {
-        if(!floors || CampusOptions.Blocked || (CampusProjects.Blocked && !CampusProjects.ShowHud) || CampusTransitPanel.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || floors.RankingVisible)return;
+        if(!floors || CampusOptions.Blocked || (!open && !CampusSession.ShowMapHud))return;
         var state=floors.GameState;
         RefreshGoals(state);
-        float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
+        float s=CampusOptions.InterfaceScale;
+        Vector2 viewport=CampusViewport.Size(s);float w=viewport.x,h=viewport.y;
         var previous=GUI.matrix;int depth=GUI.depth;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));GUI.depth=-69;
+        GUI.matrix=CampusViewport.Matrix(s);GUI.depth=-69;
         if(!open){
             var label=readyCount>0?"Задачи  ·  +"+readyCount:"Задачи  "+claimedCount+"/"+AcademicState.Goals.Length;
             Rect task=TaskButton;
@@ -301,7 +295,7 @@ internal sealed class CampusTasks : MonoBehaviour
         CampusUI.Fill(modal,CampusPalette.Paper,10);GUI.BeginGroup(modal);
         CampusPalette.Header(pw,"Задачи ректората","Получено наград    "+paid+" / "+AcademicState.Goals.Length,
             CampusIcon.Tasks,Accents[(int)branch]);
-        if(CampusUI.Button(new Rect(pw-40,14,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
+        if(CampusPalette.CloseButton(new Rect(0,0,pw,64)))Close();
         float tabWidth=(pw-24)/Tabs.Length;
         for(int i=0;i<Tabs.Length;i++){
             int pending=awaiting[i];

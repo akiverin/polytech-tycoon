@@ -61,7 +61,7 @@ public sealed class CampusOptions : MonoBehaviour
     public static float Music => music;
     public static float Effects => effects;
     public static float PixelRatio => pixelRatio;
-    public static float InterfaceScale => pixelRatio*Mathf.Min(magnify,Mathf.Max(.76f,Screen.width/pixelRatio/335f));
+    public static float InterfaceScale => CampusViewport.Fit(pixelRatio*Mathf.Clamp(magnify,.85f,1.18f),335,340);
     const string Key="polytech.options.";
 
     void Awake()
@@ -187,7 +187,7 @@ public sealed class CampusOptions : MonoBehaviour
         CampusPalette.Tile(bounds,CampusUI.Ink);
         GUI.BeginGroup(bounds);
         CampusUI.Label(new Rect(margin,10,width-78,34),"Игровая консоль",23,CampusUI.Cream,true);
-        bool close=CampusUI.Button(new Rect(width-53,12,38,28),"×",CampusUI.Soft,CampusUI.Ink,20);
+        bool close=CampusPalette.CloseButton(new Rect(0,0,width,46));
         float content=width-margin*2;
         string budget=floors.GameState.unlimitedBudget?"Бюджет без лимита":"Обычный бюджет";
         CampusUI.Label(new Rect(margin,48,content,21),budget,14,CampusUI.Gold,true);
@@ -257,8 +257,9 @@ public sealed class CampusOptions : MonoBehaviour
         if(!floors)TryGetComponent(out floors);
         if(!SettingsOpen)return;
         var old=GUI.matrix;int depth=GUI.depth;
-        float scale=InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
-        GUI.depth=-100;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        float scale=radioOpened?CampusViewport.Fit(InterfaceScale,335,400):InterfaceScale;
+        Vector2 viewport=CampusViewport.Size(scale);float w=viewport.x,h=viewport.y;
+        GUI.depth=-100;GUI.matrix=CampusViewport.Matrix(scale);
         if(consoleOpened){
             DrawConsole(w,h);
         }else if(radioOpened){
@@ -270,7 +271,7 @@ public sealed class CampusOptions : MonoBehaviour
             CampusPalette.Tile(modal,CampusPalette.Paper);GUI.BeginGroup(modal);
             CampusPalette.Icon(new Rect(14,9,32,32),CampusIcon.Settings);
             CampusUI.Label(new Rect(51,9,pw-117,35),"Настройки",24,CampusUI.Ink,true);
-            if(CampusUI.Button(new Rect(pw-54,10,40,30),"×",CampusUI.Soft,CampusUI.Ink,20))Close();
+            if(CampusPalette.CloseButton(new Rect(0,0,pw,46)))Close();
             float tabWidth=(pw-24)/tabs.Length;
             for(int i=0;i<tabs.Length;i++){
                 if(CampusPalette.Nav(new Rect(12+i*tabWidth,48,tabWidth,44),tabIcons[i],tabs[i],CampusPalette.Mint,tab==i)){

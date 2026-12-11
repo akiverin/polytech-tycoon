@@ -339,7 +339,7 @@ internal sealed class CampusProjects : MonoBehaviour
     {
         if(state==null || !CampusSession.Running)return;
         if(open && lastViewport!=Viewport)Select(selection);
-        if(open && !CampusSession.BlocksGame && Input.GetKeyDown(KeyCode.Escape))Close();
+        if(open && !CampusOptions.Blocked && Input.GetKeyDown(KeyCode.Escape))Close();
         if(state.engineeringLevel!=circuitTier || state.parkLevel!=parkTier)Sync();
         recreation.Update(state,world.Cam);
         for(int i=0;i<walkers.Length;i++)
@@ -387,7 +387,7 @@ internal sealed class CampusProjects : MonoBehaviour
     }
 
     Vector2 lastViewport,inspectorScroll;
-    static Vector2 Viewport=>new Vector2(Screen.width,Screen.height)/CampusOptions.InterfaceScale;
+    static Vector2 Viewport=>CampusViewport.Size(CampusOptions.InterfaceScale);
     // Keep the shared controls only when they fit above the project inspector.
     internal static bool ShowHud=>instance && instance.open && Viewport.y>=371;
     internal static void LeaveForTasks(){if(instance && instance.open)instance.Close();}
@@ -410,7 +410,8 @@ internal sealed class CampusProjects : MonoBehaviour
         const float elevation=47;
         // Look back toward the university so the rear wing cannot hide the field.
         float angle=venue==CampusVenue.Court?159:21;
-        float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
+        float scale=CampusOptions.InterfaceScale;
+        Vector2 viewport=CampusViewport.Size(scale);float w=viewport.x,h=viewport.y;
         Rect sheet=Sheet(w,h);
         var rotation=Quaternion.Euler(elevation,angle,0);
         if(sheet.x>w*.45f)target+=rotation*Vector3.right*(sheet.width/w*size*world.Cam.aspect);
@@ -433,9 +434,10 @@ internal sealed class CampusProjects : MonoBehaviour
     void OnGUI()
     {
         if(!open || CampusOptions.Blocked)return;
-        float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
+        float scale=CampusOptions.InterfaceScale;
+        Vector2 viewport=CampusViewport.Size(scale);float w=viewport.x,h=viewport.y;
         var prev=GUI.matrix;int depth=GUI.depth;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
+        GUI.matrix=CampusViewport.Matrix(scale);GUI.depth=-60;
         if(ShowHud)world.DrawCampusHeader(w,true);
         var r=Sheet(w,h);
         float width=r.width;
@@ -443,19 +445,19 @@ internal sealed class CampusProjects : MonoBehaviour
         bool scroll=r.height<height;
         if(scroll)width-=16;
         CampusPalette.Tile(r,CampusPalette.Paper);GUI.BeginGroup(r);
-        if(scroll)inspectorScroll=GUI.BeginScrollView(new Rect(0,0,r.width,r.height),inspectorScroll,new Rect(0,0,width,height));
+
         CampusPalette.Tile(new Rect(0,0,width,43),CampusPalette.Navy);
         CampusPalette.Icon(new Rect(7,4,33,33),CampusIcon.Projects);
         CampusUI.Label(new Rect(43,3,width-189,34),width>=334?"Проекты кампуса":"Проекты",18,CampusPalette.Paper,true);
-        var transit=new Rect(width-141,6,98,30);
+        var transit=new Rect(width-150,4,103,34);
         if(CampusUI.Button(transit,"Транспорт",CampusPalette.Mint,CampusPalette.Navy,12)){
             Close();CampusTransitPanel.Open();
-            if(scroll)GUI.EndScrollView();
             GUI.EndGroup();GUI.matrix=prev;GUI.depth=depth;
             return;
         }
-        if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
+        if(CampusPalette.CloseButton(new Rect(0,0,width,42)))Close();
 
+        if(scroll)inspectorScroll=GUI.BeginScrollView(new Rect(0,42,r.width,r.height-42),inspectorScroll,new Rect(0,42,width,height-42));
         float step=(width-12)/Tabs.Length;
         for(int i=0;i<Tabs.Length;i++){
             var rect=new Rect(6+step*i,42,step-1,42);

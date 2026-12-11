@@ -155,7 +155,7 @@ public sealed partial class CampusFloors
         Label(new Rect(16,6,w*.6f,19),"УНИВЕРСИТЕТ  /  РАЗВИТИЕ",10,true,false,CampusPalette.Mint);
         Label(new Rect(15,sideward?21:23,w-70,sideward?26:32),"Дерево навыков",sideward?21:26,true,false,Cream);
         Label(new Rect(16,sideward?46:55,w-58,22),"Очки навыков: "+State.SkillPoints+"    ·    Ур. "+State.Level,sideward?12:14,true,false,CampusPalette.Sun);
-        if(Button(new Rect(w-40,9,30,30),"×")){Desk(DeskTab.Closed);GUI.EndGroup();return;}
+        if(CampusPalette.CloseButton(new Rect(0,0,w,header))){Desk(DeskTab.Closed);GUI.EndGroup();return;}
 
         float inner=w-20;
         var view=new Rect(10,header+7,inner,h-header-details-22);

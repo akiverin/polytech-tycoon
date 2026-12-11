@@ -138,7 +138,7 @@ public sealed class CampusWorld : MonoBehaviour
     }
     bool Hud(Vector2 p){
         float s=CampusOptions.InterfaceScale;
-        return CampusClock.Over(p) || CampusTasks.Over(p) || CampusStudentCards.OverReport(p) || p.y<63*s || p.y>Screen.height-63*s || (floors.IsInside && floors.AboveControls(p));
+        return CampusClock.Over(p) || CampusTasks.Over(p) || CampusStudentCards.OverReport(p) || p.y<CampusViewport.Safe.yMin+63*s || p.y>CampusViewport.Safe.yMax-63*s || (floors.IsInside && floors.AboveControls(p));
     }
     void Begin(Vector2 p){press=previous=p;dragging=false;allowPick=!Hud(p);}
     void Drag(Vector2 p){
@@ -193,10 +193,10 @@ public sealed class CampusWorld : MonoBehaviour
     }
     void Pin(Vector3 position,string caption,int id,float width,float scale)
     {
-        var p=Cam.WorldToScreenPoint(position)/scale;
-        float y=Screen.height/scale-p.y;
-        if(p.z<=0 || y<68 || y>Screen.height/scale-65)return;
-        var r=new Rect(p.x-width/2,y-22,width,26);
+        var screen=Cam.WorldToScreenPoint(position);
+        var point=CampusViewport.FromScreen(screen,scale);
+        if(screen.z<=0 || point.y<68 || point.y>CampusViewport.Size(scale).y-65)return;
+        var r=new Rect(point.x-width/2,point.y-22,width,26);
         if(CampusUI.Button(r,caption,id==1?CampusUI.Green:CampusUI.Ink,CampusUI.Cream,13)){
             CampusSound.Play("tap");floors.Enter(id);
         }
@@ -204,8 +204,9 @@ public sealed class CampusWorld : MonoBehaviour
     void OnGUI()
     {
         if(!floors || floors.IsInside || floors.RankingVisible || CampusOptions.Blocked || CampusTasks.Blocked || CampusServices.Blocked || CampusStudentCards.Opened || CampusMarina.Opened || CampusProjects.Blocked || CampusTransitPanel.Blocked)return;
-        float s=CampusOptions.InterfaceScale,w=Screen.width/s,h=Screen.height/s;
-        var previousMatrix=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
+        float s=CampusOptions.InterfaceScale;
+        Vector2 viewport=CampusViewport.Size(s);float w=viewport.x,h=viewport.y;
+        var previousMatrix=GUI.matrix;GUI.matrix=CampusViewport.Matrix(s);
         DrawCampusHeader(w,false);
         if(CampusOptions.ShowLabels && Cam.orthographicSize>7.5f){
             Pin(new Vector3(CampusSite.ModelEast+1,30.05f,20),"I  ·  Корпус",1,88,s);

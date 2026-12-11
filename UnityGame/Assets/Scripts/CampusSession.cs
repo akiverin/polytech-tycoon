@@ -40,7 +40,11 @@ internal sealed partial class CampusSession : MonoBehaviour
     internal static bool AudioSuspended => instance && (!instance.foreground || instance.pausedByFocus);
     internal static bool Running => InForeground && HasGame && instance.mode == ScreenMode.Playing && !instance.ReadingOrientation;
     internal static bool BlocksGame => instance && (!Running || instance.changedFrame == Time.frameCount);
-    internal static bool WideMenu => Screen.width / CampusOptions.PixelRatio >= 660 && Screen.width > Screen.height * 1.15f;
+    internal static bool ShowMapHud => Running && !CampusOptions.Blocked && !instance.floors.HasEscapeTarget &&
+        !CampusTasks.Blocked && !CampusServices.Blocked && !CampusStudentCards.Opened && !CampusTransitPanel.Blocked &&
+        (!CampusProjects.Blocked || CampusProjects.ShowHud);
+    internal static bool WideMenu => CampusViewport.Safe.width / CampusOptions.PixelRatio >= 660 &&
+        CampusViewport.Safe.width > CampusViewport.Safe.height * 1.15f;
 
     internal AcademicState Prepare()
     {
@@ -86,7 +90,7 @@ internal sealed partial class CampusSession : MonoBehaviour
         {
             if (modal != Modal.None) Back();
             else if (!AtTitle && (mode == ScreenMode.Paused || ReadingOrientation || !(floors.HasEscapeTarget || CampusTasks.Blocked || CampusServices.Blocked ||
-                CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened))) SetPause(mode == ScreenMode.Playing);
+                CampusProjects.Blocked || CampusTransitPanel.Blocked || CampusStudentCards.Opened || CampusStudentCards.ShowingReport))) SetPause(mode == ScreenMode.Playing);
             return;
         }
         if (modal == Modal.NewStyle)

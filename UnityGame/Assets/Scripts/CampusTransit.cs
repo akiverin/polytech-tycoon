@@ -111,22 +111,23 @@ internal sealed class CampusTransitPanel : MonoBehaviour
 
     void Close(){open=false;closed=Time.frameCount;}
     void OnDestroy(){if(instance==this)instance=null;}
-    void Update(){if(!CampusSession.BlocksGame && open && Input.GetKeyDown(KeyCode.Escape))Close();}
+    void Update(){if(!CampusOptions.Blocked && open && Input.GetKeyDown(KeyCode.Escape))Close();}
 
     void OnGUI()
     {
         if(!open || CampusOptions.Blocked)return;
-        float scale=CampusOptions.InterfaceScale,w=Screen.width/scale,h=Screen.height/scale;
+        float scale=CampusOptions.InterfaceScale;
+        Vector2 viewport=CampusViewport.Size(scale);float w=viewport.x,h=viewport.y;
         const float contentHeight=326;
         float width=Mathf.Min(414,w-14),height=Mathf.Min(contentHeight,h-12);
         var panel=new Rect((w-width)*.5f,h-height-8,width,height);
         var before=GUI.matrix;int depth=GUI.depth;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-60;
+        GUI.matrix=CampusViewport.Matrix(scale);GUI.depth=-60;
         CampusPalette.Tile(panel,CampusPalette.Paper);GUI.BeginGroup(panel);
         CampusPalette.Tile(new Rect(0,0,width,42),CampusPalette.Navy);
         CampusPalette.Icon(new Rect(5,5,30,30),CampusIcon.Transit);
         CampusUI.Label(new Rect(38,3,width-78,34),"Транспорт кампуса",18,CampusPalette.Paper,true);
-        if(CampusUI.Button(new Rect(width-37,6,30,30),"×",CampusPalette.Teal,CampusPalette.Paper,18))Close();
+        if(CampusPalette.CloseButton(new Rect(0,0,width,42)))Close();
         bool scroll=height<contentHeight;
         if(scroll){
             var view=new Rect(0,42,width,height-42);

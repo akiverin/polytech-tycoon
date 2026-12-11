@@ -198,11 +198,10 @@ public sealed class CampusClock : MonoBehaviour
     void OnGUI()
     {
         if(!floors)floors=GetComponent<CampusFloors>();
-        if(!floors || CampusOptions.Blocked || CampusStudentCards.Opened)return;
-        float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=Matrix4x4.Scale(new Vector3(s,s,1));
-        float width=Screen.width/s;
-        if(!floors.RankingVisible && !CampusServices.Blocked && !CampusTasks.Blocked && (!CampusProjects.Blocked || CampusProjects.ShowHud) && !CampusTransitPanel.Blocked)
-            Draw(width,MaximumSpeed(floors.UniversityLevel));
+        if(!floors || !CampusSession.ShowMapHud)return;
+        float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=CampusViewport.Matrix(s);
+        float width=CampusViewport.Size(s).x;
+        Draw(width,MaximumSpeed(floors.UniversityLevel));
         if(dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
             float bw=Mathf.Min(width-24,302);var r=new Rect((width-bw)/2,101,bw,52);
@@ -236,9 +235,10 @@ public sealed class CampusClock : MonoBehaviour
     static Rect ConsoleRect(float width)=>new Rect(width-108,92,100,28);
     public static bool Over(Vector2 screen)
     {
+        if(!CampusSession.ShowMapHud)return false;
         float s=CampusOptions.InterfaceScale;
-        float width=Screen.width/s;
-        var point=new Vector2(screen.x/s,(Screen.height-screen.y)/s);
+        float width=CampusViewport.Size(s).x;
+        var point=CampusViewport.FromScreen(screen,s);
         return ClockRect(width).Contains(point) || CampusOptions.ConsoleEnabled && ConsoleRect(width).Contains(point);
     }
 

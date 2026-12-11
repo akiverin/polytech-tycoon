@@ -60,8 +60,7 @@ public sealed partial class CampusStudentCards
 
     static Rect StudentSafeRect(float scale)
     {
-        var area=Screen.safeArea;
-        return new Rect(area.x/scale,(Screen.height-area.yMax)/scale,area.width/scale,area.height/scale);
+        return new Rect(Vector2.zero,CampusViewport.Size(scale));
     }
 
     static Rect Docked(Rect safe,float width,float height,float bottom)
@@ -111,9 +110,10 @@ public sealed partial class CampusStudentCards
         CampusPalette.Icon(new Rect(20,action+5,23,23),report.Action==StudentFollowUp.Scholarships?CampusIcon.Scholarship:CampusIcon.Map);
     }
 
+    internal static bool ShowingReport => instance && instance.ReportVisible;
+
     bool ReportVisible=>mapReport.HasValue && floors && !Opened && floors.IsShowing(mapReport.Value) &&
-        !floors.ManagementVisible && !CampusOptions.Blocked && !CampusServices.Blocked && !CampusTasks.Blocked &&
-        !CampusTransitPanel.Blocked && !CampusProjects.Blocked;
+        CampusSession.ShowMapHud && !CampusProjects.Blocked;
 
     Rect ReportPanel(float scale)
     {
@@ -125,7 +125,7 @@ public sealed partial class CampusStudentCards
     {
         if(!instance || !instance.ReportVisible)return false;
         float s=CampusOptions.InterfaceScale;
-        return instance.ReportPanel(s).Contains(new Vector2(point.x/s,(Screen.height-point.y)/s));
+        return instance.ReportPanel(s).Contains(CampusViewport.FromScreen(point,s));
     }
 
     void DrawReportMap()
@@ -134,12 +134,12 @@ public sealed partial class CampusStudentCards
         var report=mapReport.Value;
         float scale=CampusOptions.InterfaceScale;
         var matrix=GUI.matrix;var depth=GUI.depth;
-        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));GUI.depth=-25;
+        GUI.matrix=CampusViewport.Matrix(scale);GUI.depth=-25;
         var panel=ReportPanel(scale);
         var world=GetComponent<CampusWorld>();
         var screen=world.Cam.WorldToScreenPoint(report.Point);
         var safe=StudentSafeRect(scale);
-        var point=new Vector2(screen.x/scale,(Screen.height-screen.y)/scale);
+        var point=CampusViewport.FromScreen(screen,scale);
         if(screen.z>0 && safe.Contains(point) && !panel.Contains(point)){
             var pin=new Rect(point.x-15,point.y-40,30,30);
             CampusUI.Fill(new Rect(point.x-5,point.y-13,10,7),CampusUI.Ink,0);

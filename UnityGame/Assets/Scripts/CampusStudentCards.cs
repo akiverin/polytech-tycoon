@@ -63,7 +63,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
     Vector2 pressPoint;
     void Update()
     {
-        if(!CampusSession.BlocksGame && Input.GetKeyDown(KeyCode.Escape)){if(selected)Close();else mapReport=null;return;}
+        if(!CampusOptions.Blocked && Input.GetKeyDown(KeyCode.Escape)){if(selected)Close();else mapReport=null;return;}
         if(!selected || Input.touchCount>1 || CampusOptions.Blocked){outsidePress=false;return;}
         var p=(Vector2)Input.mousePosition;
         if(Input.GetMouseButtonDown(0)){
@@ -76,7 +76,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         }
     }
 
-    bool ContainsScreenPoint(Vector2 p)=>cardBounds.Contains(new Vector2(p.x,Screen.height-p.y)/CampusOptions.InterfaceScale);
+    bool ContainsScreenPoint(Vector2 p)=>cardBounds.Contains(CampusViewport.FromScreen(p,CampusOptions.InterfaceScale));
     void LateUpdate(){
         if(!Observed)return;
         if(!floors)floors=GetComponent<CampusFloors>();
@@ -162,7 +162,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         float height=Mathf.Min(wanted,safe.height-14);
         var rect=Docked(safe,width,height,9);cardBounds=rect;
         var matrix=GUI.matrix;var depth=GUI.depth;
-        GUI.depth=-75;GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        GUI.depth=-75;GUI.matrix=CampusViewport.Matrix(scale);
         CampusPalette.Tile(rect,CampusUI.Cream);GUI.BeginGroup(rect);
         float header=compact?53:64;
         float left=compact?59:67,portrait=compact?42:47;
@@ -174,7 +174,7 @@ public sealed partial class CampusStudentCards : MonoBehaviour
         CampusUI.Label(new Rect(left,compact?17:21,width-left-44,compact?20:25),name,compact || width<270?16:21,CampusUI.Cream,true);
         string place=building==0?"На улице":"Корпус "+building+" · этаж "+floor;
         CampusUI.Label(new Rect(left,header-17,width-left-44,16),place+"  ·  "+moodNames[(int)mood],width<270?10:12,CampusUI.Cream);
-        if(CampusUI.Button(new Rect(width-44,11,34,32),"×",CampusPalette.Teal,CampusPalette.Paper,19))Close();
+        if(CampusPalette.CloseButton(new Rect(0,0,width,header)))Close();
         bool showActivity=!compact;
         float next=showActivity?103:header+7;
         if(showActivity){

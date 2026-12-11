@@ -142,7 +142,8 @@ public sealed partial class CampusFloors
         }
         foreach(var cohort in teachingGroups){
             if(!cohort.OnPlan(plan) || !cohort.MapPin(world.Cam,out var point,out string phrase))continue;
-            float x=point.x/scale,y=(Screen.height-point.y)/scale;
+            var guiPoint=CampusViewport.FromScreen(point,scale);
+            float x=guiPoint.x,y=guiPoint.y;
             float width=phrase.EndsWith("Коворкинг")?133:111;
             var chip=new Rect(x-width*.5f,y-19,width,16);
             if(occupied.Exists(other=>other.Overlaps(chip)))chip.y-=18;

@@ -23,7 +23,7 @@ public sealed partial class CampusFloors
         else CampusPalette.Icon(badge,isPost?CampusIcon.Guard:CampusIcon.Coat);
         Label(new Rect(panel.x+47,panel.y+2,panel.width-89,15),"ВЕСТИБЮЛЬ",10,true,false,accent);
         Label(new Rect(panel.x+47,panel.y+15,panel.width-88,21),room.name,17,true,false,CampusPalette.Paper);
-        if(Button(new Rect(panel.xMax-36,panel.y+6,27,28),"×")){CloseRoomCard();return;}
+        if(CampusPalette.CloseButton(new Rect(panel.x,panel.y,panel.width,41))){CloseRoomCard();return;}
         float x=panel.x+11,y=panel.y+47,w=panel.width-22;
         if(clinic){
             string summary=State.ClinicOnDuty?"На смене фельдшер  ·  +"+State.ClinicComfort+" к довольству":(State.ClinicRequirement ?? "Смена свободна  ·  можно нанять фельдшера");
