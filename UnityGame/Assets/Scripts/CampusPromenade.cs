@@ -13,7 +13,7 @@ internal static class CampusPromenade
     internal static void BuildLamps(Transform parent,Shader shader)
     {
         var frames=new CampusPropMesh();
-        var lenses=new CampusPropMesh();
+        var lenses=new CampusPropMesh(CampusFinish.Plain);
         var light=new CampusRoadLightMesh();
         const float roadsideZ=-13.5f;
         var roadside=new Vector3(CampusStreet.SidewalkEdgeX(roadsideZ)+.42f,CampusSite.LawnY,roadsideZ);

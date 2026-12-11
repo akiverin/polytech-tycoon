@@ -26,7 +26,7 @@ internal sealed class CampusStopModels
     {
         var metal=new CampusPropMesh();
         var graphics=new AtlasFaces();
-        var lenses=new CampusPropMesh();
+        var lenses=new CampusPropMesh(CampusFinish.Plain);
         BuildIsland(metal,tram);
         if(tram)BuildConnection(metal);
         BuildMarker(metal,graphics,lenses,tram);

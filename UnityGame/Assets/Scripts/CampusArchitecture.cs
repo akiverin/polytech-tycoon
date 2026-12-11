@@ -66,7 +66,7 @@ internal static class CampusArchitecture
     static void BuildEntrance(Transform parent,Material opaque,Material glazing)
     {
         var entry=new CampusPropMesh();
-        var panes=new CampusPropMesh();
+        var panes=new CampusPropMesh(CampusFinish.Plain);
         // The doors meet the existing arrival path at the top of the four steps.
         const float center=-.56f;
         const float face=.82f;
@@ -290,7 +290,7 @@ internal static class CampusArchitecture
             new Vector3(9.85f,0,22.10f),new Vector3(-11.15f,0,22.10f)
         };
         var ribs=new CampusPropMesh();
-        var windows=new CampusPropMesh();
+        var windows=new CampusPropMesh(CampusFinish.Plain);
         var points=new List<Vector3>();
         var uv=new List<Vector2>();
         var colors=new List<Color32>();

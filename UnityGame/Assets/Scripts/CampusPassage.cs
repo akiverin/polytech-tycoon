@@ -17,7 +17,7 @@ internal static class CampusPassage
         slope.m12=-(.16f+CampusArchitecture.MainElevation)/Length;
 
         var frame=new CampusPropMesh();
-        var glass=new CampusPropMesh();
+        var glass=new CampusPropMesh(CampusFinish.Plain);
         frame.Place(slope);
         glass.Place(slope);
         const string metal="3A524D", trim="A09678", roof="A69173";

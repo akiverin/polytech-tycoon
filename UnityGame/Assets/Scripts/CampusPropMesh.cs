@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 
 // Each channel is one seamless, point-sampled tile. Keep all finishes in one draw.
-internal enum CampusFinish { Enamel=1, Timber, Mineral, Cloth }
+internal enum CampusFinish { Plain, Enamel, Timber, Mineral, Cloth }
 
 internal sealed class CampusPropMesh
 {
@@ -14,12 +14,16 @@ internal sealed class CampusPropMesh
     readonly List<Vector3> pos=new();
     readonly List<int> tris=new();
     readonly List<Color32> colors=new();
-    readonly List<Vector3> printUv=new();
+    readonly List<Vector3> printUv;
     static readonly Dictionary<string,Color> palette=new();
     readonly CampusFinish stock;
     Matrix4x4 placement=Matrix4x4.identity;
 
-    internal CampusPropMesh(CampusFinish stock=CampusFinish.Enamel)=>this.stock=stock;
+    internal CampusPropMesh(CampusFinish stock=CampusFinish.Enamel)
+    {
+        this.stock=stock;
+        if(stock!=CampusFinish.Plain)printUv=new List<Vector3>();
+    }
     internal void Place(Vector3 origin,Quaternion rotation)=>placement=Matrix4x4.TRS(origin,rotation,Vector3.one);
     internal void Place(Matrix4x4 transform)=>placement=transform;
 
@@ -31,8 +35,9 @@ internal sealed class CampusPropMesh
         return color;
     }
 
-    static int FaceAxis(Vector3 a,Vector3 b,Vector3 d)
+    int FaceAxis(Vector3 a,Vector3 b,Vector3 d)
     {
+        if(printUv==null)return 0;
         Vector3 n=Vector3.Cross(b-a,d-a);
         float x=Mathf.Abs(n.x),y=Mathf.Abs(n.y),z=Mathf.Abs(n.z);
         return y>=x && y>=z ? 1 : x>z ? 0 : 2;
@@ -43,7 +48,7 @@ internal sealed class CampusPropMesh
         pos.Add(placement.MultiplyPoint3x4(p));
         colors.Add(ink);
         // Keep the weave attached to the part as the vehicle or barrier turns.
-        printUv.Add(new Vector3(axis==0?p.z:p.x,axis==1?p.z:p.y,(float)finish));
+        printUv?.Add(new Vector3(axis==0?p.z:p.x,axis==1?p.z:p.y,(float)finish));
     }
 
     public void Face(Color color,params Vector3[] points)
@@ -91,7 +96,7 @@ internal sealed class CampusPropMesh
         var mesh=new Mesh{name=name};
         if(pos.Count>65535)mesh.indexFormat=IndexFormat.UInt32;
         mesh.SetVertices(pos);mesh.SetTriangles(tris,0);mesh.SetColors(colors);
-        if(material.HasProperty(PrintProperty) && material.GetFloat("_CampusFacade")==0 &&
+        if(printUv!=null && material.HasProperty(PrintProperty) && material.GetFloat("_CampusFacade")==0 &&
            material.GetFloat("_Write")>0 && !material.mainTexture){
             mesh.SetUVs(0,printUv);
             material.SetTexture(PrintProperty,SurfacePrint);

@@ -154,8 +154,9 @@ internal static class CampusStreet
         var lights=new Signals();
         var emissive=new Material(Resources.Load<Shader>("Shaders/CampusSignals"));
         var housings=new CampusPropMesh();
-        var roadLenses=new[]{new CampusPropMesh(),new CampusPropMesh(),new CampusPropMesh()};
-        var pedestrianIcons=new[]{new CampusPropMesh(),new CampusPropMesh()};
+        var roadLenses=new CampusPropMesh[3];
+        for(int i=0;i<roadLenses.Length;i++)roadLenses[i]=new CampusPropMesh(CampusFinish.Plain);
+        var pedestrianIcons=new[]{new CampusPropMesh(CampusFinish.Plain),new CampusPropMesh(CampusFinish.Plain)};
         string[] tint={"FF5948","FFC24D","76FF99"};
         foreach(int side in new[]{-1,1}){
             float along=CampusTraffic.Crosswalk/Axis.z;
