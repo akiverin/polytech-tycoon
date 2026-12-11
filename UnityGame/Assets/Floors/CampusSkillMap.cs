@@ -125,7 +125,8 @@ public sealed partial class CampusFloors
             var station=Station(node.Id);
             float side=card.height-19;
             CampusPalette.Icon(new Rect(card.center.x-side/2,card.y+2,side,side),station.icon);
-            Label(new Rect(card.x+1,card.yMax-18,card.width-2,16),station.label,card.width<75?10:12,true,true,
+            string caption=node.Id==CampusSkill.Security && card.width<91?"КПП":station.label;
+            Label(new Rect(card.x+1,card.yMax-18,card.width-2,16),caption,card.width<75?10:12,true,true,
                 available?Cream:new Color32(186,201,205,255));
             if(known)Label(new Rect(card.xMax-15,card.y+1,13,14),"✓",11,true,true,accent);
             if(GUI.Button(card,GUIContent.none,GUIStyle.none)){selectedSkill=node.Id;CampusSound.Play("tap");}
@@ -138,7 +139,7 @@ public sealed partial class CampusFloors
         CampusPalette.ModalBackground(Width,Height);
         float w=Mathf.Min(948,Width-12);
         bool sideward=w<650;
-        float header=sideward?72:87, details=sideward?135:107;
+        float header=sideward?72:87, details=sideward?152:107;
         float graph=sideward?skillLeaves*47+12:skillTiers*65+8;
         float h=Mathf.Min(header+graph+details+29,Height-14);
         GUI.BeginGroup(new Rect((Width-w)/2,(Height-h)/2,w,h+3));
@@ -179,12 +180,12 @@ public sealed partial class CampusFloors
             float copyWidth=compact?box.width-24:box.width-actionWidth-37;
             CampusPalette.Icon(new Rect(box.x+11,box.y+9,27,27),Station(node.Id).icon);
             Label(new Rect(box.x+43,box.y+5,copyWidth-32,32),node.Title,compact?17:19,true);
-            Label(new Rect(box.x+12,box.y+38,copyWidth,compact?32:40),node.Description,compact?13:14,false,false,Navy,true);
+            Label(new Rect(box.x+12,box.y+38,copyWidth,40),node.Description,compact?13:14,false,false,Navy,true);
             bool known=State.HasSkill(node.Id);
             string reason=State.SkillRequirement(node.Id);
             string detail=node.Id==CampusSkill.Rectorate?"Первое очко можно вложить в любую из трёх служб.":known?"Навык изучен. Оснащение оплачивается из бюджета.":
                 reason??"После изучения объект можно оплатить из бюджета.";
-            Label(new Rect(box.x+12,box.y+(compact?69:75),copyWidth,compact?24:28),detail,12,true,false,Slate,true);
+            Label(new Rect(box.x+12,box.y+(compact?78:75),copyWidth,compact?30:28),detail,12,true,false,Slate,true);
             var action=new Rect(compact?box.x+11:box.xMax-actionWidth-12,compact?box.yMax-38:box.center.y-20,actionWidth,33);
             if(Button(action,known?"Изучено":"Изучить · 1 очко",true,!known && reason==null))
             {

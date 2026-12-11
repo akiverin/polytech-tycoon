@@ -202,7 +202,7 @@ public sealed class CampusClock : MonoBehaviour
         float s=CampusOptions.InterfaceScale;var m=GUI.matrix;GUI.matrix=CampusViewport.Matrix(s);
         float width=CampusViewport.Size(s).x;
         Draw(width,MaximumSpeed(floors.UniversityLevel));
-        if(dawnUntil>Time.unscaledTime){
+        if(!CampusProjects.Blocked && dawnUntil>Time.unscaledTime){
             int depth=GUI.depth;GUI.depth=-85;
             float bw=Mathf.Min(width-24,302);var r=new Rect((width-bw)/2,101,bw,52);
             CampusUI.Fill(r,CampusUI.Ink,10);CampusUI.Fill(new Rect(r.x+1,r.y+11,4,30),CampusUI.Gold,2);
@@ -210,7 +210,7 @@ public sealed class CampusClock : MonoBehaviour
             CampusUI.Label(new Rect(r.x+13,r.y+28,bw-22,17),"08:00   Кампус открыт после ночи",12,CampusUI.Gold);
             GUI.depth=depth;
         }
-        DrawLevelReward(width);
+        if(!CampusProjects.Blocked)DrawLevelReward(width);
         GUI.matrix=m;
     }
 

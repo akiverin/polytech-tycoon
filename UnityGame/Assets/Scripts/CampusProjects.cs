@@ -389,7 +389,16 @@ internal sealed class CampusProjects : MonoBehaviour
     Vector2 lastViewport,inspectorScroll;
     static Vector2 Viewport=>CampusViewport.Size(CampusOptions.InterfaceScale);
     // Keep the shared controls only when they fit above the project inspector.
-    internal static bool ShowHud=>instance && instance.open && Viewport.y>=371;
+    internal static bool ShowHud
+    {
+        get
+        {
+            if(!instance || !instance.open)return false;
+            var size=Viewport;
+            Rect sheet=Sheet(size.x,size.y);
+            return sheet.y>=(CampusOptions.ConsoleEnabled?125:92);
+        }
+    }
     internal static void LeaveForTasks(){if(instance && instance.open)instance.Close();}
 
     void Select(CampusVenue venue)
