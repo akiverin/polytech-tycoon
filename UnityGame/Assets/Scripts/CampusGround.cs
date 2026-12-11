@@ -46,8 +46,9 @@ public static class CampusGround
         var data=Resources.Load<TextAsset>("CampusModel/"+resource);
         using var source=new MemoryStream(data.bytes);
         using var unpack=new GZipStream(source,CompressionMode.Decompress);
-        using var raw=new MemoryStream();unpack.CopyTo(raw);raw.Position=0;
-        using var reader=new BinaryReader(raw);
+        // Layers are consumed in order. Keep only a window of decompressed bytes beside the current mesh.
+        using var buffered=new BufferedStream(unpack,32*1024);
+        using var reader=new BinaryReader(buffered);
         int count=reader.ReadInt32();
         for(int layer=0;layer<count;layer++){
             int tex=reader.ReadInt32();bool clear=reader.ReadInt32()!=0;
