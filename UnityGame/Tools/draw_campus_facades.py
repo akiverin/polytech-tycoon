@@ -150,9 +150,73 @@ def photo_facades():
             if not lower:
                 for x in range(margin+15, width-margin, 39):
                     draw.line((x, y+height+3, x, y+height+8), fill=rgb(clay, -5))
+            # Folded aluminium drip sills catch the sun below each window ribbon.
+            # Joints and the softer lower edge make each strip read as a projecting sill.
+            for x in range(margin - 1, width - margin, 36):
+                end = min(x + 33, width - margin)
+                draw.line((x, y+height+1, end, y+height+1), fill="#d3c7ae")
+                draw.line((x+1, y+height+2, end, y+height+2), fill=rgb(clay, -29))
+            if not lower:
+                for x in range(margin+15, width-margin-3, 39):
+                    draw.line((x, y+height+4, x, y+height+8), fill=rgb(clay, -16))
+                    draw.line((x+1, y+height+4, x+1, y+height+8), fill=rgb(clay, 8))
+        # Rendered ground-storey panels and a few grilles are below all glazed openings.
+        draw.line((0, 262, width-1, 262), fill="#ded7c3")
+        for x in range(7, width, 15):
+            draw.line((x, 263, x, 277), fill="#b7b2a7")
+            draw.line((x+1, 264, x+1, 276), fill="#d9d4c7")
+        for x in range(16 + texture % 3 * 15, width - 18, 90):
+            draw.rectangle((x, 269, x+12, 275), fill="#b6b2a6")
+            for y in (270, 272, 274):
+                draw.line((x+1, y, x+11, y), fill="#7f8581")
+            draw.line((x, 276, x+13, 276), fill="#ded7c3")
         image.putalpha(glass)
         image.save(ART / f"photo-{texture}.png", optimize=True)
 
+
+def photo_masonry_and_roof():
+    """Tileable red brickwork and folded standing-seam sheets on the second building."""
+    size = 128
+    masonry = Image.new("RGB", (size, size), "#986e5e")
+    ink = ImageDraw.Draw(masonry)
+    rng = Random(829)
+    for row in range(8):
+        offset = 16 * (row % 2)
+        for column in range(4):
+            shade = rng.choice((-12, -6, -3, 0, 4, 9, 12))
+            y = row*16
+            flecks = [(rng.randrange(2, 27), rng.randrange(3, 12), rng.randrange(2, 5)) for _ in range(6)]
+            # Duplicate the last stretcher across the seam with identical imperfections.
+            for wrap in (0, -size):
+                x = 32*column+offset+wrap
+                ink.rectangle((x, y, x+29, y+13), fill=rgb("ab5c48", shade))
+                ink.line((x+2, y+1, x+26, y+1), fill=rgb("b16a52", shade))
+                ink.line((x+1, y+13, x+27, y+13), fill=rgb("965141", shade))
+                ink.line((x+30, y+1, x+30, y+13), fill="#795b4e")
+                for a, b, w in flecks:
+                    ink.line((x+a, y+b, x+a+w, y+b), fill=rgb("ab5c48", shade+(7 if b%2 else -8)))
+                ink.line((x+13, y+15, x+22, y+15), fill="#b0846d")
+    masonry.save(ART / "photo-27.png", optimize=True)
+
+    roof = Image.new("RGB", (size, size), "#8e685f")
+    ink = ImageDraw.Draw(roof)
+    for col in range(4):
+        x = col * 32
+        base = ("90695f", "8b665e", "936d60", "8e685f")[col]
+        ink.rectangle((x, 0, x+31, 127), fill=rgb(base))
+        ink.rectangle((x, 0, x+1, 127), fill="#654b47")
+        ink.line((x+2, 0, x+2, 127), fill="#ab8271")
+        ink.line((x+3, 0, x+3, 127), fill="#997265")
+        y = (33+41*col) % size
+        ink.line((x+4, y, x+31, y), fill=rgb(base, -19))
+        ink.line((x+5, y+1, x+31, y+1), fill=rgb(base, 8))
+        for dy in (14, 77):
+            ink.rectangle((x+3, dy, x+5, dy+1), fill="#aa8171")
+            ink.point((x+5, dy), fill="#71574f")
+        for _ in range(26):
+            sx, sy = x + rng.randrange(5, 29), rng.randrange(118)
+            ink.line((sx, sy, sx, sy+rng.randrange(2, 9)), fill=rgb(base, rng.choice((-4, -2, 2, 4))))
+    roof.save(ART / "photo-28.png", optimize=True)
 
 def brick():
     image = Image.new("RGB", (128, 128), "#8f6059")
@@ -185,5 +249,6 @@ if __name__ == "__main__":
         facade(i, width, color, side, reverse, circuits, tile)
     circuits.save(ART / "window-circuits.png", optimize=True)
     photo_facades()
+    photo_masonry_and_roof()
     brick()
     street()

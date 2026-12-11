@@ -53,16 +53,27 @@ public static class CampusGround
         for(int layer=0;layer<count;layer++){
             int tex=reader.ReadInt32();bool clear=reader.ReadInt32()!=0;
             int vertices=reader.ReadInt32(),indices=reader.ReadInt32();
-            var pos=new Vector3[vertices];var uv=new Vector2[vertices];var colors=new Color32[vertices];
+            var relief=building && tex==-1 ? CampusPhotoArchitecture.EntranceTrim() : null;
+            var pos=new Vector3[vertices+(relief?.VertexCount??0)];
+            var uv=relief==null?new Vector2[vertices]:null;
+            var colors=new Color32[pos.Length];
             for(int i=0;i<vertices;i++){
                 pos[i]=new Vector3(reader.ReadSingle(),reader.ReadSingle(),reader.ReadSingle());
-                uv[i]=new Vector2(reader.ReadSingle(),reader.ReadSingle());
+                var coord=new Vector2(reader.ReadSingle(),reader.ReadSingle());
+                if(uv!=null)uv[i]=coord;
                 colors[i]=new Color32(reader.ReadByte(),reader.ReadByte(),reader.ReadByte(),reader.ReadByte());
             }
-            var triangles=new int[indices];for(int i=0;i<indices;i++) triangles[i]=reader.ReadInt32();
+            var triangles=new int[indices+(relief?.IndexCount??0)];
+            for(int i=0;i<indices;i++)triangles[i]=reader.ReadInt32();
+            if(relief!=null){
+                CampusPhotoArchitecture.FoldCoping(pos,colors,vertices);
+                relief.AppendTo(pos,colors,triangles,vertices,indices);
+            }
             if(building && tex==-2)AssignGlassCircuits(pos,triangles,colors);
-            var m=new Mesh{name="Кампус "+layer,indexFormat=vertices>65535?IndexFormat.UInt32:IndexFormat.UInt16};
-            m.vertices=pos;m.uv=uv;m.colors32=colors;
+            var m=new Mesh{name="Кампус "+layer,indexFormat=pos.Length>65535?IndexFormat.UInt32:IndexFormat.UInt16};
+            m.vertices=pos;
+            if(uv!=null)m.uv=uv;
+            m.colors32=colors;
             if(!building){
                 triangles=CampusLakeside.RemoveBakedPaths(tex,pos,triangles);
                 triangles=CampusPondScenery.RemoveExportedProps(tex,pos,triangles);
@@ -75,6 +86,10 @@ public static class CampusGround
             if(!building && tex==11)CampusGroundPaths.Apply(ink);
             if(building){
                 ink.SetFloat("_CampusStorey",3.6f);
+                if(relief!=null){
+                    ink.SetFloat("_CampusPhotoMetal",1f);
+                    ink.SetTexture(CampusPropMesh.PrintProperty,CampusPropMesh.SurfacePrint);
+                }
                 if(tex>=20 && tex<=24){
                     ink.SetFloat("_CampusFacade",1);
                     ink.SetFloat("_CampusCircuitTile",tex<22?tex-20:tex-21);

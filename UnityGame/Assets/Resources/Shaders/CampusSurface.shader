@@ -1,5 +1,5 @@
 Shader "Campus/Pixel Surface" {
- Properties { [HideInInspector] _CampusSurfacePrint("Pigment masks",2D)="gray"{}  [HideInInspector] _CampusGroundPaths("Ground material mask",2D)="black"{} [HideInInspector] _CampusRoadApron("Street apron", Float)=0  _CampusRoofSign ("Roof sign",Float)=0 _CampusStorey ("Floor pitch",Float)=1.09 _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
+ Properties { [HideInInspector] _CampusPhotoMetal("Photographic campus fittings",Float)=0 [HideInInspector] _CampusSurfacePrint("Pigment masks",2D)="gray"{}  [HideInInspector] _CampusGroundPaths("Ground material mask",2D)="black"{} [HideInInspector] _CampusRoadApron("Street apron", Float)=0  _CampusRoofSign ("Roof sign",Float)=0 _CampusStorey ("Floor pitch",Float)=1.09 _CampusFacade("Window bands", Float)=0  [HideInInspector] _CampusCircuitTile("Circuit atlas tile", Float)=0  _MainTex ("Surface",2D)="white"{} [Enum(UnityEngine.Rendering.BlendMode)] _Src ("Source blend",Float)=1 [Enum(UnityEngine.Rendering.BlendMode)] _Dst ("Destination blend",Float)=0 _Write ("Depth write",Float)=1 }
  SubShader { Tags { "RenderType"="Opaque" }
    Pass { Cull Off ZWrite [_Write] Blend [_Src] [_Dst]
     CGPROGRAM
@@ -15,7 +15,7 @@ Shader "Campus/Pixel Surface" {
     sampler2D _MainTex, _CampusSurfacePrint; float4 _MainTex_TexelSize; float _CampusFacade, _CampusCircuitTile, _CampusRoofSign, _CampusStorey;
     sampler2D _CampusGroundPaths;
     float4 _CampusPathMap;
-    float _CampusRoadApron, _CampusExtraParking;
+    float _CampusRoadApron, _CampusExtraParking, _CampusPhotoMetal;
     float4 _CampusExtraParkingBounds;
     half GroundGrain(float2 id) {
       float3 h=frac(float3(id.xyx)*float3(.1031,.1027,.1099));
@@ -53,6 +53,10 @@ Shader "Campus/Pixel Surface" {
     }
     V vert(A v){
       V o;o.pos=UnityObjectToClipPos(v.pos);o.uv=v.uv;o.color=v.color;
+      // The single coloured photo-model batch has no authored image UVs. Fixed
+      // oblique axes keep bolts, coping and casings patterned on every elevation.
+      if(_CampusPhotoMetal>.5)
+        o.uv=float3(dot(v.pos.xyz,float3(.63,0,.49)),dot(v.pos.xyz,float3(0,.84,.38)),1);
       o.world=mul(unity_ObjectToWorld,v.pos).xyz;return o;
     }
 #if defined(CAMPUS_PAVING) || defined(CAMPUS_TERRAIN_PATHS)
