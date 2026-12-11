@@ -13,7 +13,7 @@ internal sealed partial class CohortJourney
     internal string GroupName {get;}
     readonly System.Collections.Generic.Dictionary<string,string> labels=new();
     CampusRoom activityRoom;
-    string goingToClass,atLesson,beforeBell,waitingForSeat;
+    string goingToClass,atLesson,beforeBell,waitingForSeat,waitingForGroup;
 
     string ActivityLabel(string detail)
     {
@@ -275,6 +275,7 @@ internal sealed partial class CohortJourney
         if(activityRoom!=room){
             activityRoom=room;goingToClass="Идёт в "+room.code;atLesson="На паре в "+room.code;
             beforeBell="Ожидает звонка в "+room.code;waitingForSeat="Ждёт места у "+room.code;
+            waitingForGroup="Пропускает группу по пути в "+room.code;
         }
         bool inClass=state.IsRoomTeaching(room.Key);
         bool done=true;
@@ -292,7 +293,9 @@ internal sealed partial class CohortJourney
             }else arrived=w.Step(dt,world.Cam,animation+i*.31f);
             done &= arrived;
             string detail;
-            if(leavingCampus)detail="Выходит после последней пары";
+            if(!arrived && w.WaitingForGroup)
+                detail=leavingCampus?"Пропускает группу на выходе":state.timetableStage==2?"Пропускает группу":waitingForGroup;
+            else if(leavingCampus)detail="Выходит после последней пары";
             else if(restroomStudent==i)detail=RestroomActivity(arrived);
             else if(state.timetableStage==2){
                 if(places[i]==BreakPlace.Lounge)detail=arrived?LoungeActivity(w,loungeSlot[i]):"Идёт в коворкинг";
