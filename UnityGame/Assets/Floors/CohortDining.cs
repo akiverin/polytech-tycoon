@@ -5,6 +5,7 @@ internal sealed partial class CohortJourney
     enum LunchStep { Away, WalkIn, Queue, AtTill, EatRoute, Eating, ReturnTray, Out }
     readonly LunchStep[] lunchSteps;
     readonly int[] queueSlot, seatSlot, firstQueuePoint;
+    readonly System.Collections.Generic.List<int> diningLine=new();
     readonly float[] lunchTimer;
     CampusRoom cafeteria;
     RoomProgress kitchen;
@@ -33,7 +34,8 @@ internal sealed partial class CohortJourney
         if(restoring){attended=first;Settle();}
         attended=group<0?state.attended:0;
         Change(Phase.Lunch);Layers(0);
-        int order=0,restOrder=0;
+        diningLine.Clear();
+        int restOrder=0;
         for(int i=0;i<students.Length;i++){
             var w=students[i];w.carrying=false;w.mealWait=0;w.actor.WaitingRoom=null;
             lunchSteps[i]=LunchStep.Away;seatSlot[i]=-1;queueSlot[i]=-1;
@@ -55,8 +57,8 @@ internal sealed partial class CohortJourney
             // Enter behind the last place in the serpentine, keeping the route out of line.
             w.path.Add(cafeteria.Local(-.16f,Ground,-.15f));
             firstQueuePoint[i]=w.path.Count;
-            queueSlot[i]=order++;walkingIn++;
-            for(int q=7;q>=queueSlot[i];q--)w.path.Add(CampusFloorMesh.DiningQueue(cafeteria,q));
+            walkingIn++;
+            w.path.Add(CampusFloorMesh.DiningQueue(cafeteria,CampusFloorMesh.LastDiningSlot));
             lunchSteps[i]=LunchStep.WalkIn;
         }
         if(group<0)StageRoomExits();
@@ -155,7 +157,7 @@ internal sealed partial class CohortJourney
     void TickLunch(float dt)
     {
         bool tellerBusy=System.Array.IndexOf(lunchSteps,LunchStep.AtTill)>=0;
-        int rank=0;bool finished=true;sitting=waiting=walkingIn=0;
+        bool finished=true;sitting=waiting=walkingIn=0;
         for(int i=0;i<students.Length;i++){
             var w=students[i];var task=lunchSteps[i];
             bool arrived=w.Step(dt,world.Cam,animation+i*.31f);
@@ -193,19 +195,27 @@ internal sealed partial class CohortJourney
                         w.mealWait=-1;
                     }
                 }
-                if(arrived && queueSlot[i]>rank){
-                    w.Route(w.Position,0);
-                    for(int q=queueSlot[i]-1;q>=rank;q--)w.path.Add(CampusFloorMesh.DiningQueue(cafeteria,q));
-                    queueSlot[i]=rank;lunchSteps[i]=LunchStep.Queue;
-                }else if(arrived && rank==0 && !tellerBusy && FreeSeat()>=0){
+                if(!arrived)continue;
+                if(task==LunchStep.WalkIn){
+                    // The first to reach the tail is served first, regardless of seat or roster number.
+                    diningLine.Add(i);queueSlot[i]=CampusFloorMesh.LastDiningSlot;
+                    lunchSteps[i]=LunchStep.Queue;
+                }
+                int rank=diningLine.IndexOf(i);
+                if(queueSlot[i]>rank){
+                    var place=CampusFloorMesh.DiningQueue(cafeteria,queueSlot[i]-1);
+                    if(CampusPedestrians.Admit(w.actor,place,CampusPedestrians.IndoorGap)){
+                        w.Route(w.Position,0);w.path.Add(place);queueSlot[i]--;
+                    }
+                }else if(rank==0 && !tellerBusy && FreeSeat()>=0){
+                    diningLine.RemoveAt(0);
                     seatSlot[i]=FreeSeat();
                     w.Route(w.Position,0);
                     w.path.Add(CampusFloorMesh.DiningTill(cafeteria,0));
                     lunchSteps[i]=LunchStep.AtTill;lunchTimer[i]=0;tellerBusy=true;
                     waiting--;
-                    continue;
-                }else if(arrived)lunchSteps[i]=LunchStep.Queue;
-                rank++;continue;
+                }
+                continue;
             }
             if(task==LunchStep.AtTill){
                 w.actor.Activity=ActivityLabel("Выбирает обед на раздаче");
