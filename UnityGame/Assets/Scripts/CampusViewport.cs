@@ -34,6 +34,15 @@ internal static class CampusViewport
         return new Vector2(point.x - area.xMin, area.yMax - point.y) / scale;
     }
 
+    // Browser inputs live over the canvas. Convert the complete group offset
+    // once, so nested IMGUI transforms cannot scale the panel origin twice.
+    internal static Rect CanvasBounds(Rect local, Vector2 groupOrigin, float scale)
+    {
+        Rect area = Safe;
+        Vector2 topLeft = new Vector2(area.xMin, Screen.height - area.yMax);
+        return new Rect(topLeft + (groupOrigin + local.position) * scale, local.size * scale);
+    }
+
     internal static float Fit(float scale, float minWidth, float minHeight)
     {
         Rect area = Safe;
