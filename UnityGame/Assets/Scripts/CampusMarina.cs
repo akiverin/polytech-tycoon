@@ -37,8 +37,17 @@ public sealed class CampusMarina : MonoBehaviour
             new Vector3(0,-.17f,0),0,new Vector3(.92f,.96f,.87f));
         CampusVehicleLights.Boat(yacht.hull);
         var foam=new CampusPropMesh();
-        foreach(float sign in new[]{-1f,1f})for(int i=0;i<4;i++)
-            foam.Box(sign*(.26f+i*.12f),-.085f,-1.28f-i*.26f,.13f,.014f,.19f,"B9D7CC");
+        // The hull displaces a narrow crest which fans out and breaks into flecks aft.
+        for(int side=-1;side<=1;side+=2){
+            Vector3 Crest(float t,float spread)=>new(side*(.21f+t*(.52f+.18f*t)+spread),
+                -.085f,-1.07f-t*1.52f);
+            for(int i=0;i<5;i++){
+                float start=i*.2f, end=start+.20f-.013f*i;
+                float width=.062f*(1-start)+.012f;
+                foam.Face(CampusPropMesh.Ink(i<2?"CADDD0":"9DBEB7"),
+                    Crest(start,0),Crest(end,0),Crest(end,width*.50f),Crest(start,width));
+            }
+        }
         yacht.wake=foam.Build(yacht.hull,"Кильватер",palette,Vector3.zero);
         yacht.skipper=Crew(yacht.hull,10+index,"Шкипер · "+HullNames[index],-.65f);
         float mooringZ=-12.10f-index*1.50f;

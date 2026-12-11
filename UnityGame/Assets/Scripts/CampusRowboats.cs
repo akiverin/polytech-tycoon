@@ -32,6 +32,10 @@ internal static class CampusRowboats
             var bearing=Quaternion.Euler(0,yaw,0);
             CampusSelectedModels.Place(parent,"rowboat","Вёсельная лодка",
                 site+Vector3.down*.435f,yaw+90,new Vector3(.82f,.95f,.88f));
+            mesh.Place(site,bearing);
+            if(launch)LifeJacket(mesh);
+            else FishingCreel(mesh);
+            mesh.Place(Vector3.zero,Quaternion.identity);
             reflection.Place(site,bearing);
             Reflect(reflection,launch);
         }
@@ -41,6 +45,37 @@ internal static class CampusRowboats
         Cable(mesh,new Vector3(4.98f,-.05f,-12.27f),new Vector3(4.93f,.275f,-11.25f),.11f,"B4A47C");
     }
 
+    // The equipment sits on the cross-bench, in the skiff's own coordinate system.
+    static void LifeJacket(CampusPropMesh mesh)
+    {
+        foreach(int side in new[]{-1,1}){
+            float z=side*.073f;
+            mesh.Box(.22f,-.062f,z,.28f,.062f,.09f,"D67446",finish:CampusFinish.Cloth);
+            mesh.Box(.29f,-.027f,z,.045f,.012f,.080f,"F5D99A",finish:CampusFinish.Cloth);
+        }
+        mesh.Box(.102f,-.057f,0,.050f,.045f,.15f,"B15A40",finish:CampusFinish.Cloth);
+        mesh.Box(.18f,-.022f,0,.030f,.012f,.223f,"424E51",finish:CampusFinish.Cloth);
+    }
+
+    static void FishingCreel(CampusPropMesh mesh)
+    {
+        const int panels=10;
+        Vector3 Rim(int i,float scale,float y){
+            float angle=2*Mathf.PI*i/panels;
+            return new Vector3(.20f+.19f*scale*Mathf.Cos(angle),y,.065f+.12f*scale*Mathf.Sin(angle));
+        }
+        var lid=new Vector3[panels];
+        for(int i=0;i<panels;i++){
+            int next=(i+1)%panels;
+            mesh.Face(Paint(i%2==0?"A27343":"B78954"),Rim(i,.76f,-.090f),Rim(next,.76f,-.090f),
+                Rim(next,1,.05f),Rim(i,1,.05f));
+            mesh.Face(Paint("D2AC6D"),Rim(i,1,.05f),Rim(next,1,.05f),Rim(next,.93f,.070f),Rim(i,.93f,.070f));
+            lid[i]=Rim(i,.93f,.070f);
+        }
+        mesh.Face(Paint("CAA367"),lid);
+        mesh.Box(.20f,.079f,.065f,.045f,.016f,.196f,"795641",finish:CampusFinish.Cloth);
+    }
+
     static void Deck(CampusPropMesh m,float x,float z,float width,float depth,int planks)
     {
         m.Box(x,-.063f,z,width,.226f,depth,"726F5D");
@@ -48,7 +83,7 @@ internal static class CampusRowboats
         float pitch=depth/planks;
         for(int i=0;i<planks;i++){
             float zz=z-depth*.5f+(i+.5f)*pitch;
-            m.Box(x,.083f,zz,width,.071f,pitch-.012f,boards[i%boards.Length]);
+            m.Box(x,.083f,zz,width,.071f,pitch-.012f,boards[i%boards.Length],finish:CampusFinish.Timber);
             float grainX=x+((i*3)%7-3)*width*.094f;
             m.Box(grainX,.121f,zz+pitch*.13f,width*(.12f+.05f*(i%3)),.004f,.02f,"D6B787");
             if(i%3!=1)foreach(int side in new[]{-1,1})
