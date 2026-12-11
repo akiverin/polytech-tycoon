@@ -24,6 +24,14 @@ internal sealed class CampusPropMesh
         this.stock=stock;
         if(stock!=CampusFinish.Plain)printUv=new List<Vector3>();
     }
+    internal int VertexCount=>pos.Count;
+    internal int IndexCount=>tris.Count;
+    internal void AppendTo(Vector3[] vertices,Color32[] tints,int[] indices,int firstVertex,int firstIndex)
+    {
+        pos.CopyTo(vertices,firstVertex);
+        colors.CopyTo(tints,firstVertex);
+        for(int i=0;i<tris.Count;i++)indices[firstIndex+i]=firstVertex+tris[i];
+    }
     internal void Place(Vector3 origin,Quaternion rotation)=>placement=Matrix4x4.TRS(origin,rotation,Vector3.one);
     internal void Place(Matrix4x4 transform)=>placement=transform;
 
