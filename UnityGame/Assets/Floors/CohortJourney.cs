@@ -15,6 +15,8 @@ internal sealed partial class CohortJourney
         public FloorTraffic traffic;
         public Walker aheadAtDoor;
         public int clearByWaypoint,waitFrom;
+        public bool WaitingForGroup => aheadAtDoor!=null && next>=waitFrom && aheadAtDoor.visible &&
+            aheadAtDoor.next<aheadAtDoor.clearByWaypoint && aheadAtDoor.next>=aheadAtDoor.waitFrom;
         internal bool seatedWhileWaiting;
         Vector3 waitingFacing;
         public Vector3 seatFacing=Vector3.forward;
@@ -44,8 +46,7 @@ internal sealed partial class CohortJourney
             if(!visible)return true;
             delay=Mathf.Max(0,delay-dt);
             if(aheadAtDoor!=null && (!aheadAtDoor.visible || aheadAtDoor.next>=aheadAtDoor.clearByWaypoint))aheadAtDoor=null;
-            if(delay>0 || aheadAtDoor!=null && next>=waitFrom && aheadAtDoor.visible && aheadAtDoor.next<aheadAtDoor.clearByWaypoint &&
-                (aheadAtDoor.waitFrom==0 || aheadAtDoor.next>=aheadAtDoor.waitFrom)){
+            if(delay>0 || WaitingForGroup){
                 CampusPedestrians.Stop(actor);
                 if(seatedWhileWaiting)actor.SetSeated(false,(int)(animation*1.4f),waitingFacing);
                 else actor.SetPose(4,(int)(animation*1.6f));
@@ -594,6 +595,7 @@ internal sealed partial class CohortJourney
             var w=students[i];
             if(phase!=Phase.Leaving && WaitAtCampusGate(w,i,phase==Phase.ToClass || phase==Phase.Ready))continue;
             bool arrived=w.Step(dt,world.Cam,animation+i*.31f);
+            if(!arrived && w.WaitingForGroup)w.actor.Activity="Пропускает группу";
             done &= arrived;
             if(i>=attended)readyToTeach &= arrived;
         }
