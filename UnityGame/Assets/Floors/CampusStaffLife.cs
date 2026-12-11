@@ -148,7 +148,9 @@ public sealed partial class CampusFloors
         walk.classroom=room;
         string code=room?.code;
         walk.teaching="Ведёт пару в "+code;
-        walk.preparing=room!=null?"Готовит материалы в "+code:"Работает в коридоре";
+        walk.preparing=room!=null?"Готовит материалы в "+code:(id%3) switch {
+            0=>"Готовит консультацию",1=>"Проверяет студенческие работы",_=>"Составляет план занятия"
+        };
         var corridor=ClassroomToAccess(floor,room,id);
         var buildingExit=new List<StaffPoint>(corridor);
         ToTeachingBuilding(buildingExit,floor,teachingFloor,id);
@@ -169,6 +171,15 @@ public sealed partial class CampusFloors
 
         int doorway=room==null?1:corridor.FindIndex(p=>!CampusFloorMesh.Contains(room,p.feet));
         var nearDoor=corridor.GetRange(0,Mathf.Clamp(doorway+1,1,corridor.Count));
+        // A conversation takes place to the side of the door so the class can pass.
+        if(room!=null && CampusFloorMesh.SideDoor(room)){
+            var door=nearDoor[^1].feet;
+            nearDoor.Add(FloorPoint(floor,Feet(door.x,door.z+(id%2==0?1:-1)*.86f)));
+        }else{
+            float along=room==null?desk.feet.x-1.6f:nearDoor[^1].feet.x+(id%2==0?.93f:-.93f);
+            if(room==null)nearDoor.RemoveRange(1,nearDoor.Count-1);
+            nearDoor.Add(FloorPoint(floor,CampusFloorMesh.CorridorAt(floor,along,room==null?.39f:-CampusFloorMesh.DoorSide(room)*.39f)));
+        }
         var lunch=new List<StaffPoint>();
         if(canDine){
             var kitchen=System.Array.Find(teachingFloor.rooms,r=>r.kind=="canteen");
@@ -401,7 +412,9 @@ public sealed partial class CampusFloors
             var lookAhead=segmentEnd;
             if(segment+2<stops.Count && ContinueBankLeg(stops[segment].point,stops[segment+1].point,stops[segment+2].point))
                 lookAhead=Vector3.MoveTowards(segmentEnd,stops[segment+2].point.feet,.95f);
-            Vector3 next=CampusPedestrians.Advance(actor,prior,desired,step,gap,lookAhead);
+            bool throughAisle=current.building!=0 && direction.sqrMagnitude>.0001f &&
+                (segment<left || CampusPedestrians.Admit(actor,segmentEnd,gap));
+            Vector3 next=CampusPedestrians.Advance(actor,prior,desired,step,gap,lookAhead,transit:throughAisle);
             if(current.building!=0 && (next-prior).sqrMagnitude<.00003f && (desired-prior).sqrMagnitude>.04f &&
                 CampusPedestrians.Sidestep(actor,prior,segmentStart,segmentEnd,step,out var side))next=side;
             desired=next;direction=next-prior;

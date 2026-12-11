@@ -10,7 +10,17 @@ internal sealed partial class CohortJourney
     int cohortDay;
 
     internal int GroupLabelIndex=>Mathf.Max(0,group);
-    internal string GroupName=>"Группа "+(GroupLabelIndex+1).ToString("00");
+    internal string GroupName {get;}
+    readonly System.Collections.Generic.Dictionary<string,string> labels=new();
+    CampusRoom activityRoom;
+    string goingToClass,atLesson,beforeBell,waitingForSeat;
+
+    string ActivityLabel(string detail)
+    {
+        if(group<0)return detail;
+        if(!labels.TryGetValue(detail,out var label))labels[detail]=label=GroupName+" · "+detail;
+        return label;
+    }
     internal bool MapPin(Camera camera,out Vector2 pixel,out string label)
     {
         if(leavingCampus){pixel=default;label=null;return false;}
@@ -66,6 +76,7 @@ internal sealed partial class CohortJourney
     }
     void ToLounge(Walker w,int slot)
     {
+        w.outingStart=w.path.Count-1;
         w.path.Add(Corner(.19f));w.path.Add(CampusStudios.LoungeEntry(plan));w.path.Add(CampusStudios.LoungeTurn(plan,slot));
         w.path.Add(CampusStudios.LoungeApproach(plan,slot));w.path.Add(CampusStudios.LoungePlace(plan,slot));
         w.finalPose=slot<state.LoungeSeats(plan)?5:4;
@@ -153,7 +164,8 @@ internal sealed partial class CohortJourney
                 places[i]=BreakPlace.Gallery;
                 ToGallery(w,i);
             }else if(useLounge){
-                places[i]=BreakPlace.Outside;w.path.Add(Corner(-.16f));WalkDown(w,i);w.finalPose=-1;
+                places[i]=BreakPlace.Outside;w.outingStart=w.path.Count-1;
+                w.path.Add(Corner(-.16f));WalkDown(w,i);w.finalPose=-1;
             }else {places[i]=BreakPlace.Hall;w.path.Add(RestNearClass(room.IsHall?ReleaseOrder(i):i));}
             restRank++;
         }
@@ -175,12 +187,25 @@ internal sealed partial class CohortJourney
         // Keep the same people while rotating the four students who get first choice of seats.
         var ordered=new Walker[students.Length];
         for(int i=0;i<students.Length;i++){
-            var w=students[i];int next=(i+4)%students.Length;ordered[next]=w;w.carrying=false;
-            if(places[i]==BreakPlace.Outside){
+            var w=students[i];
+            int next=destination==room && seats>=students.Length?i:(i+4)%students.Length;
+            ordered[next]=w;w.carrying=false;
+            if(w.outingStart>=0 && w.next<w.path.Count){
+                // The bell rang mid-outing. Return along the section this student actually walked.
+                RetraceOuting(w,i*.20f);
+            }else if(DiningActive && w.visible && cafeteria!=null && CampusFloorMesh.Contains(cafeteria,w.Position)){
+                w.Route(w.Position,i*.10f);
+                LeaveCafeteria(w,w.Position,seatSlot[i]);
+                if(destination.x>0)w.path.Add(HallBend());
+            }else if(destination!=room && w.visible && CampusFloorMesh.Contains(room,w.Position)){
+                w.Route(w.Position,i*.10f);
+                LeaveDesk(w,i);
+                if((room.x<0)!=(destination.x<0) || stem)w.path.Add(HallBend());
+            }else if(places[i]==BreakPlace.Outside){
                 w.Route(ArrivalDoor(i),.48f+i*.42f);w.actor.gameObject.SetActive(false);
                 WalkOut(w,i);w.path.Add(Corner(-.17f));
             }else if(places[i]==BreakPlace.Gallery){
-                FromGallery(w,i*.43f);
+                RetraceOuting(w,i*.43f);
             }else{
                 w.Route(w.Position,i*.43f);
                 if(places[i]==BreakPlace.Lounge)FromLounge(w,loungeSlot[i]);
@@ -202,7 +227,7 @@ internal sealed partial class CohortJourney
             if(places[i]==BreakPlace.Seat)continue;
             var walker=students[i];
             if(places[i]==BreakPlace.Gallery){
-                FromGallery(walker,0);
+                RetraceOuting(walker,0);
                 ToDestination(walker,i);
             }else if(CampusFloorMesh.Contains(room,walker.Position)){
                 var previous=walker.path.GetRange(0,walker.next);
@@ -228,6 +253,7 @@ internal sealed partial class CohortJourney
         foreach(var walker in ordered){
             if(walker.clearByWaypoint==0 || walker.next>=walker.path.Count)continue;
             walker.aheadAtDoor=leader;
+            walker.waitFrom=Mathf.Max(0,walker.clearByWaypoint-3);
             walker.delay=Mathf.Min(walker.delay,.25f);
             leader=walker;
         }
@@ -246,6 +272,11 @@ internal sealed partial class CohortJourney
         bool restingOffCamera=!root.gameObject.activeSelf && !DiningActive && restroomStudent<0;
         if(AllAtDestination && (leavingCampus || restingOffCamera))return;
         if(DiningActive)TickLunch(dt);
+        if(activityRoom!=room){
+            activityRoom=room;goingToClass="Идёт в "+room.code;atLesson="На паре в "+room.code;
+            beforeBell="Ожидает звонка в "+room.code;waitingForSeat="Ждёт места у "+room.code;
+        }
+        bool inClass=state.IsRoomTeaching(room.Key);
         bool done=true;
         for(int i=0;i<students.Length;i++){
             var w=students[i];
@@ -256,7 +287,7 @@ internal sealed partial class CohortJourney
             }
             bool arrived;
             if(DiningActive){
-                if(lunchSteps[i]!=LunchStep.Away){w.actor.Activity=GroupName+" · "+w.actor.Activity;done=false;continue;}
+                if(lunchSteps[i]!=LunchStep.Away){done=false;continue;}
                 arrived=w.next>=w.path.Count && w.delay<=0;
             }else arrived=w.Step(dt,world.Cam,animation+i*.31f);
             done &= arrived;
@@ -269,10 +300,10 @@ internal sealed partial class CohortJourney
                 else if(places[i]==BreakPlace.Outside)detail="Выходит на прогулку";
                 else if(places[i]==BreakPlace.Seat)detail="Остался в аудитории";
                 else detail="Отдыхает в коридоре";
-            }else if(!arrived)detail="Идёт в "+room.code;
-            else if(i>=seats){detail="Ждёт места у "+room.code;w.actor.WaitingRoom=room.Key;}
-            else detail=(state.IsRoomTeaching(room.Key)?"На паре в ":"Ожидает звонка в ")+room.code;
-            w.actor.Activity=GroupName+" · "+detail;
+            }else if(!arrived)detail=goingToClass;
+            else if(i>=seats){detail=waitingForSeat;w.actor.WaitingRoom=room.Key;}
+            else detail=inClass?atLesson:beforeBell;
+            w.actor.Activity=ActivityLabel(detail);
         }
         AllAtDestination=done;
         if(done && state.timetableStage!=2)walkingToClass=false;
@@ -288,7 +319,7 @@ internal sealed partial class CohortJourney
     void ToGallery(Walker walker,int index)
     {
         int seed=GroupLabelIndex*3+index+state.timetableRound;
-        walker.galleryStart=walker.path.Count-1;
+        walker.outingStart=walker.path.Count-1;
         bool toStem=plan.building==2 && !stem && seed%3==0;
         bool towardWest=stem?seed%2==0:room.x>0;
         // The opposite half of the hall stays clear of people resting by this classroom.
@@ -307,9 +338,9 @@ internal sealed partial class CohortJourney
         walker.path.Add(point+(toStem?Vector3.right:Vector3.forward)*.13f);
     }
 
-    static void FromGallery(Walker walker,float wait)
+    static void RetraceOuting(Walker walker,float wait)
     {
-        int start=walker.galleryStart,progress=walker.next;
+        int start=walker.outingStart,progress=walker.next;
         var old=walker.path.ToArray();
         walker.Route(walker.Position,wait);
         // A bell can ring before the walk has ended. Reverse the stretch already

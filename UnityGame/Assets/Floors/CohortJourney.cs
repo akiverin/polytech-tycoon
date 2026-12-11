@@ -8,13 +8,13 @@ internal sealed partial class CohortJourney
     {
         public CampusActor actor;
         public readonly List<Vector3> path = new List<Vector3>(10);
-        public int next, finalPose, arrivalIndex, galleryStart;
+        public int next, finalPose, arrivalIndex, outingStart;
         public float delay,mealWait;
         Vector3 routeOrigin;
         public bool visible, carrying, commuting;
         public FloorTraffic traffic;
         public Walker aheadAtDoor;
-        public int clearByWaypoint;
+        public int clearByWaypoint,waitFrom;
         internal bool seatedWhileWaiting;
         Vector3 waitingFacing;
         public Vector3 seatFacing=Vector3.forward;
@@ -26,9 +26,16 @@ internal sealed partial class CohortJourney
             waitingFacing=seatFacing;
             bool stationary=actor.gameObject.activeSelf && (Position-origin).sqrMagnitude<.0005f;
             routeOrigin=origin;CampusPedestrians.Stop(actor);
-            aheadAtDoor=null;clearByWaypoint=0;galleryStart=-1;
+            aheadAtDoor=null;clearByWaypoint=0;waitFrom=0;outingStart=-1;
             actor.transform.position=origin; visible=show;
             actor.gameObject.SetActive(show && (stationary || wait<=0 && CampusPedestrians.Admit(actor,origin,Gap))); path.Clear(); next=0; delay=wait; finalPose=pose;seatFacing=Vector3.forward;
+        }
+        bool CanRoundCorner(Vector3 feet,Vector3 corner,Vector3 onward,float travel)
+        {
+            if(Mathf.Abs(feet.y-corner.y)>.03f || Mathf.Abs(onward.y-corner.y)>.03f)return false;
+            // The replacement leg must stay on the walkable side of furniture and walls.
+            return CampusPedestrians.Clear(actor,feet,Vector3.MoveTowards(feet,onward,travel),Gap) &&
+                CampusInteriorNavigation.ClearMovement(actor,feet,onward);
         }
         float Gap=>actor.gameObject.layer==8?CampusPedestrians.OutdoorGap:CampusPedestrians.IndoorGap;
 
@@ -36,7 +43,9 @@ internal sealed partial class CohortJourney
         {
             if(!visible)return true;
             delay=Mathf.Max(0,delay-dt);
-            if(delay>0 || aheadAtDoor!=null && aheadAtDoor.visible && aheadAtDoor.next<aheadAtDoor.clearByWaypoint){
+            if(aheadAtDoor!=null && (!aheadAtDoor.visible || aheadAtDoor.next>=aheadAtDoor.clearByWaypoint))aheadAtDoor=null;
+            if(delay>0 || aheadAtDoor!=null && next>=waitFrom && aheadAtDoor.visible && aheadAtDoor.next<aheadAtDoor.clearByWaypoint &&
+                (aheadAtDoor.waitFrom==0 || aheadAtDoor.next>=aheadAtDoor.waitFrom)){
                 CampusPedestrians.Stop(actor);
                 if(seatedWhileWaiting)actor.SetSeated(false,(int)(animation*1.4f),waitingFacing);
                 else actor.SetPose(4,(int)(animation*1.6f));
@@ -46,7 +55,7 @@ internal sealed partial class CohortJourney
                 if(!CampusPedestrians.Admit(actor,Position,Gap))return false;
                 actor.gameObject.SetActive(true);
             }
-            seatedWhileWaiting=false;aheadAtDoor=null;
+            seatedWhileWaiting=false;
             Vector3 start=Position;
             float remainingTime=Mathf.Min(dt,.18f);
             while(next<path.Count)
@@ -60,11 +69,18 @@ internal sealed partial class CohortJourney
                 var lookAhead=target;
                 if(next+1<path.Count && Vector3.Dot((path[next+1]-target).normalized,remaining.normalized)>.65f)
                     lookAhead=path[next+1];
-                var reached=CampusPedestrians.Advance(actor,old,target,travel,Gap,lookAhead);
+                bool indoor=actor.gameObject.layer!=8;
+                var reached=CampusPedestrians.Advance(actor,old,target,travel,Gap,lookAhead,
+                    transit:indoor && (next+1<path.Count || CampusPedestrians.Admit(actor,target,Gap)));
                 if((reached-target).sqrMagnitude>.00000001f){
                     if((reached-old).sqrMagnitude<.00003f && actor.gameObject.layer!=8 &&
-                        CampusPedestrians.BlockedFor(actor)>.23f &&
-                        CampusPedestrians.Sidestep(actor,old,segmentStart,target,travel,out var sidestep))reached=sidestep;
+                        CampusPedestrians.BlockedFor(actor)>.23f){
+                        if(next+1<path.Count && distance<Gap*1.65f && CanRoundCorner(old,target,path[next+1],travel)){
+                            next++;
+                            continue;
+                        }
+                        if(CampusPedestrians.Sidestep(actor,old,segmentStart,target,travel,out var sidestep))reached=sidestep;
+                    }
                     actor.transform.position=reached;
                     break;
                 }
@@ -126,7 +142,9 @@ internal sealed partial class CohortJourney
                          RoomProgress progress,AcademicState state,bool firstArrival,bool walkFromLift,int scheduledGroup=-1)
     {
         this.world=world; this.material=material; this.plan=plan; this.room=room;
-        this.state=state;group=scheduledGroup;this.attended=group<0?state.attended:0; seats=progress.Seats;
+        this.state=state;group=scheduledGroup;
+        GroupName="Группа "+(GroupLabelIndex+1).ToString("00");
+        attended=group<0?state.attended:0;seats=progress.Seats;
         int groupSize=group<0?AcademicState.GroupSize:progress.Enrolment;
         students=new Walker[groupSize];
         lunchSteps=new LunchStep[groupSize];queueSlot=new int[groupSize];seatSlot=new int[groupSize];
