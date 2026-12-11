@@ -596,6 +596,7 @@ internal sealed partial class CampusFloorMesh
         new(1.66f,-1.60f),new(1.12f,-1.03f),new(.48f,-1.03f),new(-.16f,-1.03f)
     };
     public static Vector3 DiningTill(CampusRoom room,int counter=0) => room.Local(-.90f,.17f,-2.35f);
+    internal static int LastDiningSlot=>lunchLine.Length-1;
     public static Vector3 DiningQueue(CampusRoom room,int rank)
     {
         var p=lunchLine[Mathf.Clamp(rank,0,lunchLine.Length-1)];
